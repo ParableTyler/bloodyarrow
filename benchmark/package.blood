@@ -1,1 +1,1 @@
-Package { name: "readerbench", entry: "readerbench.main", src: "src", deps: [Dep { name: "bloodarrow" }, Dep { name: "parquet", source: .Blood }] }
+Package { name: "readerbench", entry: "readerbench.main", src: "src", deps: [Dep { name: "bloodyarrow" }, Dep { name: "parquet", source: .Blood }] }

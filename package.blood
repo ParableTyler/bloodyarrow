@@ -1,5 +1,5 @@
 Package {
-    name: "bloodarrow"
+    name: "bloodyarrow"
     version: "0.1.0"
     src: "src"
     deps: [

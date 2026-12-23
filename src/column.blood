@@ -1,7 +1,7 @@
 // Portions ported from Apache Arrow Rust 59.3.2, parquet/src (Apache-2.0).
 // Copyright 2016-2026 The Apache Software Foundation. See NOTICE.
 // Modified for Blood's borrowed byte slices and flat, signed integer vectors.
-namespace bloodarrow
+namespace bloodyarrow
 
 /// A flat signed integer column for one row group. A missing validity vector
 /// means all rows are present. Nulls occupy a zero slot in values.

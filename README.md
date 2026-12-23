@@ -1,10 +1,10 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# BloodArrow
+# BloodyArrow
 
 A native Blood package for reading projected Parquet integer columns into the
 [Blood Arrow package](https://github.com/anomalyco/blood/tree/v0.0.19/pkg/arrow).
-BloodFusion can also use the decoded vectors directly for grouping and filtering.
+[DataTransfusion](https://github.com/ParableTyler/datatransfusion) can also use the decoded vectors directly for grouping and filtering.
 
 * `read_column(file, metadata, row_group, column)` returns a `Column` with
   signed 64-bit values and an optional validity vector. An empty validity

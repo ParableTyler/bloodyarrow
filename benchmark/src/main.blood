@@ -5,7 +5,7 @@ namespace readerbench
 priv fn materialized_sum(file: [u8], meta: parquet.FileMetaData, col: u64) -> parquet.SumResult fails { parquet.Error } {
     let result = parquet.SumResult { count: 0, nulls: 0, sum: parquet.I128.zero() }
     for rg in 0..meta.row_groups.len() {
-        let batch = bloodarrow.read_column(file, meta, rg, col)?
+        let batch = bloodyarrow.read_column(file, meta, rg, col)?
         if batch.values.len() != meta.row_groups[rg].num_rows.to_u64() ||
             (!batch.valid.is_empty() && batch.valid.len() != batch.values.len()) {
             fail .InvalidPage
@@ -66,7 +66,7 @@ priv fn benchmark(file: [u8], column: str, repetitions: u64) needs { std.sys.Clo
             }
             let elapsed = std.sys.Clock.now() - start
             if result != expected {
-                let reader = if materialize { "bloodarrow" } else { "parquet" }
+                let reader = if materialize { "bloodyarrow" } else { "parquet" }
                 fail .InvalidQuery { msg: "$reader mismatch for $column on run ${i + 1}, got $result, expected $expected" }
             }
             if materialize { decoded.push(elapsed) } else { direct.push(elapsed) }
@@ -74,7 +74,7 @@ priv fn benchmark(file: [u8], column: str, repetitions: u64) needs { std.sys.Clo
     }
     let report = std.bytes.Bytes.new()
     report.push_str("reader\trows\tnon_null\tnulls\tsum\tmedian_ns\tsamples_ns\n")
-    write_row(mut report, "bloodarrow.read_column", actual, decoded)
+    write_row(mut report, "bloodyarrow.read_column", actual, decoded)
     write_row(mut report, "parquet.sum_column_slice", expected, direct)
     std.sys.Stdio.write_out(report)?
 }

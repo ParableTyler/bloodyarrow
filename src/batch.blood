@@ -1,4 +1,4 @@
-namespace bloodarrow
+namespace bloodyarrow
 
 // Convert selected columns to standard Arrow buffers only when callers need
 // Arrow interop. The SQL executor can consume Column directly.

@@ -1,4 +1,4 @@
-namespace bloodarrow
+namespace bloodyarrow
 
 test "read nullable INT32 values from a complete uncompressed Parquet file" {
     // DuckDB 2.0.1, V1, a = [-1, NULL, 4]. Its last packed definition
