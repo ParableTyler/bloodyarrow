@@ -11,3 +11,8 @@ This product includes software from the chronoutil crate (MIT)
 This product includes software from the compact-thrift project (Apache 2.0)
  * Copyright Jörn Horstmann
  * https://github.com/jhorstmann/compact-thrift
+
+BloodyArrow adapts primitive take and filter kernels from Apache Arrow Rust
+arrow-select 60.2.0, response splitting from arrow-flight 60.1.0, and page
+reading, null padding and run-based row selection from parquet 59.3.2.
+The implementations use Blood arrays, checked indices and lazy batch ranges.

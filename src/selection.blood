@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: Apache-2.0
+// Adapted from Apache Arrow Rust parquet 59.3.2, src/arrow/arrow_reader/
+// selection/{mod,selector,algebra}.rs. See NOTICE. Blood uses a single
+// selector backing and reports invalid compositions as Parquet errors.
+namespace bloodyarrow
+
+@derive(Copy)
+priv struct RowSelector { skip: bool, row_count: u64 }
+
+/// Run-length encoded selection in the original row coordinates. Nonempty
+/// alternating runs cover every input row, including any trailing skips.
+pub struct RowSelection {
+    priv runs: Vec<RowSelector>
+    priv selected: u64
+    priv total: u64
+}
+
+priv fn RowSelection.empty() -> RowSelection {
+    RowSelection { runs: [], selected: 0, total: 0 }
+}
+
+priv fn RowSelection.append(mut out: RowSelection, skip: bool, count: u64) {
+    if count == 0 { return }
+    let n = out.runs.len()
+    if n > 0 && out.runs[n - 1].skip == skip {
+        out.runs[n - 1].row_count += count
+    } else {
+        out.runs.push(RowSelector { skip, row_count: count })
+    }
+    if !skip { out.selected += count }
+    out.total += count
+}
+
+/// Encode a non-null Boolean mask. True rows are selected.
+pub fn RowSelection.from_mask(mask: [bool]) -> RowSelection {
+    let out = RowSelection.empty()
+    let start: u64 = 0
+    while start < mask.len() {
+        let end = start + 1
+        while end < mask.len() && mask[end] == mask[start] { end += 1 }
+        out.append(!mask[start], end - start)
+        start = end
+    }
+    out
+}
+
+pub fn RowSelection.row_count(s: RowSelection) -> u64 { s.selected }
+pub fn RowSelection.total_row_count(s: RowSelection) -> u64 { s.total }
+pub fn RowSelection.skipped_row_count(s: RowSelection) -> u64 { s.total - s.selected }
+pub fn RowSelection.selects_any(s: RowSelection) -> bool { s.selected != 0 }
+
+/// Materialize only the selected row positions in ascending order.
+pub fn RowSelection.selected_indices(s: RowSelection) -> Vec<u64> {
+    let result: Vec<u64> = Vec.with_capacity(s.selected)
+    let base: u64 = 0
+    for run in s.runs {
+        let end = base + run.row_count
+        if !run.skip { for row in base..end { result.push(row) } }
+        base = end
+    }
+    result
+}
+
+// Both operations preserve the longer input's unmatched tail, even when
+// the other selection is empty. Process each run once without copying inputs.
+priv fn combine_runs(left: [RowSelector], right: [RowSelector], either: bool) -> RowSelection {
+    let out = RowSelection.empty()
+    let i: u64 = 0
+    let j: u64 = 0
+    let a: u64 = 0
+    let b: u64 = 0
+    while i < left.len() && j < right.len() {
+        let count = std.num.min(left[i].row_count - a, right[j].row_count - b)
+        let skip = if either { left[i].skip && right[j].skip } else { left[i].skip || right[j].skip }
+        out.append(skip, count)
+        a += count
+        b += count
+        if a == left[i].row_count { i += 1; a = 0 }
+        if b == right[j].row_count { j += 1; b = 0 }
+    }
+    for k in i..left.len() { out.append(left[k].skip, left[k].row_count - a); a = 0 }
+    for k in j..right.len() { out.append(right[k].skip, right[k].row_count - b); b = 0 }
+    out
+}
+
+/// Select rows kept by both masks and preserve any non-overlapping tail.
+pub fn RowSelection.intersection(s: RowSelection, other: RowSelection) -> RowSelection {
+    combine_runs(s.runs, other.runs, false)
+}
+
+/// Select rows kept by either mask and preserve any non-overlapping tail.
+pub fn RowSelection.union(s: RowSelection, other: RowSelection) -> RowSelection {
+    combine_runs(s.runs, other.runs, true)
+}
+
+/// Apply a second mask indexed by the first selection's output rows.
+pub fn RowSelection.and_then(s: RowSelection, other: RowSelection) -> RowSelection fails { parquet.Error } {
+    if s.selected != other.total { fail .InvalidQuery { msg: "mask length must equal the number of selected rows" } }
+    let out = RowSelection.empty()
+    let j: u64 = 0
+    let used: u64 = 0
+    for run in s.runs {
+        if run.skip { out.append(true, run.row_count); continue }
+        let remaining = run.row_count
+        while remaining > 0 {
+            let count = std.num.min(remaining, other.runs[j].row_count - used)
+            out.append(other.runs[j].skip, count)
+            remaining -= count
+            used += count
+            if used == other.runs[j].row_count { j += 1; used = 0 }
+        }
+    }
+    out
+}
+
+/// Return the first `rows` physical rows and retain the rebased suffix.
+pub fn RowSelection.split_off(mut s: RowSelection, rows: u64) -> RowSelection {
+    let head = RowSelection.empty()
+    let tail = RowSelection.empty()
+    for run in s.runs {
+        let take = std.num.min(rows - head.total, run.row_count)
+        head.append(run.skip, take)
+        tail.append(run.skip, run.row_count - take)
+    }
+    s = move tail
+    head
+}
+
+/// Skip `rows` selected rows. Exhausting the selection returns an empty span.
+pub fn RowSelection.offset(s: RowSelection, rows: u64) -> RowSelection {
+    if rows == 0 { return s.clone() }
+    let out = RowSelection.empty()
+    if rows >= s.selected { return out }
+    let remaining = rows
+    for run in s.runs {
+        let skip = if run.skip { 0 } else { std.num.min(remaining, run.row_count) }
+        out.append(true, skip)
+        out.append(run.skip, run.row_count - skip)
+        remaining -= skip
+    }
+    out
+}
+
+/// End the span at the last requested selected row, or keep the full span
+/// when fewer than `rows` rows are available.
+pub fn RowSelection.limit(s: RowSelection, rows: u64) -> RowSelection {
+    let out = RowSelection.empty()
+    for run in s.runs {
+        if out.selected == rows { break }
+        let count = if run.skip { run.row_count } else { std.num.min(rows - out.selected, run.row_count) }
+        out.append(run.skip, count)
+    }
+    out
+}

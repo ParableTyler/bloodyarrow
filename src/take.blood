@@ -1,0 +1,97 @@
+// Adapted from Apache Arrow Rust 60.2.0, arrow-select/src/take.rs (Apache-2.0).
+// Copyright 2016-2026 The Apache Software Foundation. See NOTICE.
+namespace bloodyarrow
+
+/// Gather non-null row positions without building an intermediate Arrow array.
+pub fn take_indices(values: arrow.Array, indices: [u64]) -> arrow.Array fails { arrow.Error } {
+    for i in indices { if i >= values.len() { fail arrow.Error.OutOfBounds } }
+    take_checked(values, indices)?
+}
+
+/// Validate the same non-null row positions once for the entire batch.
+pub fn take_record_batch_indices(batch: arrow.RecordBatch, indices: [u64]) -> arrow.RecordBatch fails { arrow.Error } {
+    for i in indices { if i >= batch.num_rows() { fail arrow.Error.OutOfBounds } }
+    take_batch_checked(batch, indices)?
+}
+
+/// Gather primitive or Null values by a nullable integer array. All valid
+/// indices must be in bounds. Invalid slots do not read their payload.
+pub fn take(values: arrow.Array, indices: arrow.Array) -> arrow.Array fails { arrow.Error } {
+    let checked = checked_take_indices(indices, values.len())?
+    take_checked(values, checked)?
+}
+
+/// Gather all columns while preserving the schema and explicit row count.
+/// A null index cannot be used with a non-nullable field.
+pub fn take_record_batch(batch: arrow.RecordBatch, indices: arrow.Array) -> arrow.RecordBatch fails { arrow.Error } {
+    let checked = checked_take_indices(indices, batch.num_rows())?
+    take_batch_checked(batch, checked)?
+}
+
+// Adapt check_bounds and the integer downcast to one validated native index
+// vector shared by all columns. MAX can never be in bounds for a u64 length.
+priv fn checked_take_indices(indices: arrow.Array, rows: u64) -> Vec<u64> fails { arrow.Error } {
+    match indices {
+        .Primitive(p) => {
+            let dt = p.data_type()
+            let signed = dt == .Int8 || dt == .Int16 || dt == .Int32 || dt == .Int64
+            if !signed && dt != .UInt8 && dt != .UInt16 && dt != .UInt32 && dt != .UInt64 {
+                fail arrow.Error.TypeMismatch
+            }
+            let width = p.byte_width()
+            let sign = 1u64 << (width * 8 - 1)
+            let out: Vec<u64> = Vec.with_capacity(p.len())
+            for i in 0..p.len() {
+                if !p.is_valid(i) {
+                    out.push(std.u64.MAX)
+                    continue
+                }
+                let index = match width {
+                    1 => p.u8_at(i).to_u64(),
+                    2 => p.u16_at(i).to_u64(),
+                    4 => p.u32_at(i).to_u64(),
+                    _ => p.u64_at(i),
+                }
+                if index >= rows || (signed && index >= sign) { fail arrow.Error.OutOfBounds }
+                out.push(index)
+            }
+            out
+        },
+        _ => fail arrow.Error.TypeMismatch,
+    }
+}
+
+priv fn take_batch_checked(batch: arrow.RecordBatch, indices: [u64]) -> arrow.RecordBatch fails { arrow.Error } {
+    let columns: Vec<arrow.Array> = Vec.with_capacity(batch.num_columns())
+    for i in 0..batch.num_columns() { columns.push(take_checked(batch.column(i), indices)?) }
+    arrow.RecordBatch.with_row_count(batch.schema().to_owned(), move columns, indices.len())?
+}
+
+priv fn take_checked(values: arrow.Array, indices: [u64]) -> arrow.Array fails { arrow.Error } {
+    match values {
+        .Primitive(p) => take_primitive(p, indices)?,
+        .Null(_) => arrow.Array.Null(arrow.NullArray.new(indices.len())),
+        _ => fail arrow.Error.UnsupportedType,
+    }
+}
+
+// Fuse take_native and take_nulls. Arrow's raw_values and is_valid honor
+// independent byte and bit offsets. No null bitmap is allocated until needed.
+priv fn take_primitive(values: arrow.PrimitiveArray, indices: [u64]) -> arrow.Array fails { arrow.Error } {
+    let width = values.byte_width()
+    if indices.len() > std.u64.MAX / width { fail arrow.Error.IntegerOverflow }
+    let src = values.raw_values()
+    let bytes = std.bytes.Bytes.with_capacity(indices.len() * width)
+    let nulls = arrow.NullBuilder.with_capacity(indices.len())
+    for index in indices {
+        if index == std.u64.MAX || !values.is_valid(index) {
+            bytes.resize(bytes.len() + width, 0)
+            nulls.append_null()
+        } else {
+            let start = index * width
+            bytes.push_bytes(src[start..start + width])
+            nulls.append_valid()
+        }
+    }
+    arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(values.data_type().to_owned(), arrow.Buffer.from_bytes(move bytes), arrow.NullBuilder.finish(move nulls), 0, indices.len())?)
+}

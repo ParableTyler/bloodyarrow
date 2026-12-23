@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: Apache-2.0
+// Apache Arrow Rust 60.2.0 arrow-select/src/filter.rs, FilterBuilder::build
+// and FilterPredicate. Adapt the All and materialized Indices strategies to
+// decoded integer columns so scans need no intermediate Arrow array.
+namespace bloodyarrow
+
+pub struct FilterPredicate {
+    priv length: u64
+    priv indices: Vec<u64>
+    priv select_all: bool
+}
+
+pub fn FilterPredicate.all(length: u64) -> FilterPredicate {
+    FilterPredicate { length, indices: [], select_all: true }
+}
+
+/// A scan can supply the ordered positions directly as it evaluates WHERE.
+pub fn FilterPredicate.from_indices(length: u64, move indices: Vec<u64>) -> FilterPredicate fails { arrow.Error } {
+    for i in 0..indices.len() {
+        if indices[i] >= length { fail .OutOfBounds }
+        if i > 0 && indices[i - 1] >= indices[i] { fail .InvalidBatch }
+    }
+    if indices.len() == length { return FilterPredicate.all(length) }
+    FilterPredicate { length, indices: move indices, select_all: false }
+}
+
+/// A null predicate has the same effect as false. A short mask excludes
+/// the remaining rows, including for an all-true prefix.
+pub fn FilterPredicate.from_mask(mask: arrow.Array) -> FilterPredicate fails { arrow.Error } {
+    let .Boolean(bits) = mask else { fail .TypeMismatch }
+    let indices: Vec<u64> = []
+    for i in 0..bits.len() {
+        if bits.is_valid(i) && bits.value(i) { indices.push(i) }
+    }
+    if indices.len() == bits.len() { return FilterPredicate.all(bits.len()) }
+    FilterPredicate { length: bits.len(), indices: move indices, select_all: false }
+}
+
+pub fn FilterPredicate.count(p: FilterPredicate) -> u64 {
+    if p.select_all { p.length } else { p.indices.len() }
+}
+
+pub fn FilterPredicate.filter_column(p: FilterPredicate, col: Column) -> arrow.Array fails { arrow.Error } {
+    if p.length > col.values.len() || (!col.valid.is_empty() && col.valid.len() != col.values.len()) {
+        fail .LengthMismatch
+    }
+    if p.select_all && col.valid.is_empty() { return arrow.Array.from_i64s(col.values[..p.length]) }
+    let builder = arrow.Int64Builder.with_capacity(p.count())
+    for i in 0..p.count() {
+        let row = if p.select_all { i } else { p.indices[i] }
+        if col.valid.is_empty() || col.valid[row] { builder.append(col.values[row]) } else { builder.append_null() }
+    }
+    arrow.Int64Builder.finish(move builder)
+}
+
+/// Reuse the same mask for all columns, including batches with no columns.
+pub fn FilterPredicate.filter_record_batch(p: FilterPredicate, batch: arrow.RecordBatch) -> arrow.RecordBatch fails { arrow.Error } {
+    if p.length > batch.num_rows() { fail .LengthMismatch }
+    if p.select_all { return batch.slice(0, p.length)? }
+    take_record_batch_indices(batch, p.indices.view_of())?
+}

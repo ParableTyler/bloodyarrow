@@ -1,0 +1,462 @@
+crate	path	line	function	kind
+arrow-arith-60.2.0	src/aggregate.rs	20	NumericAccumulator::accumulate	trait
+arrow-arith-60.2.0	src/aggregate.rs	23	NumericAccumulator::accumulate_nullable	trait
+arrow-arith-60.2.0	src/aggregate.rs	25	NumericAccumulator::merge	trait
+arrow-arith-60.2.0	src/aggregate.rs	27	NumericAccumulator::finish	trait
+arrow-arith-60.2.0	src/aggregate.rs	33	select	body
+arrow-arith-60.2.0	src/aggregate.rs	43	<SumAccumulator<T> as Default>::default	body
+arrow-arith-60.2.0	src/aggregate.rs	49	<SumAccumulator<T> as NumericAccumulator<T>>::accumulate	body
+arrow-arith-60.2.0	src/aggregate.rs	53	<SumAccumulator<T> as NumericAccumulator<T>>::accumulate_nullable	body
+arrow-arith-60.2.0	src/aggregate.rs	58	<SumAccumulator<T> as NumericAccumulator<T>>::merge	body
+arrow-arith-60.2.0	src/aggregate.rs	62	<SumAccumulator<T> as NumericAccumulator<T>>::finish	body
+arrow-arith-60.2.0	src/aggregate.rs	73	<ProductAccumulator<T> as Default>::default	body
+arrow-arith-60.2.0	src/aggregate.rs	79	<ProductAccumulator<T> as NumericAccumulator<T>>::accumulate	body
+arrow-arith-60.2.0	src/aggregate.rs	83	<ProductAccumulator<T> as NumericAccumulator<T>>::accumulate_nullable	body
+arrow-arith-60.2.0	src/aggregate.rs	88	<ProductAccumulator<T> as NumericAccumulator<T>>::merge	body
+arrow-arith-60.2.0	src/aggregate.rs	92	<ProductAccumulator<T> as NumericAccumulator<T>>::finish	body
+arrow-arith-60.2.0	src/aggregate.rs	103	<MinAccumulator<T> as Default>::default	body
+arrow-arith-60.2.0	src/aggregate.rs	111	<MinAccumulator<T> as NumericAccumulator<T>>::accumulate	body
+arrow-arith-60.2.0	src/aggregate.rs	116	<MinAccumulator<T> as NumericAccumulator<T>>::accumulate_nullable	body
+arrow-arith-60.2.0	src/aggregate.rs	122	<MinAccumulator<T> as NumericAccumulator<T>>::merge	body
+arrow-arith-60.2.0	src/aggregate.rs	126	<MinAccumulator<T> as NumericAccumulator<T>>::finish	body
+arrow-arith-60.2.0	src/aggregate.rs	137	<MaxAccumulator<T> as Default>::default	body
+arrow-arith-60.2.0	src/aggregate.rs	145	<MaxAccumulator<T> as NumericAccumulator<T>>::accumulate	body
+arrow-arith-60.2.0	src/aggregate.rs	150	<MaxAccumulator<T> as NumericAccumulator<T>>::accumulate_nullable	body
+arrow-arith-60.2.0	src/aggregate.rs	156	<MaxAccumulator<T> as NumericAccumulator<T>>::merge	body
+arrow-arith-60.2.0	src/aggregate.rs	160	<MaxAccumulator<T> as NumericAccumulator<T>>::finish	body
+arrow-arith-60.2.0	src/aggregate.rs	165	reduce_accumulators	body
+arrow-arith-60.2.0	src/aggregate.rs	186	aggregate_nonnull_chunk	body
+arrow-arith-60.2.0	src/aggregate.rs	196	aggregate_nullable_chunk	body
+arrow-arith-60.2.0	src/aggregate.rs	208	aggregate_nonnull_simple	body
+arrow-arith-60.2.0	src/aggregate.rs	220	aggregate_nonnull_lanes	body
+arrow-arith-60.2.0	src/aggregate.rs	239	aggregate_nullable_lanes	body
+arrow-arith-60.2.0	src/aggregate.rs	300	aggregate	body
+arrow-arith-60.2.0	src/aggregate.rs	355	min_boolean	body
+arrow-arith-60.2.0	src/aggregate.rs	413	max_boolean	body
+arrow-arith-60.2.0	src/aggregate.rs	443	min_max_helper	body
+arrow-arith-60.2.0	src/aggregate.rs	475	min_max_view_helper	body
+arrow-arith-60.2.0	src/aggregate.rs	505	max_binary	body
+arrow-arith-60.2.0	src/aggregate.rs	510	max_binary_view	body
+arrow-arith-60.2.0	src/aggregate.rs	515	max_fixed_size_binary	body
+arrow-arith-60.2.0	src/aggregate.rs	520	min_binary	body
+arrow-arith-60.2.0	src/aggregate.rs	525	min_binary_view	body
+arrow-arith-60.2.0	src/aggregate.rs	530	min_fixed_size_binary	body
+arrow-arith-60.2.0	src/aggregate.rs	535	max_string	body
+arrow-arith-60.2.0	src/aggregate.rs	540	max_string_view	body
+arrow-arith-60.2.0	src/aggregate.rs	545	min_string	body
+arrow-arith-60.2.0	src/aggregate.rs	550	min_string_view	body
+arrow-arith-60.2.0	src/aggregate.rs	558	sum_array	body
+arrow-arith-60.2.0	src/aggregate.rs	598	sum_array_checked	body
+arrow-arith-60.2.0	src/aggregate.rs	643	ree::downcast	body
+arrow-arith-60.2.0	src/aggregate.rs	652	ree::sum_wrapping	body
+arrow-arith-60.2.0	src/aggregate.rs	663	ree::sum_checked	body
+arrow-arith-60.2.0	src/aggregate.rs	684	ree::fold	body
+arrow-arith-60.2.0	src/aggregate.rs	722	min_array	body
+arrow-arith-60.2.0	src/aggregate.rs	730	max_array	body
+arrow-arith-60.2.0	src/aggregate.rs	736	min_max_array_helper	body
+arrow-arith-60.2.0	src/aggregate.rs	858	bool_and	body
+arrow-arith-60.2.0	src/aggregate.rs	865	bool_or	body
+arrow-arith-60.2.0	src/aggregate.rs	875	sum_checked	body
+arrow-arith-60.2.0	src/aggregate.rs	921	sum	body
+arrow-arith-60.2.0	src/aggregate.rs	931	product	body
+arrow-arith-60.2.0	src/aggregate.rs	941	product_checked	body
+arrow-arith-60.2.0	src/aggregate.rs	993	min	body
+arrow-arith-60.2.0	src/aggregate.rs	1011	max	body
+arrow-arith-60.2.0	src/aggregate.rs	1023	tests::test_primitive_array_sum	test
+arrow-arith-60.2.0	src/aggregate.rs	1029	tests::test_primitive_array_float_sum	test
+arrow-arith-60.2.0	src/aggregate.rs	1035	tests::test_primitive_array_product	test
+arrow-arith-60.2.0	src/aggregate.rs	1041	tests::test_primitive_array_float_product	test
+arrow-arith-60.2.0	src/aggregate.rs	1047	tests::test_primitive_array_product_with_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	1053	tests::test_primitive_array_product_all_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	1059	tests::test_primitive_array_product_empty	test
+arrow-arith-60.2.0	src/aggregate.rs	1065	tests::test_primitive_array_product_checked	test
+arrow-arith-60.2.0	src/aggregate.rs	1071	tests::test_primitive_array_product_checked_with_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	1077	tests::test_primitive_array_product_checked_all_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	1083	tests::test_product_overflow	test
+arrow-arith-60.2.0	src/aggregate.rs	1090	tests::test_product_checked_overflow	test
+arrow-arith-60.2.0	src/aggregate.rs	1096	tests::test_primitive_array_sum_with_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	1102	tests::test_primitive_array_sum_all_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	1108	tests::test_primitive_array_sum_large_float_64	test
+arrow-arith-60.2.0	src/aggregate.rs	1123	tests::test_primitive_array_sum_large_float_32	test
+arrow-arith-60.2.0	src/aggregate.rs	1138	tests::test_primitive_array_sum_large_64	test
+arrow-arith-60.2.0	src/aggregate.rs	1150	tests::test_primitive_array_sum_large_32	test
+arrow-arith-60.2.0	src/aggregate.rs	1161	tests::test_primitive_array_sum_large_16	test
+arrow-arith-60.2.0	src/aggregate.rs	1172	tests::test_primitive_array_sum_large_8	test
+arrow-arith-60.2.0	src/aggregate.rs	1193	tests::test_primitive_array_bit_and	test
+arrow-arith-60.2.0	src/aggregate.rs	1199	tests::test_primitive_array_bit_and_with_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	1205	tests::test_primitive_array_bit_and_all_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	1211	tests::test_primitive_array_bit_or	test
+arrow-arith-60.2.0	src/aggregate.rs	1217	tests::test_primitive_array_bit_or_with_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	1223	tests::test_primitive_array_bit_or_all_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	1229	tests::test_primitive_array_bit_xor	test
+arrow-arith-60.2.0	src/aggregate.rs	1235	tests::test_primitive_array_bit_xor_with_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	1241	tests::test_primitive_array_bit_xor_all_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	1247	tests::test_primitive_array_bool_and	test
+arrow-arith-60.2.0	src/aggregate.rs	1253	tests::test_primitive_array_bool_and_with_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	1259	tests::test_primitive_array_bool_and_all_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	1265	tests::test_primitive_array_bool_or	test
+arrow-arith-60.2.0	src/aggregate.rs	1271	tests::test_primitive_array_bool_or_with_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	1277	tests::test_primitive_array_bool_or_all_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	1283	tests::test_primitive_array_min_max	test
+arrow-arith-60.2.0	src/aggregate.rs	1290	tests::test_primitive_array_min_max_with_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	1297	tests::test_primitive_min_max_1	test
+arrow-arith-60.2.0	src/aggregate.rs	1304	tests::test_primitive_min_max_float_large_nonnull_array	test
+arrow-arith-60.2.0	src/aggregate.rs	1320	tests::test_primitive_min_max_float_large_nullable_array	test
+arrow-arith-60.2.0	src/aggregate.rs	1364	tests::test_primitive_min_max_float_edge_cases	test
+arrow-arith-60.2.0	src/aggregate.rs	1383	tests::test_primitive_min_max_float_all_nans_non_null	test
+arrow-arith-60.2.0	src/aggregate.rs	1390	tests::test_primitive_min_max_float_negative_nan	test
+arrow-arith-60.2.0	src/aggregate.rs	1403	tests::test_primitive_min_max_float_first_nan_nonnull	test
+arrow-arith-60.2.0	src/aggregate.rs	1418	tests::test_primitive_min_max_float_last_nan_nonnull	test
+arrow-arith-60.2.0	src/aggregate.rs	1433	tests::test_primitive_min_max_float_first_nan_nullable	test
+arrow-arith-60.2.0	src/aggregate.rs	1450	tests::test_primitive_min_max_float_last_nan_nullable	test
+arrow-arith-60.2.0	src/aggregate.rs	1467	tests::test_primitive_min_max_float_inf_and_nans	test
+arrow-arith-60.2.0	src/aggregate.rs	1485	tests::pad_inputs_and_test_fixed_size_binary	test
+arrow-arith-60.2.0	src/aggregate.rs	1490	tests::pad_inputs_and_test_fixed_size_binary::pad_slice	test
+arrow-arith-60.2.0	src/aggregate.rs	1655	tests::test_boolean_min_max_empty	test
+arrow-arith-60.2.0	src/aggregate.rs	1662	tests::test_boolean_min_max_all_null	test
+arrow-arith-60.2.0	src/aggregate.rs	1669	tests::test_boolean_min_max_no_null	test
+arrow-arith-60.2.0	src/aggregate.rs	1676	tests::test_boolean_min_max	test
+arrow-arith-60.2.0	src/aggregate.rs	1707	tests::test_boolean_min_max_smaller	test
+arrow-arith-60.2.0	src/aggregate.rs	1726	tests::test_boolean_min_max_64_true_64_false	test
+arrow-arith-60.2.0	src/aggregate.rs	1748	tests::test_boolean_min_max_64_false_64_true	test
+arrow-arith-60.2.0	src/aggregate.rs	1770	tests::test_boolean_min_max_96_true	test
+arrow-arith-60.2.0	src/aggregate.rs	1791	tests::test_boolean_min_max_96_false	test
+arrow-arith-60.2.0	src/aggregate.rs	1812	tests::test_dictionary_aggregates_with_null_values	test
+arrow-arith-60.2.0	src/aggregate.rs	1844	tests::test_sum_dyn	test
+arrow-arith-60.2.0	src/aggregate.rs	1868	tests::test_max_min_dyn	test
+arrow-arith-60.2.0	src/aggregate.rs	1900	tests::test_max_min_dyn_nan	test
+arrow-arith-60.2.0	src/aggregate.rs	1913	tests::test_min_max_sliced_primitive	test
+arrow-arith-60.2.0	src/aggregate.rs	1935	tests::test_min_max_sliced_boolean	test
+arrow-arith-60.2.0	src/aggregate.rs	1957	tests::test_min_max_sliced_string	test
+arrow-arith-60.2.0	src/aggregate.rs	1979	tests::test_min_max_sliced_binary	test
+arrow-arith-60.2.0	src/aggregate.rs	2001	tests::test_sum_overflow	test
+arrow-arith-60.2.0	src/aggregate.rs	2009	tests::test_sum_checked_overflow	test
+arrow-arith-60.2.0	src/aggregate.rs	2017	tests::make_run_array	test
+arrow-arith-60.2.0	src/aggregate.rs	2031	tests::test_ree_sum_array_basic	test
+arrow-arith-60.2.0	src/aggregate.rs	2043	tests::test_ree_sum_array_empty	test
+arrow-arith-60.2.0	src/aggregate.rs	2055	tests::test_ree_sum_array_with_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	2068	tests::test_ree_sum_array_with_only_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	2080	tests::test_ree_sum_array_overflow	test
+arrow-arith-60.2.0	src/aggregate.rs	2093	tests::test_ree_sum_array_sliced	test
+arrow-arith-60.2.0	src/aggregate.rs	2107	tests::test_ree_sum_array_sliced_across_runs	test
+arrow-arith-60.2.0	src/aggregate.rs	2118	tests::test_ree_sum_array_all_slices	test
+arrow-arith-60.2.0	src/aggregate.rs	2119	tests::test_ree_sum_array_all_slices::check	test
+arrow-arith-60.2.0	src/aggregate.rs	2171	tests::test_ree_sum_array_checked_sliced_overflow	test
+arrow-arith-60.2.0	src/aggregate.rs	2186	tests::test_ree_sum_array_sliced_infinity	test
+arrow-arith-60.2.0	src/aggregate.rs	2209	tests::test_ree_min_max_array_basic	test
+arrow-arith-60.2.0	src/aggregate.rs	2221	tests::test_ree_min_max_array_empty	test
+arrow-arith-60.2.0	src/aggregate.rs	2233	tests::test_ree_min_max_array_float	test
+arrow-arith-60.2.0	src/aggregate.rs	2245	tests::test_ree_min_max_array_with_nulls	test
+arrow-arith-60.2.0	src/aggregate.rs	2257	tests::test_ree_min_max_array_sliced	test
+arrow-arith-60.2.0	src/aggregate.rs	2271	tests::test_ree_min_max_array_sliced_mid_run	test
+arrow-arith-60.2.0	src/arithmetic.rs	22	get_fixed_point_info	body
+arrow-arith-60.2.0	src/arithmetic.rs	55	multiply_fixed_point_dyn	body
+arrow-arith-60.2.0	src/arithmetic.rs	87	multiply_fixed_point_checked	body
+arrow-arith-60.2.0	src/arithmetic.rs	132	multiply_fixed_point	body
+arrow-arith-60.2.0	src/arithmetic.rs	161	divide_and_round	body
+arrow-arith-60.2.0	src/arithmetic.rs	183	tests::test_decimal_multiply_allow_precision_loss	test
+arrow-arith-60.2.0	src/arithmetic.rs	276	tests::test_decimal_multiply_allow_precision_loss_overflow	test
+arrow-arith-60.2.0	src/arithmetic.rs	301	tests::test_decimal_multiply_fixed_point	test
+arrow-arith-60.2.0	src/arithmetic.rs	334	tests::test_decimal_multiply_fixed_point_rounding	test
+arrow-arith-60.2.0	src/arity.rs	16	unary	body
+arrow-arith-60.2.0	src/arity.rs	26	unary_mut	body
+arrow-arith-60.2.0	src/arity.rs	38	try_unary	body
+arrow-arith-60.2.0	src/arity.rs	48	try_unary_mut	body
+arrow-arith-60.2.0	src/arity.rs	91	binary	body
+arrow-arith-60.2.0	src/arity.rs	188	binary_mut	body
+arrow-arith-60.2.0	src/arity.rs	241	try_binary	body
+arrow-arith-60.2.0	src/arity.rs	298	try_binary_mut	body
+arrow-arith-60.2.0	src/arity.rs	357	create_union_null_buffer	body
+arrow-arith-60.2.0	src/arity.rs	370	try_binary_no_nulls	body
+arrow-arith-60.2.0	src/arity.rs	395	try_binary_no_nulls_mut	body
+arrow-arith-60.2.0	src/arity.rs	426	tests::test_unary_f64_slice	test
+arrow-arith-60.2.0	src/arity.rs	437	tests::test_try_binary_run_array_logical_nulls	test
+arrow-arith-60.2.0	src/arity.rs	453	tests::test_binary_mut	test
+arrow-arith-60.2.0	src/arity.rs	463	tests::test_binary_mut_null_buffer	test
+arrow-arith-60.2.0	src/arity.rs	482	tests::test_try_binary_mut	test
+arrow-arith-60.2.0	src/arity.rs	512	tests::test_try_binary_mut_null_buffer	test
+arrow-arith-60.2.0	src/arity.rs	531	tests::test_try_binary_mut_all_valid_null_buffers	test
+arrow-arith-60.2.0	src/arity.rs	543	tests::test_unary_dict_mut	test
+arrow-arith-60.2.0	src/bitwise.rs	15	bitwise_op	body
+arrow-arith-60.2.0	src/bitwise.rs	29	bitwise_and	body
+arrow-arith-60.2.0	src/bitwise.rs	42	bitwise_or	body
+arrow-arith-60.2.0	src/bitwise.rs	55	bitwise_xor	body
+arrow-arith-60.2.0	src/bitwise.rs	68	bitwise_shift_left	body
+arrow-arith-60.2.0	src/bitwise.rs	84	bitwise_shift_right	body
+arrow-arith-60.2.0	src/bitwise.rs	100	bitwise_not	body
+arrow-arith-60.2.0	src/bitwise.rs	110	bitwise_and_not	body
+arrow-arith-60.2.0	src/bitwise.rs	124	bitwise_and_scalar	body
+arrow-arith-60.2.0	src/bitwise.rs	137	bitwise_or_scalar	body
+arrow-arith-60.2.0	src/bitwise.rs	150	bitwise_xor_scalar	body
+arrow-arith-60.2.0	src/bitwise.rs	163	bitwise_shift_left_scalar	body
+arrow-arith-60.2.0	src/bitwise.rs	179	bitwise_shift_right_scalar	body
+arrow-arith-60.2.0	src/bitwise.rs	198	tests::test_bitwise_and_array	test
+arrow-arith-60.2.0	src/bitwise.rs	216	tests::test_bitwise_shift_left	test
+arrow-arith-60.2.0	src/bitwise.rs	225	tests::test_bitwise_shift_left_scalar	test
+arrow-arith-60.2.0	src/bitwise.rs	234	tests::test_bitwise_shift_right	test
+arrow-arith-60.2.0	src/bitwise.rs	243	tests::test_bitwise_shift_right_scalar	test
+arrow-arith-60.2.0	src/bitwise.rs	252	tests::test_bitwise_and_array_scalar	test
+arrow-arith-60.2.0	src/bitwise.rs	269	tests::test_bitwise_or_array	test
+arrow-arith-60.2.0	src/bitwise.rs	286	tests::test_bitwise_not_array	test
+arrow-arith-60.2.0	src/bitwise.rs	305	tests::test_bitwise_and_not_array	test
+arrow-arith-60.2.0	src/bitwise.rs	330	tests::test_bitwise_or_array_scalar	test
+arrow-arith-60.2.0	src/bitwise.rs	347	tests::test_bitwise_xor_array	test
+arrow-arith-60.2.0	src/bitwise.rs	364	tests::test_bitwise_xor_array_scalar	test
+arrow-arith-60.2.0	src/boolean.rs	47	and_kleene	body
+arrow-arith-60.2.0	src/boolean.rs	143	or_kleene	body
+arrow-arith-60.2.0	src/boolean.rs	211	binary_boolean_kernel	body
+arrow-arith-60.2.0	src/boolean.rs	243	and	body
+arrow-arith-60.2.0	src/boolean.rs	260	or	body
+arrow-arith-60.2.0	src/boolean.rs	279	and_not	body
+arrow-arith-60.2.0	src/boolean.rs	298	not	body
+arrow-arith-60.2.0	src/boolean.rs	315	is_null	body
+arrow-arith-60.2.0	src/boolean.rs	335	is_not_null	body
+arrow-arith-60.2.0	src/boolean.rs	352	tests::test_bool_array_and	test
+arrow-arith-60.2.0	src/boolean.rs	363	tests::test_bool_array_or	test
+arrow-arith-60.2.0	src/boolean.rs	374	tests::test_bool_array_and_not	test
+arrow-arith-60.2.0	src/boolean.rs	386	tests::test_bool_array_and_not_sliced	test
+arrow-arith-60.2.0	src/boolean.rs	398	tests::test_bool_array_and_not_sliced_different_offsets	test
+arrow-arith-60.2.0	src/boolean.rs	410	tests::test_bool_array_or_nulls	test
+arrow-arith-60.2.0	src/boolean.rs	451	tests::test_boolean_array_kleene_no_remainder	test
+arrow-arith-60.2.0	src/boolean.rs	461	tests::test_bool_array_and_kleene_nulls	test
+arrow-arith-60.2.0	src/boolean.rs	502	tests::test_bool_array_or_kleene_nulls	test
+arrow-arith-60.2.0	src/boolean.rs	543	tests::test_bool_array_or_kleene_right_sided_nulls	test
+arrow-arith-60.2.0	src/boolean.rs	576	tests::test_bool_array_or_kleene_left_sided_nulls	test
+arrow-arith-60.2.0	src/boolean.rs	609	tests::test_bool_array_not	test
+arrow-arith-60.2.0	src/boolean.rs	619	tests::test_bool_array_not_sliced	test
+arrow-arith-60.2.0	src/boolean.rs	631	tests::test_bool_array_and_nulls	test
+arrow-arith-60.2.0	src/boolean.rs	672	tests::test_bool_array_and_sliced_same_offset	test
+arrow-arith-60.2.0	src/boolean.rs	693	tests::test_bool_array_and_sliced_same_offset_mod8	test
+arrow-arith-60.2.0	src/boolean.rs	714	tests::test_bool_array_and_sliced_offset1	test
+arrow-arith-60.2.0	src/boolean.rs	731	tests::test_bool_array_and_sliced_offset2	test
+arrow-arith-60.2.0	src/boolean.rs	748	tests::test_bool_array_and_nulls_offset	test
+arrow-arith-60.2.0	src/boolean.rs	773	tests::test_nonnull_array_is_null	test
+arrow-arith-60.2.0	src/boolean.rs	785	tests::test_nonnull_array_with_offset_is_null	test
+arrow-arith-60.2.0	src/boolean.rs	798	tests::test_nonnull_array_is_not_null	test
+arrow-arith-60.2.0	src/boolean.rs	810	tests::test_nonnull_array_with_offset_is_not_null	test
+arrow-arith-60.2.0	src/boolean.rs	823	tests::test_nullable_array_is_null	test
+arrow-arith-60.2.0	src/boolean.rs	835	tests::test_nullable_array_with_offset_is_null	test
+arrow-arith-60.2.0	src/boolean.rs	866	tests::test_nullable_array_is_not_null	test
+arrow-arith-60.2.0	src/boolean.rs	878	tests::test_nullable_array_with_offset_is_not_null	test
+arrow-arith-60.2.0	src/boolean.rs	909	tests::test_null_array_is_null	test
+arrow-arith-60.2.0	src/boolean.rs	921	tests::test_null_array_is_not_null	test
+arrow-arith-60.2.0	src/boolean.rs	933	tests::test_dense_union_is_null	test
+arrow-arith-60.2.0	src/boolean.rs	958	tests::test_sparse_union_is_null	test
+arrow-arith-60.2.0	src/boolean.rs	979	tests::union_fields	test
+arrow-arith-60.2.0	src/numeric.rs	27	add	body
+arrow-arith-60.2.0	src/numeric.rs	32	add_wrapping	body
+arrow-arith-60.2.0	src/numeric.rs	37	sub	body
+arrow-arith-60.2.0	src/numeric.rs	42	sub_wrapping	body
+arrow-arith-60.2.0	src/numeric.rs	47	mul	body
+arrow-arith-60.2.0	src/numeric.rs	52	mul_wrapping	body
+arrow-arith-60.2.0	src/numeric.rs	60	div	body
+arrow-arith-60.2.0	src/numeric.rs	70	rem	body
+arrow-arith-60.2.0	src/numeric.rs	94	neg	body
+arrow-arith-60.2.0	src/numeric.rs	172	neg_wrapping	body
+arrow-arith-60.2.0	src/numeric.rs	195	<Op as std::fmt::Display>::fmt	body
+arrow-arith-60.2.0	src/numeric.rs	207	Op::commutative	body
+arrow-arith-60.2.0	src/numeric.rs	216	arithmetic_op	body
+arrow-arith-60.2.0	src/numeric.rs	430	integer_op	body
+arrow-arith-60.2.0	src/numeric.rs	459	float_op	body
+arrow-arith-60.2.0	src/numeric.rs	482	TimestampOp::add_year_month	trait
+arrow-arith-60.2.0	src/numeric.rs	483	TimestampOp::add_day_time	trait
+arrow-arith-60.2.0	src/numeric.rs	484	TimestampOp::add_month_day_nano	trait
+arrow-arith-60.2.0	src/numeric.rs	486	TimestampOp::sub_year_month	trait
+arrow-arith-60.2.0	src/numeric.rs	487	TimestampOp::sub_day_time	trait
+arrow-arith-60.2.0	src/numeric.rs	488	TimestampOp::sub_month_day_nano	trait
+arrow-arith-60.2.0	src/numeric.rs	528	timestamp_op	body
+arrow-arith-60.2.0	src/numeric.rs	643	DateOp::add_year_month	trait
+arrow-arith-60.2.0	src/numeric.rs	644	DateOp::add_day_time	trait
+arrow-arith-60.2.0	src/numeric.rs	648	DateOp::add_month_day_nano	trait
+arrow-arith-60.2.0	src/numeric.rs	653	DateOp::sub_year_month	trait
+arrow-arith-60.2.0	src/numeric.rs	654	DateOp::sub_day_time	trait
+arrow-arith-60.2.0	src/numeric.rs	658	DateOp::sub_month_day_nano	trait
+arrow-arith-60.2.0	src/numeric.rs	735	IntervalOp::add	trait
+arrow-arith-60.2.0	src/numeric.rs	736	IntervalOp::sub	trait
+arrow-arith-60.2.0	src/numeric.rs	737	IntervalOp::mul_i64	trait
+arrow-arith-60.2.0	src/numeric.rs	740	mul_i32_i64	body
+arrow-arith-60.2.0	src/numeric.rs	748	<IntervalYearMonthType as IntervalOp>::add	body
+arrow-arith-60.2.0	src/numeric.rs	752	<IntervalYearMonthType as IntervalOp>::sub	body
+arrow-arith-60.2.0	src/numeric.rs	756	<IntervalYearMonthType as IntervalOp>::mul_i64	body
+arrow-arith-60.2.0	src/numeric.rs	762	<IntervalDayTimeType as IntervalOp>::add	body
+arrow-arith-60.2.0	src/numeric.rs	770	<IntervalDayTimeType as IntervalOp>::sub	body
+arrow-arith-60.2.0	src/numeric.rs	778	<IntervalDayTimeType as IntervalOp>::mul_i64	body
+arrow-arith-60.2.0	src/numeric.rs	788	<IntervalMonthDayNanoType as IntervalOp>::add	body
+arrow-arith-60.2.0	src/numeric.rs	797	<IntervalMonthDayNanoType as IntervalOp>::sub	body
+arrow-arith-60.2.0	src/numeric.rs	806	<IntervalMonthDayNanoType as IntervalOp>::mul_i64	body
+arrow-arith-60.2.0	src/numeric.rs	816	interval_mul_op	body
+arrow-arith-60.2.0	src/numeric.rs	849	interval_mul_f64	body
+arrow-arith-60.2.0	src/numeric.rs	925	interval_f64_op	body
+arrow-arith-60.2.0	src/numeric.rs	956	interval_op	body
+arrow-arith-60.2.0	src/numeric.rs	983	duration_op	body
+arrow-arith-60.2.0	src/numeric.rs	1004	date_op	body
+arrow-arith-60.2.0	src/numeric.rs	1082	scalar_divisor	body
+arrow-arith-60.2.0	src/numeric.rs	1103	mul_checked_cold	body
+arrow-arith-60.2.0	src/numeric.rs	1112	scaled_div	body
+arrow-arith-60.2.0	src/numeric.rs	1150	abs_checked	body
+arrow-arith-60.2.0	src/numeric.rs	1159	decimal_op	body
+arrow-arith-60.2.0	src/numeric.rs	1347	tests::date_to_millis	test
+arrow-arith-60.2.0	src/numeric.rs	1351	tests::date_to_days	test
+arrow-arith-60.2.0	src/numeric.rs	1355	tests::assert_kernel_result	test
+arrow-arith-60.2.0	src/numeric.rs	1377	tests::test_div_rem_by_scalar	test
+arrow-arith-60.2.0	src/numeric.rs	1424	tests::test_div_rem_by_scalar_integer	test
+arrow-arith-60.2.0	src/numeric.rs	1467	tests::test_neg_primitive	test
+arrow-arith-60.2.0	src/numeric.rs	1485	tests::test_neg	test
+arrow-arith-60.2.0	src/numeric.rs	1629	tests::test_integer	test
+arrow-arith-60.2.0	src/numeric.rs	1697	tests::test_float	test
+arrow-arith-60.2.0	src/numeric.rs	1733	tests::test_decimal	test
+arrow-arith-60.2.0	src/numeric.rs	1816	tests::test_decimal256_add_sub_negative_scale_metadata	test
+arrow-arith-60.2.0	src/numeric.rs	1837	tests::test_decimal256_add_sub_minimum_scale	test
+arrow-arith-60.2.0	src/numeric.rs	1856	tests::test_decimal256_remainder_negative_scale_metadata	test
+arrow-arith-60.2.0	src/numeric.rs	1870	tests::test_decimal256_adjacent_minimum_scales	test
+arrow-arith-60.2.0	src/numeric.rs	1894	tests::test_decimal256_extreme_scale_difference_overflow	test
+arrow-arith-60.2.0	src/numeric.rs	1908	tests::test_decimal256_multiply_minimum_scale	test
+arrow-arith-60.2.0	src/numeric.rs	1925	tests::test_decimal_div_precision_at_least_scale	test
+arrow-arith-60.2.0	src/numeric.rs	1926	tests::test_decimal_div_precision_at_least_scale::check	test
+arrow-arith-60.2.0	src/numeric.rs	1957	tests::test_decimal_div_precision_at_least_one	test
+arrow-arith-60.2.0	src/numeric.rs	1958	tests::test_decimal_div_precision_at_least_one::check	test
+arrow-arith-60.2.0	src/numeric.rs	1991	tests::test_decimal_div_scaling_overflow_boundary	test
+arrow-arith-60.2.0	src/numeric.rs	1994	tests::test_decimal_div_scaling_overflow_boundary::check	test
+arrow-arith-60.2.0	src/numeric.rs	2026	tests::test_decimal256_div_wide_intermediate	test
+arrow-arith-60.2.0	src/numeric.rs	2070	tests::test_decimal256_div_divisor_near_max	test
+arrow-arith-60.2.0	src/numeric.rs	2097	tests::test_decimal128_div_wide_intermediate	test
+arrow-arith-60.2.0	src/numeric.rs	2115	tests::test_scaled_div_agrees_with_direct_division	test
+arrow-arith-60.2.0	src/numeric.rs	2136	tests::test_decimal_div_rem_by_scalar	test
+arrow-arith-60.2.0	src/numeric.rs	2139	tests::test_decimal_div_rem_by_scalar::check	test
+arrow-arith-60.2.0	src/numeric.rs	2212	tests::test_decimal256_same_scale_add_sub	test
+arrow-arith-60.2.0	src/numeric.rs	2277	tests::test_timestamp_impl	test
+arrow-arith-60.2.0	src/numeric.rs	2378	tests::test_timestamp	test
+arrow-arith-60.2.0	src/numeric.rs	2386	tests::test_interval	test
+arrow-arith-60.2.0	src/numeric.rs	2470	tests::test_interval_mul_i64	test
+arrow-arith-60.2.0	src/numeric.rs	2514	tests::test_interval_mul_div_f64	test
+arrow-arith-60.2.0	src/numeric.rs	2597	tests::test_interval_mul_div_f64_matches_duckdb_rounding	test
+arrow-arith-60.2.0	src/numeric.rs	2628	tests::test_interval_mul_div_f64_errors	test
+arrow-arith-60.2.0	src/numeric.rs	2713	tests::test_interval_mul_i64_overflow	test
+arrow-arith-60.2.0	src/numeric.rs	2732	tests::test_duration_impl	test
+arrow-arith-60.2.0	src/numeric.rs	2769	tests::test_duration	test
+arrow-arith-60.2.0	src/numeric.rs	2776	tests::test_date_impl	test
+arrow-arith-60.2.0	src/numeric.rs	2866	tests::test_date	test
+arrow-arith-60.2.0	src/numeric.rs	2896	tests::test_date32_to_naive_date_opt_boundaries	test
+arrow-arith-60.2.0	src/numeric.rs	2918	tests::test_date64_to_naive_date_opt_boundaries	test
+arrow-arith-60.2.0	src/numeric.rs	3005	tests::test_date_year_month_operations	test
+arrow-arith-60.2.0	src/numeric.rs	3107	tests::test_date_day_time_operations	test
+arrow-arith-60.2.0	src/numeric.rs	3234	tests::test_date_month_day_nano_operations	test
+arrow-arith-60.2.0	src/numeric.rs	3240	tests::test_date_sub_interval_min_months	test
+arrow-arith-60.2.0	src/temporal.rs	73	<DatePart as std::fmt::Display>::fmt	body
+arrow-arith-60.2.0	src/temporal.rs	96	<DatePart as FromStr>::from_str	body
+arrow-arith-60.2.0	src/temporal.rs	134	get_date_time_part_extract_fn	body
+arrow-arith-60.2.0	src/temporal.rs	198	date_part	body
+arrow-arith-60.2.0	src/temporal.rs	258	get_tz	body
+arrow-arith-60.2.0	src/temporal.rs	268	ExtractDatePartExt::date_part	trait
+arrow-arith-60.2.0	src/temporal.rs	272	<PrimitiveArray<Time32SecondType> as ExtractDatePartExt>::date_part	body
+arrow-arith-60.2.0	src/temporal.rs	274	<PrimitiveArray<Time32SecondType> as ExtractDatePartExt>::date_part::range_check	body
+arrow-arith-60.2.0	src/temporal.rs	291	<PrimitiveArray<Time32MillisecondType> as ExtractDatePartExt>::date_part	body
+arrow-arith-60.2.0	src/temporal.rs	293	<PrimitiveArray<Time32MillisecondType> as ExtractDatePartExt>::date_part::range_check	body
+arrow-arith-60.2.0	src/temporal.rs	322	<PrimitiveArray<Time64MicrosecondType> as ExtractDatePartExt>::date_part	body
+arrow-arith-60.2.0	src/temporal.rs	324	<PrimitiveArray<Time64MicrosecondType> as ExtractDatePartExt>::date_part::range_check	body
+arrow-arith-60.2.0	src/temporal.rs	351	<PrimitiveArray<Time64NanosecondType> as ExtractDatePartExt>::date_part	body
+arrow-arith-60.2.0	src/temporal.rs	353	<PrimitiveArray<Time64NanosecondType> as ExtractDatePartExt>::date_part::range_check	body
+arrow-arith-60.2.0	src/temporal.rs	382	<PrimitiveArray<Date32Type> as ExtractDatePartExt>::date_part	body
+arrow-arith-60.2.0	src/temporal.rs	403	<PrimitiveArray<Date64Type> as ExtractDatePartExt>::date_part	body
+arrow-arith-60.2.0	src/temporal.rs	410	units_per_second	body
+arrow-arith-60.2.0	src/temporal.rs	426	timestamp_time_part	body
+arrow-arith-60.2.0	src/temporal.rs	455	subsecond	body
+arrow-arith-60.2.0	src/temporal.rs	466	<PrimitiveArray<TimestampSecondType> as ExtractDatePartExt>::date_part	body
+arrow-arith-60.2.0	src/temporal.rs	489	<PrimitiveArray<TimestampMillisecondType> as ExtractDatePartExt>::date_part	body
+arrow-arith-60.2.0	src/temporal.rs	508	<PrimitiveArray<TimestampMicrosecondType> as ExtractDatePartExt>::date_part	body
+arrow-arith-60.2.0	src/temporal.rs	527	<PrimitiveArray<TimestampNanosecondType> as ExtractDatePartExt>::date_part	body
+arrow-arith-60.2.0	src/temporal.rs	546	<PrimitiveArray<IntervalYearMonthType> as ExtractDatePartExt>::date_part	body
+arrow-arith-60.2.0	src/temporal.rs	574	<PrimitiveArray<IntervalDayTimeType> as ExtractDatePartExt>::date_part	body
+arrow-arith-60.2.0	src/temporal.rs	606	<PrimitiveArray<IntervalMonthDayNanoType> as ExtractDatePartExt>::date_part	body
+arrow-arith-60.2.0	src/temporal.rs	650	<PrimitiveArray<DurationSecondType> as ExtractDatePartExt>::date_part	body
+arrow-arith-60.2.0	src/temporal.rs	682	<PrimitiveArray<DurationMillisecondType> as ExtractDatePartExt>::date_part	body
+arrow-arith-60.2.0	src/temporal.rs	714	<PrimitiveArray<DurationMicrosecondType> as ExtractDatePartExt>::date_part	body
+arrow-arith-60.2.0	src/temporal.rs	746	<PrimitiveArray<DurationNanosecondType> as ExtractDatePartExt>::date_part	body
+arrow-arith-60.2.0	src/temporal.rs	790	ChronoDateExt::num_days_from_monday	trait
+arrow-arith-60.2.0	src/temporal.rs	793	ChronoDateExt::num_days_from_sunday	trait
+arrow-arith-60.2.0	src/temporal.rs	797	<T as ChronoDateExt>::num_days_from_monday	body
+arrow-arith-60.2.0	src/temporal.rs	801	<T as ChronoDateExt>::num_days_from_sunday	body
+arrow-arith-60.2.0	src/temporal.rs	815	tests::date_part_primitive	test
+arrow-arith-60.2.0	src/temporal.rs	836	tests::check_timestamp_time_parts	test
+arrow-arith-60.2.0	src/temporal.rs	903	tests::test_timestamp_time_parts_match_chrono	test
+arrow-arith-60.2.0	src/temporal.rs	911	tests::test_timestamp_time_parts_extremes	test
+arrow-arith-60.2.0	src/temporal.rs	913	tests::test_timestamp_time_parts_extremes::check	test
+arrow-arith-60.2.0	src/temporal.rs	937	tests::test_temporal_array_date64_hour	test
+arrow-arith-60.2.0	src/temporal.rs	948	tests::test_temporal_array_date32_hour	test
+arrow-arith-60.2.0	src/temporal.rs	958	tests::test_temporal_array_time32_second_hour	test
+arrow-arith-60.2.0	src/temporal.rs	967	tests::test_temporal_array_time64_micro_hour	test
+arrow-arith-60.2.0	src/temporal.rs	976	tests::test_temporal_array_timestamp_micro_hour	test
+arrow-arith-60.2.0	src/temporal.rs	985	tests::test_temporal_array_date64_year	test
+arrow-arith-60.2.0	src/temporal.rs	996	tests::test_temporal_array_date32_year	test
+arrow-arith-60.2.0	src/temporal.rs	1006	tests::test_temporal_array_date64_quarter	test
+arrow-arith-60.2.0	src/temporal.rs	1019	tests::test_temporal_array_date32_quarter	test
+arrow-arith-60.2.0	src/temporal.rs	1029	tests::test_temporal_array_timestamp_quarter_with_timezone	test
+arrow-arith-60.2.0	src/temporal.rs	1040	tests::test_all_quarters_date64	test
+arrow-arith-60.2.0	src/temporal.rs	1064	tests::test_all_quarters_date32	test
+arrow-arith-60.2.0	src/temporal.rs	1082	tests::test_quarter_timestamp_microsecond	test
+arrow-arith-60.2.0	src/temporal.rs	1096	tests::test_quarter_timestamp_nanosecond	test
+arrow-arith-60.2.0	src/temporal.rs	1110	tests::test_temporal_array_date64_month	test
+arrow-arith-60.2.0	src/temporal.rs	1123	tests::test_temporal_array_date32_month	test
+arrow-arith-60.2.0	src/temporal.rs	1133	tests::test_temporal_array_timestamp_month_with_timezone	test
+arrow-arith-60.2.0	src/temporal.rs	1144	tests::test_temporal_array_timestamp_day_with_timezone	test
+arrow-arith-60.2.0	src/temporal.rs	1155	tests::test_temporal_array_date64_weekday	test
+arrow-arith-60.2.0	src/temporal.rs	1168	tests::test_temporal_array_date64_dayofweek1	test
+arrow-arith-60.2.0	src/temporal.rs	1188	tests::test_temporal_array_date64_isodow	test
+arrow-arith-60.2.0	src/temporal.rs	1208	tests::test_temporal_array_date64_weekday0	test
+arrow-arith-60.2.0	src/temporal.rs	1228	tests::test_temporal_array_date64_day	test
+arrow-arith-60.2.0	src/temporal.rs	1241	tests::test_temporal_array_date32_day	test
+arrow-arith-60.2.0	src/temporal.rs	1251	tests::test_temporal_array_date64_doy	test
+arrow-arith-60.2.0	src/temporal.rs	1271	tests::test_temporal_array_timestamp_micro_year	test
+arrow-arith-60.2.0	src/temporal.rs	1282	tests::test_temporal_array_date64_minute	test
+arrow-arith-60.2.0	src/temporal.rs	1293	tests::test_temporal_array_timestamp_micro_minute	test
+arrow-arith-60.2.0	src/temporal.rs	1304	tests::test_temporal_array_date32_week	test
+arrow-arith-60.2.0	src/temporal.rs	1314	tests::test_temporal_array_date64_week	test
+arrow-arith-60.2.0	src/temporal.rs	1333	tests::test_temporal_array_timestamp_micro_week	test
+arrow-arith-60.2.0	src/temporal.rs	1346	tests::test_temporal_array_date64_second	test
+arrow-arith-60.2.0	src/temporal.rs	1357	tests::test_temporal_array_timestamp_micro_second	test
+arrow-arith-60.2.0	src/temporal.rs	1368	tests::test_temporal_array_timestamp_second_with_timezone	test
+arrow-arith-60.2.0	src/temporal.rs	1376	tests::test_temporal_array_timestamp_minute_with_timezone	test
+arrow-arith-60.2.0	src/temporal.rs	1384	tests::test_temporal_array_timestamp_minute_with_negative_timezone	test
+arrow-arith-60.2.0	src/temporal.rs	1391	tests::test_temporal_array_timestamp_hour_with_timezone	test
+arrow-arith-60.2.0	src/temporal.rs	1398	tests::test_temporal_array_timestamp_hour_with_timezone_without_colon	test
+arrow-arith-60.2.0	src/temporal.rs	1405	tests::test_temporal_array_timestamp_hour_with_timezone_without_minutes	test
+arrow-arith-60.2.0	src/temporal.rs	1412	tests::test_temporal_array_timestamp_hour_with_timezone_without_initial_sign	test
+arrow-arith-60.2.0	src/temporal.rs	1421	tests::test_temporal_array_timestamp_hour_with_timezone_with_only_colon	test
+arrow-arith-60.2.0	src/temporal.rs	1430	tests::test_temporal_array_timestamp_week_without_timezone	test
+arrow-arith-60.2.0	src/temporal.rs	1442	tests::test_temporal_array_timestamp_week_with_timezone	test
+arrow-arith-60.2.0	src/temporal.rs	1455	tests::test_hour_minute_second_dictionary_array	test
+arrow-arith-60.2.0	src/temporal.rs	1502	tests::test_year_dictionary_array	test
+arrow-arith-60.2.0	src/temporal.rs	1519	tests::test_quarter_month_dictionary_array	test
+arrow-arith-60.2.0	src/temporal.rs	1540	tests::test_num_days_from_monday_sunday_day_doy_week_dictionary_array	test
+arrow-arith-60.2.0	src/temporal.rs	1580	tests::test_temporal_array_date64_nanosecond	test
+arrow-arith-60.2.0	src/temporal.rs	1604	tests::test_temporal_array_date64_microsecond	test
+arrow-arith-60.2.0	src/temporal.rs	1622	tests::test_temporal_array_date64_millisecond	test
+arrow-arith-60.2.0	src/temporal.rs	1640	tests::test_temporal_array_time64_nanoseconds	test
+arrow-arith-60.2.0	src/temporal.rs	1683	tests::test_temporal_array_time64_microseconds	test
+arrow-arith-60.2.0	src/temporal.rs	1721	tests::test_temporal_array_time32_milliseconds	test
+arrow-arith-60.2.0	src/temporal.rs	1759	tests::test_temporal_array_time32_seconds	test
+arrow-arith-60.2.0	src/temporal.rs	1796	tests::test_temporal_array_time_invalid_parts	test
+arrow-arith-60.2.0	src/temporal.rs	1797	tests::test_temporal_array_time_invalid_parts::ensure_returns_error	test
+arrow-arith-60.2.0	src/temporal.rs	1830	tests::test_interval_year_month_array	test
+arrow-arith-60.2.0	src/temporal.rs	1852	tests::test_interval_day_time_array	test
+arrow-arith-60.2.0	src/temporal.rs	1941	tests::test_interval_month_day_nano_array	test
+arrow-arith-60.2.0	src/temporal.rs	2035	tests::test_interval_array_invalid_parts	test
+arrow-arith-60.2.0	src/temporal.rs	2036	tests::test_interval_array_invalid_parts::ensure_returns_error	test
+arrow-arith-60.2.0	src/temporal.rs	2066	tests::test_duration_second	test
+arrow-arith-60.2.0	src/temporal.rs	2095	tests::test_duration_millisecond	test
+arrow-arith-60.2.0	src/temporal.rs	2124	tests::test_duration_microsecond	test
+arrow-arith-60.2.0	src/temporal.rs	2153	tests::test_duration_nanosecond	test
+arrow-arith-60.2.0	src/temporal.rs	2182	tests::test_duration_invalid_parts	test
+arrow-arith-60.2.0	src/temporal.rs	2183	tests::test_duration_invalid_parts::ensure_returns_error	test
+arrow-arith-60.2.0	src/temporal.rs	2219	tests::test_temporal_array_date64_week_iso	test
+arrow-arith-60.2.0	src/temporal.rs	2233	tests::test_temporal_array_date64_year_iso	test
+arrow-arith-60.2.0	src/temporal.rs	2247	tests::test_temporal_array_timestamp_week_iso	test
+arrow-arith-60.2.0	src/temporal.rs	2261	tests::test_temporal_array_timestamp_year_iso	test
+arrow-arith-60.2.0	src/temporal.rs	2280	tests::test_temporal_array_date64_week_iso_edge_cases	test
+arrow-arith-60.2.0	src/temporal.rs	2296	tests::test_temporal_array_date64_year_iso_edge_cases	test
+arrow-arith-60.2.0	src/temporal.rs	2312	tests::test_temporal_array_timestamp_week_iso_edge_cases	test
+arrow-arith-60.2.0	src/temporal.rs	2326	tests::test_temporal_array_timestamp_year_iso_edge_cases	test
+arrow-arith-60.2.0	src/temporal.rs	2340	tests::test_ree_timestamp_year	test
+arrow-arith-60.2.0	src/temporal.rs	2355	tests::test_ree_date64_month	test
+arrow-arith-60.2.0	src/temporal.rs	2369	tests::test_date_part_from_str	test
+arrow-arith-60.2.0	src/temporal.rs	2432	tests::test_date_part_from_str_unknown	test

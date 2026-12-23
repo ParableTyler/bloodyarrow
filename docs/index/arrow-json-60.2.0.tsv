@@ -1,0 +1,452 @@
+crate	path	line	function	kind
+arrow-json-60.2.0	src/lib.rs	132	JsonSerializable::into_json_value	trait
+arrow-json-60.2.0	src/lib.rs	156	<i128 as JsonSerializable>::into_json_value	body
+arrow-json-60.2.0	src/lib.rs	166	<f16 as JsonSerializable>::into_json_value	body
+arrow-json-60.2.0	src/lib.rs	172	<f32 as JsonSerializable>::into_json_value	body
+arrow-json-60.2.0	src/lib.rs	178	<f64 as JsonSerializable>::into_json_value	body
+arrow-json-60.2.0	src/lib.rs	198	tests::test_arrow_native_type_to_json	test
+arrow-json-60.2.0	src/lib.rs	221	tests::test_json_roundtrip_structs	test
+arrow-json-60.2.0	src/lib.rs	283	tests::test_json_roundtrip_binary	test
+arrow-json-60.2.0	src/lib.rs	308	tests::build_array_fixed_size_binary	test
+arrow-json-60.2.0	src/lib.rs	319	tests::assert_binary_json	test
+arrow-json-60.2.0	src/lib.rs	328	tests::assert_binary_json_with_writer	test
+arrow-json-60.2.0	src/lib.rs	352	tests::assert_list_view_roundtrip	test
+arrow-json-60.2.0	src/lib.rs	392	tests::test_json_roundtrip_list_view	test
+arrow-json-60.2.0	src/lib.rs	398	tests::test_json_roundtrip_fixed_size_list	test
+arrow-json-60.2.0	src/reader/binary_array.rs	17	decode_hex_digit	body
+arrow-json-60.2.0	src/reader/binary_array.rs	26	invalid_hex_error_at	body
+arrow-json-60.2.0	src/reader/binary_array.rs	32	decode_hex_to_writer	body
+arrow-json-60.2.0	src/reader/binary_array.rs	77	<BinaryArrayDecoder<O> as ArrayDecoder>::decode	body
+arrow-json-60.2.0	src/reader/binary_array.rs	113	FixedSizeBinaryArrayDecoder::new	body
+arrow-json-60.2.0	src/reader/binary_array.rs	119	<FixedSizeBinaryArrayDecoder as ArrayDecoder>::decode	body
+arrow-json-60.2.0	src/reader/binary_array.rs	149	<BinaryViewDecoder as ArrayDecoder>::decode	body
+arrow-json-60.2.0	src/reader/binary_array.rs	172	estimate_data_capacity	body
+arrow-json-60.2.0	src/reader/binary_array.rs	199	tests::test_decode_hex_to_writer_empty	test
+arrow-json-60.2.0	src/reader/binary_array.rs	206	tests::test_decode_hex_to_writer_odd_length	test
+arrow-json-60.2.0	src/reader/binary_array.rs	217	tests::test_decode_hex_to_writer_invalid	test
+arrow-json-60.2.0	src/reader/binary_array.rs	230	tests::test_binary_reader_invalid_hex_is_terminal	test
+arrow-json-60.2.0	src/reader/boolean_array.rs	19	BooleanArrayDecoder::new	body
+arrow-json-60.2.0	src/reader/boolean_array.rs	27	<BooleanArrayDecoder as ArrayDecoder>::decode	body
+arrow-json-60.2.0	src/reader/decimal_array.rs	26	DecimalArrayDecoder<D>::new	body
+arrow-json-60.2.0	src/reader/decimal_array.rs	40	<DecimalArrayDecoder<D> as ArrayDecoder>::decode	body
+arrow-json-60.2.0	src/reader/list_array.rs	29	ListLikeArrayDecoder<O, IS_VIEW>::new	body
+arrow-json-60.2.0	src/reader/list_array.rs	54	<ListLikeArrayDecoder<O, IS_VIEW> as ArrayDecoder>::decode	body
+arrow-json-60.2.0	src/reader/list_array.rs	129	FixedSizeListArrayDecoder::new	body
+arrow-json-60.2.0	src/reader/list_array.rs	151	<FixedSizeListArrayDecoder as ArrayDecoder>::decode	body
+arrow-json-60.2.0	src/reader/map_array.rs	25	MapArrayDecoder::new	body
+arrow-json-60.2.0	src/reader/map_array.rs	65	<MapArrayDecoder as ArrayDecoder>::decode	body
+arrow-json-60.2.0	src/reader/mod.rs	215	ReaderBuilder::new	body
+arrow-json-60.2.0	src/reader/mod.rs	260	ReaderBuilder::new_with_field	body
+arrow-json-60.2.0	src/reader/mod.rs	276	ReaderBuilder::with_batch_size	body
+arrow-json-60.2.0	src/reader/mod.rs	282	ReaderBuilder::with_coerce_primitive	body
+arrow-json-60.2.0	src/reader/mod.rs	294	ReaderBuilder::with_allow_non_finite_floats	body
+arrow-json-60.2.0	src/reader/mod.rs	306	ReaderBuilder::with_strict_mode	body
+arrow-json-60.2.0	src/reader/mod.rs	316	ReaderBuilder::with_struct_mode	body
+arrow-json-60.2.0	src/reader/mod.rs	335	ReaderBuilder::with_ignore_type_conflicts	body
+arrow-json-60.2.0	src/reader/mod.rs	358	ReaderBuilder::with_flatten	body
+arrow-json-60.2.0	src/reader/mod.rs	366	ReaderBuilder::with_decoder_factory	body
+arrow-json-60.2.0	src/reader/mod.rs	374	ReaderBuilder::build	body
+arrow-json-60.2.0	src/reader/mod.rs	382	ReaderBuilder::build_decoder	body
+arrow-json-60.2.0	src/reader/mod.rs	428	<Reader<R> as std::fmt::Debug>::fmt	body
+arrow-json-60.2.0	src/reader/mod.rs	437	Reader<R>::read	body
+arrow-json-60.2.0	src/reader/mod.rs	458	<Reader<R> as Iterator>::next	body
+arrow-json-60.2.0	src/reader/mod.rs	464	<Reader<R> as RecordBatchReader>::schema	body
+arrow-json-60.2.0	src/reader/mod.rs	518	<Decoder as std::fmt::Debug>::fmt	body
+arrow-json-60.2.0	src/reader/mod.rs	535	Decoder::decode	body
+arrow-json-60.2.0	src/reader/mod.rs	715	Decoder::serialize	body
+arrow-json-60.2.0	src/reader/mod.rs	720	Decoder::has_partial_record	body
+arrow-json-60.2.0	src/reader/mod.rs	725	Decoder::len	body
+arrow-json-60.2.0	src/reader/mod.rs	730	Decoder::is_empty	body
+arrow-json-60.2.0	src/reader/mod.rs	740	Decoder::flush	body
+arrow-json-60.2.0	src/reader/mod.rs	779	ArrayDecoder::decode	trait
+arrow-json-60.2.0	src/reader/mod.rs	984	DecoderFactory::make_default_decoder	body
+arrow-json-60.2.0	src/reader/mod.rs	1002	<CheckedDecoder as ArrayDecoder>::decode	body
+arrow-json-60.2.0	src/reader/mod.rs	1041	DecoderContext::coerce_primitive	body
+arrow-json-60.2.0	src/reader/mod.rs	1046	DecoderContext::strict_mode	body
+arrow-json-60.2.0	src/reader/mod.rs	1051	DecoderContext::struct_mode	body
+arrow-json-60.2.0	src/reader/mod.rs	1056	DecoderContext::ignore_type_conflicts	body
+arrow-json-60.2.0	src/reader/mod.rs	1061	DecoderContext::decoder_factory	body
+arrow-json-60.2.0	src/reader/mod.rs	1069	DecoderContext::make_decoder	body
+arrow-json-60.2.0	src/reader/mod.rs	1082	DecoderContext::make_builtin_decoder	body
+arrow-json-60.2.0	src/reader/mod.rs	1091	make_decoder	body
+arrow-json-60.2.0	src/reader/mod.rs	1108	make_builtin_decoder	body
+arrow-json-60.2.0	src/reader/mod.rs	1223	tests::do_read	test
+arrow-json-60.2.0	src/reader/mod.rs	1237	tests::do_read_config	test
+arrow-json-60.2.0	src/reader/mod.rs	1271	tests::test_basic	test
+arrow-json-60.2.0	src/reader/mod.rs	1338	tests::test_string	test
+arrow-json-60.2.0	src/reader/mod.rs	1374	tests::test_long_string_view_allocation	test
+arrow-json-60.2.0	src/reader/mod.rs	1428	tests::test_numeric_view_allocation	test
+arrow-json-60.2.0	src/reader/mod.rs	1472	tests::test_string_with_uft8view	test
+arrow-json-60.2.0	src/reader/mod.rs	1509	tests::test_complex	test
+arrow-json-60.2.0	src/reader/mod.rs	1583	tests::test_projection	test
+arrow-json-60.2.0	src/reader/mod.rs	1639	tests::test_map	test
+arrow-json-60.2.0	src/reader/mod.rs	1686	tests::test_map_non_nullable_value	test
+arrow-json-60.2.0	src/reader/mod.rs	1711	tests::test_not_coercing_primitive_into_string_without_flag	test
+arrow-json-60.2.0	src/reader/mod.rs	1742	tests::test_coercing_primitive_into_string	test
+arrow-json-60.2.0	src/reader/mod.rs	1790	tests::test_decimal	test
+arrow-json-60.2.0	src/reader/mod.rs	1841	tests::test_decimal_number_formats	test
+arrow-json-60.2.0	src/reader/mod.rs	1931	tests::test_decimals	test
+arrow-json-60.2.0	src/reader/mod.rs	1938	tests::test_timestamp	test
+arrow-json-60.2.0	src/reader/mod.rs	2022	tests::test_timestamps	test
+arrow-json-60.2.0	src/reader/mod.rs	2034	tests::test_timestamp_dst_transitions	test
+arrow-json-60.2.0	src/reader/mod.rs	2052	tests::test_time	test
+arrow-json-60.2.0	src/reader/mod.rs	2124	tests::test_times	test
+arrow-json-60.2.0	src/reader/mod.rs	2131	tests::test_duration	test
+arrow-json-60.2.0	src/reader/mod.rs	2155	tests::test_durations	test
+arrow-json-60.2.0	src/reader/mod.rs	2163	tests::test_delta_checkpoint	test
+arrow-json-60.2.0	src/reader/mod.rs	2201	tests::struct_nullability	test
+arrow-json-60.2.0	src/reader/mod.rs	2250	tests::test_truncation	test
+arrow-json-60.2.0	src/reader/mod.rs	2274	tests::test_timestamp_truncation	test
+arrow-json-60.2.0	src/reader/mod.rs	2297	tests::test_timestamp_float_out_of_range	test
+arrow-json-60.2.0	src/reader/mod.rs	2343	tests::test_strict_mode_no_missing_columns_in_schema	test
+arrow-json-60.2.0	src/reader/mod.rs	2381	tests::test_strict_mode_missing_columns_in_schema	test
+arrow-json-60.2.0	src/reader/mod.rs	2430	tests::read_file	test
+arrow-json-60.2.0	src/reader/mod.rs	2443	tests::test_json_basic	test
+arrow-json-60.2.0	src/reader/mod.rs	2482	tests::test_json_empty_projection	test
+arrow-json-60.2.0	src/reader/mod.rs	2491	tests::test_json_basic_with_nulls	test
+arrow-json-60.2.0	src/reader/mod.rs	2531	tests::test_json_basic_schema	test
+arrow-json-60.2.0	src/reader/mod.rs	2567	tests::test_json_basic_schema_projection	test
+arrow-json-60.2.0	src/reader/mod.rs	2591	tests::test_json_arrays	test
+arrow-json-60.2.0	src/reader/mod.rs	2639	tests::test_empty_json_arrays	test
+arrow-json-60.2.0	src/reader/mod.rs	2664	tests::test_nested_empty_json_arrays	test
+arrow-json-60.2.0	src/reader/mod.rs	2694	tests::test_nested_list_json_arrays	test
+arrow-json-60.2.0	src/reader/mod.rs	2789	tests::assert_read_list_view	test
+arrow-json-60.2.0	src/reader/mod.rs	2855	tests::test_read_list_view	test
+arrow-json-60.2.0	src/reader/mod.rs	2861	tests::test_read_list_view_rejects_null_non_nullable_child	test
+arrow-json-60.2.0	src/reader/mod.rs	2889	tests::test_fixed_size_list	test
+arrow-json-60.2.0	src/reader/mod.rs	2915	tests::test_fixed_size_list_nullable	test
+arrow-json-60.2.0	src/reader/mod.rs	2946	tests::test_fixed_size_list_zero_size_non_nullable	test
+arrow-json-60.2.0	src/reader/mod.rs	2972	tests::test_fixed_size_list_wrong_size	test
+arrow-json-60.2.0	src/reader/mod.rs	2993	tests::test_fixed_size_list_nested	test
+arrow-json-60.2.0	src/reader/mod.rs	3024	tests::test_fixed_size_list_ignore_type_conflicts	test
+arrow-json-60.2.0	src/reader/mod.rs	3061	tests::test_skip_empty_lines	test
+arrow-json-60.2.0	src/reader/mod.rs	3080	tests::test_with_multiple_batches	test
+arrow-json-60.2.0	src/reader/mod.rs	3098	tests::test_timestamp_from_json_seconds	test
+arrow-json-60.2.0	src/reader/mod.rs	3131	tests::test_timestamp_from_json_milliseconds	test
+arrow-json-60.2.0	src/reader/mod.rs	3164	tests::test_date_from_json_milliseconds	test
+arrow-json-60.2.0	src/reader/mod.rs	3190	tests::test_time_from_json_nanoseconds	test
+arrow-json-60.2.0	src/reader/mod.rs	3220	tests::test_json_iterator	test
+arrow-json-60.2.0	src/reader/mod.rs	3250	tests::test_decoder_error	test
+arrow-json-60.2.0	src/reader/mod.rs	3349	tests::test_serialize_timestamp	test
+arrow-json-60.2.0	src/reader/mod.rs	3371	tests::test_serialize_decimal	test
+arrow-json-60.2.0	src/reader/mod.rs	3395	tests::test_serde_field	test
+arrow-json-60.2.0	src/reader/mod.rs	3407	tests::test_serde_large_numbers	test
+arrow-json-60.2.0	src/reader/mod.rs	3437	tests::test_coercing_primitive_into_string_decoder	test
+arrow-json-60.2.0	src/reader/mod.rs	3476	tests::test_serialize_f32_into_string	test
+arrow-json-60.2.0	src/reader/mod.rs	3494	tests::_parse_structs	test
+arrow-json-60.2.0	src/reader/mod.rs	3514	tests::test_struct_decoding_list_length	test
+arrow-json-60.2.0	src/reader/mod.rs	3573	tests::test_struct_decoding	test
+arrow-json-60.2.0	src/reader/mod.rs	3662	tests::test_struct_decoding_empty_list	test
+arrow-json-60.2.0	src/reader/mod.rs	3707	tests::test_decode_list_struct_with_wrong_types	test
+arrow-json-60.2.0	src/reader/mod.rs	3752	tests::test_type_conflict_nulls	test
+arrow-json-60.2.0	src/reader/mod.rs	4006	tests::test_type_conflict_non_nullable	test
+arrow-json-60.2.0	src/reader/mod.rs	4066	tests::test_ignore_type_conflicts_disabled	test
+arrow-json-60.2.0	src/reader/mod.rs	4126	tests::test_read_run_end_encoded	test
+arrow-json-60.2.0	src/reader/mod.rs	4165	tests::test_read_run_end_encoded_consecutive_nulls	test
+arrow-json-60.2.0	src/reader/mod.rs	4205	tests::test_read_run_end_encoded_nullability	test
+arrow-json-60.2.0	src/reader/mod.rs	4252	tests::test_read_run_end_encoded_all_unique	test
+arrow-json-60.2.0	src/reader/mod.rs	4284	tests::test_read_run_end_encoded_int16_run_ends	test
+arrow-json-60.2.0	src/reader/mod.rs	4315	tests::test_read_nested_run_end_encoded	test
+arrow-json-60.2.0	src/reader/mod.rs	4370	tests::test_flatten_top_level_arrays	test
+arrow-json-60.2.0	src/reader/mod.rs	4394	tests::test_decoder_factory_declining_everything_is_transparent	test
+arrow-json-60.2.0	src/reader/mod.rs	4401	tests::test_decoder_factory_declining_everything_is_transparent::<DeclineAll as DecoderFactory>::make_default_decoder	test
+arrow-json-60.2.0	src/reader/mod.rs	4465	tests::test_decoder_factory_output_is_validated	test
+arrow-json-60.2.0	src/reader/mod.rs	4472	tests::test_decoder_factory_output_is_validated::<Bad as ArrayDecoder>::decode	test
+arrow-json-60.2.0	src/reader/mod.rs	4486	tests::test_decoder_factory_output_is_validated::<BadFactory as DecoderFactory>::make_default_decoder	test
+arrow-json-60.2.0	src/reader/mod.rs	4524	tests::test_non_finite_floats	test
+arrow-json-60.2.0	src/reader/null_array.rs	18	NullArrayDecoder::new	body
+arrow-json-60.2.0	src/reader/null_array.rs	26	<NullArrayDecoder as ArrayDecoder>::decode	body
+arrow-json-60.2.0	src/reader/primitive_array.rs	27	ParseJsonNumber::parse	trait
+arrow-json-60.2.0	src/reader/primitive_array.rs	46	<f16 as ParseJsonNumber>::parse	body
+arrow-json-60.2.0	src/reader/primitive_array.rs	52	<f32 as ParseJsonNumber>::parse	body
+arrow-json-60.2.0	src/reader/primitive_array.rs	58	<f64 as ParseJsonNumber>::parse	body
+arrow-json-60.2.0	src/reader/primitive_array.rs	71	PrimitiveArrayDecoder<P>::new	body
+arrow-json-60.2.0	src/reader/primitive_array.rs	85	<PrimitiveArrayDecoder<P> as ArrayDecoder>::decode	body
+arrow-json-60.2.0	src/reader/run_end_array.rs	28	RunEndEncodedArrayDecoder<R>::new	body
+arrow-json-60.2.0	src/reader/run_end_array.rs	49	<RunEndEncodedArrayDecoder<R> as ArrayDecoder>::decode	body
+arrow-json-60.2.0	src/reader/schema.rs	23	InferredType::merge	body
+arrow-json-60.2.0	src/reader/schema.rs	61	InferredType::is_none_or_any	body
+arrow-json-60.2.0	src/reader/schema.rs	67	list_type_of	body
+arrow-json-60.2.0	src/reader/schema.rs	76	coerce_data_type	body
+arrow-json-60.2.0	src/reader/schema.rs	97	generate_datatype	body
+arrow-json-60.2.0	src/reader/schema.rs	106	generate_fields	body
+arrow-json-60.2.0	src/reader/schema.rs	113	generate_schema	body
+arrow-json-60.2.0	src/reader/schema.rs	141	infer_json_schema_from_seekable	body
+arrow-json-60.2.0	src/reader/schema.rs	189	infer_json_schema	body
+arrow-json-60.2.0	src/reader/schema.rs	198	set_object_scalar_field_type	body
+arrow-json-60.2.0	src/reader/schema.rs	226	infer_scalar_array_type	body
+arrow-json-60.2.0	src/reader/schema.rs	256	infer_nested_array_type	body
+arrow-json-60.2.0	src/reader/schema.rs	275	infer_struct_array_type	body
+arrow-json-60.2.0	src/reader/schema.rs	294	infer_array_element_type	body
+arrow-json-60.2.0	src/reader/schema.rs	305	collect_field_types_from_object	body
+arrow-json-60.2.0	src/reader/schema.rs	413	infer_json_schema_from_iterator	body
+arrow-json-60.2.0	src/reader/schema.rs	444	tests::test_json_infer_schema	test
+arrow-json-60.2.0	src/reader/schema.rs	467	tests::test_row_limit	test
+arrow-json-60.2.0	src/reader/schema.rs	478	tests::test_json_infer_schema_nested_structs	test
+arrow-json-60.2.0	src/reader/schema.rs	510	tests::test_json_infer_schema_struct_in_list	test
+arrow-json-60.2.0	src/reader/schema.rs	548	tests::test_json_infer_schema_nested_list	test
+arrow-json-60.2.0	src/reader/schema.rs	576	tests::test_infer_json_schema_bigger_than_i64_max	test
+arrow-json-60.2.0	src/reader/schema.rs	593	tests::test_coercion_scalar_and_list	test
+arrow-json-60.2.0	src/reader/schema.rs	614	tests::test_invalid_json_infer_schema	test
+arrow-json-60.2.0	src/reader/schema.rs	623	tests::test_null_field_inferred_as_null	test
+arrow-json-60.2.0	src/reader/schema.rs	645	tests::test_infer_from_null_then_object	test
+arrow-json-60.2.0	src/reader/serializer.rs	18	<SerializerError as std::fmt::Display>::fmt	body
+arrow-json-60.2.0	src/reader/serializer.rs	24	<SerializerError as serde_core::ser::Error>::custom	body
+arrow-json-60.2.0	src/reader/serializer.rs	46	TapeSerializer<'a>::new	body
+arrow-json-60.2.0	src/reader/serializer.rs	58	TapeSerializer<'a>::serialize_number	body
+arrow-json-60.2.0	src/reader/serializer.rs	79	<&'a mut TapeSerializer<'b> as Serializer>::serialize_bool	body
+arrow-json-60.2.0	src/reader/serializer.rs	87	<&'a mut TapeSerializer<'b> as Serializer>::serialize_i8	body
+arrow-json-60.2.0	src/reader/serializer.rs	91	<&'a mut TapeSerializer<'b> as Serializer>::serialize_i16	body
+arrow-json-60.2.0	src/reader/serializer.rs	95	<&'a mut TapeSerializer<'b> as Serializer>::serialize_i32	body
+arrow-json-60.2.0	src/reader/serializer.rs	100	<&'a mut TapeSerializer<'b> as Serializer>::serialize_i64	body
+arrow-json-60.2.0	src/reader/serializer.rs	108	<&'a mut TapeSerializer<'b> as Serializer>::serialize_u8	body
+arrow-json-60.2.0	src/reader/serializer.rs	112	<&'a mut TapeSerializer<'b> as Serializer>::serialize_u16	body
+arrow-json-60.2.0	src/reader/serializer.rs	116	<&'a mut TapeSerializer<'b> as Serializer>::serialize_u32	body
+arrow-json-60.2.0	src/reader/serializer.rs	123	<&'a mut TapeSerializer<'b> as Serializer>::serialize_u64	body
+arrow-json-60.2.0	src/reader/serializer.rs	135	<&'a mut TapeSerializer<'b> as Serializer>::serialize_f32	body
+arrow-json-60.2.0	src/reader/serializer.rs	140	<&'a mut TapeSerializer<'b> as Serializer>::serialize_f64	body
+arrow-json-60.2.0	src/reader/serializer.rs	147	<&'a mut TapeSerializer<'b> as Serializer>::serialize_char	body
+arrow-json-60.2.0	src/reader/serializer.rs	151	<&'a mut TapeSerializer<'b> as Serializer>::serialize_str	body
+arrow-json-60.2.0	src/reader/serializer.rs	155	<&'a mut TapeSerializer<'b> as Serializer>::serialize_bytes	body
+arrow-json-60.2.0	src/reader/serializer.rs	163	<&'a mut TapeSerializer<'b> as Serializer>::serialize_none	body
+arrow-json-60.2.0	src/reader/serializer.rs	167	<&'a mut TapeSerializer<'b> as Serializer>::serialize_some	body
+arrow-json-60.2.0	src/reader/serializer.rs	174	<&'a mut TapeSerializer<'b> as Serializer>::serialize_unit	body
+arrow-json-60.2.0	src/reader/serializer.rs	179	<&'a mut TapeSerializer<'b> as Serializer>::serialize_unit_struct	body
+arrow-json-60.2.0	src/reader/serializer.rs	183	<&'a mut TapeSerializer<'b> as Serializer>::serialize_unit_variant	body
+arrow-json-60.2.0	src/reader/serializer.rs	192	<&'a mut TapeSerializer<'b> as Serializer>::serialize_newtype_struct	body
+arrow-json-60.2.0	src/reader/serializer.rs	203	<&'a mut TapeSerializer<'b> as Serializer>::serialize_newtype_variant	body
+arrow-json-60.2.0	src/reader/serializer.rs	220	<&'a mut TapeSerializer<'b> as Serializer>::serialize_seq	body
+arrow-json-60.2.0	src/reader/serializer.rs	224	<&'a mut TapeSerializer<'b> as Serializer>::serialize_tuple	body
+arrow-json-60.2.0	src/reader/serializer.rs	228	<&'a mut TapeSerializer<'b> as Serializer>::serialize_tuple_struct	body
+arrow-json-60.2.0	src/reader/serializer.rs	236	<&'a mut TapeSerializer<'b> as Serializer>::serialize_tuple_variant	body
+arrow-json-60.2.0	src/reader/serializer.rs	249	<&'a mut TapeSerializer<'b> as Serializer>::serialize_map	body
+arrow-json-60.2.0	src/reader/serializer.rs	253	<&'a mut TapeSerializer<'b> as Serializer>::serialize_struct	body
+arrow-json-60.2.0	src/reader/serializer.rs	261	<&'a mut TapeSerializer<'b> as Serializer>::serialize_struct_variant	body
+arrow-json-60.2.0	src/reader/serializer.rs	280	ObjectSerializer<'a, 'b>::new	body
+arrow-json-60.2.0	src/reader/serializer.rs	286	ObjectSerializer<'a, 'b>::finish	body
+arrow-json-60.2.0	src/reader/serializer.rs	299	<ObjectSerializer<'_, '_> as SerializeMap>::serialize_key	body
+arrow-json-60.2.0	src/reader/serializer.rs	306	<ObjectSerializer<'_, '_> as SerializeMap>::serialize_value	body
+arrow-json-60.2.0	src/reader/serializer.rs	313	<ObjectSerializer<'_, '_> as SerializeMap>::end	body
+arrow-json-60.2.0	src/reader/serializer.rs	323	<ObjectSerializer<'_, '_> as SerializeStruct>::serialize_field	body
+arrow-json-60.2.0	src/reader/serializer.rs	331	<ObjectSerializer<'_, '_> as SerializeStruct>::end	body
+arrow-json-60.2.0	src/reader/serializer.rs	343	ListSerializer<'a, 'b>::new	body
+arrow-json-60.2.0	src/reader/serializer.rs	349	ListSerializer<'a, 'b>::finish	body
+arrow-json-60.2.0	src/reader/serializer.rs	362	<ListSerializer<'_, '_> as SerializeSeq>::serialize_element	body
+arrow-json-60.2.0	src/reader/serializer.rs	369	<ListSerializer<'_, '_> as SerializeSeq>::end	body
+arrow-json-60.2.0	src/reader/serializer.rs	379	<ListSerializer<'_, '_> as SerializeTuple>::serialize_element	body
+arrow-json-60.2.0	src/reader/serializer.rs	386	<ListSerializer<'_, '_> as SerializeTuple>::end	body
+arrow-json-60.2.0	src/reader/serializer.rs	396	<ListSerializer<'_, '_> as SerializeTupleStruct>::serialize_field	body
+arrow-json-60.2.0	src/reader/serializer.rs	403	<ListSerializer<'_, '_> as SerializeTupleStruct>::end	body
+arrow-json-60.2.0	src/reader/string_array.rs	27	StringArrayDecoder<O>::new	body
+arrow-json-60.2.0	src/reader/string_array.rs	37	<StringArrayDecoder<O> as ArrayDecoder>::decode	body
+arrow-json-60.2.0	src/reader/string_view_array.rs	25	StringViewArrayDecoder::new	body
+arrow-json-60.2.0	src/reader/string_view_array.rs	34	<StringViewArrayDecoder as ArrayDecoder>::decode	body
+arrow-json-60.2.0	src/reader/struct_array.rs	23	FieldTapePositions::new	body
+arrow-json-60.2.0	src/reader/struct_array.rs	30	FieldTapePositions::resize	body
+arrow-json-60.2.0	src/reader/struct_array.rs	42	FieldTapePositions::try_set	body
+arrow-json-60.2.0	src/reader/struct_array.rs	50	FieldTapePositions::set	body
+arrow-json-60.2.0	src/reader/struct_array.rs	54	FieldTapePositions::field_positions	body
+arrow-json-60.2.0	src/reader/struct_array.rs	72	StructArrayDecoder::new	body
+arrow-json-60.2.0	src/reader/struct_array.rs	110	<StructArrayDecoder as ArrayDecoder>::decode	body
+arrow-json-60.2.0	src/reader/struct_array.rs	256	struct_fields	body
+arrow-json-60.2.0	src/reader/struct_array.rs	263	build_field_index	body
+arrow-json-60.2.0	src/reader/tape.rs	104	Tape<'a>::get_string	body
+arrow-json-60.2.0	src/reader/tape.rs	113	Tape<'a>::get	body
+arrow-json-60.2.0	src/reader/tape.rs	120	Tape<'a>::next	body
+arrow-json-60.2.0	src/reader/tape.rs	139	Tape<'a>::num_rows	body
+arrow-json-60.2.0	src/reader/tape.rs	144	Tape<'a>::serialize	body
+arrow-json-60.2.0	src/reader/tape.rs	207	Tape<'a>::error	body
+arrow-json-60.2.0	src/reader/tape.rs	248	DecoderState::as_str	body
+arrow-json-60.2.0	src/reader/tape.rs	275	Literal::element	body
+arrow-json-60.2.0	src/reader/tape.rs	289	Literal::as_str	body
+arrow-json-60.2.0	src/reader/tape.rs	300	Literal::bytes	body
+arrow-json-60.2.0	src/reader/tape.rs	364	TapeDecoder::new	body
+arrow-json-60.2.0	src/reader/tape.rs	391	TapeDecoder::decode	body
+arrow-json-60.2.0	src/reader/tape.rs	628	TapeDecoder::serialize	body
+arrow-json-60.2.0	src/reader/tape.rs	649	TapeDecoder::num_buffered_rows	body
+arrow-json-60.2.0	src/reader/tape.rs	655	TapeDecoder::has_partial_row	body
+arrow-json-60.2.0	src/reader/tape.rs	660	TapeDecoder::finish	body
+arrow-json-60.2.0	src/reader/tape.rs	712	TapeDecoder::clear	body
+arrow-json-60.2.0	src/reader/tape.rs	731	BufIter<'a>::new	body
+arrow-json-60.2.0	src/reader/tape.rs	736	BufIter<'a>::as_slice	body
+arrow-json-60.2.0	src/reader/tape.rs	741	BufIter<'a>::is_empty	body
+arrow-json-60.2.0	src/reader/tape.rs	745	BufIter<'a>::peek	body
+arrow-json-60.2.0	src/reader/tape.rs	750	BufIter<'a>::advance	body
+arrow-json-60.2.0	src/reader/tape.rs	754	BufIter<'a>::advance_until	body
+arrow-json-60.2.0	src/reader/tape.rs	768	BufIter<'a>::skip_chrs	body
+arrow-json-60.2.0	src/reader/tape.rs	782	BufIter<'a>::skip_whitespace	body
+arrow-json-60.2.0	src/reader/tape.rs	790	<BufIter<'_> as Iterator>::next	body
+arrow-json-60.2.0	src/reader/tape.rs	796	<BufIter<'_> as Iterator>::size_hint	body
+arrow-json-60.2.0	src/reader/tape.rs	805	err	body
+arrow-json-60.2.0	src/reader/tape.rs	813	char_from_surrogate_pair	body
+arrow-json-60.2.0	src/reader/tape.rs	827	write_char	body
+arrow-json-60.2.0	src/reader/tape.rs	834	json_whitespace	body
+arrow-json-60.2.0	src/reader/tape.rs	839	parse_hex	body
+arrow-json-60.2.0	src/reader/tape.rs	851	tests::tape_decoder	test
+arrow-json-60.2.0	src/reader/tape.rs	861	tests::test_sizes	test
+arrow-json-60.2.0	src/reader/tape.rs	867	tests::test_basic	test
+arrow-json-60.2.0	src/reader/tape.rs	991	tests::test_invalid	test
+arrow-json-60.2.0	src/reader/tape.rs	1079	tests::test_invalid_surrogates	test
+arrow-json-60.2.0	src/reader/tape.rs	1090	tests::test_flatten_top_level_arrays	test
+arrow-json-60.2.0	src/reader/tape.rs	1205	tests::TestCase::new	test
+arrow-json-60.2.0	src/reader/tape.rs	1213	tests::TestCase::start_object	test
+arrow-json-60.2.0	src/reader/tape.rs	1219	tests::TestCase::end_object	test
+arrow-json-60.2.0	src/reader/tape.rs	1225	tests::TestCase::start_list	test
+arrow-json-60.2.0	src/reader/tape.rs	1231	tests::TestCase::end_list	test
+arrow-json-60.2.0	src/reader/tape.rs	1237	tests::TestCase::string	test
+arrow-json-60.2.0	src/reader/tape.rs	1247	tests::TestCase::number	test
+arrow-json-60.2.0	src/reader/tape.rs	1257	tests::TestCase::r#true	test
+arrow-json-60.2.0	src/reader/tape.rs	1262	tests::TestCase::r#false	test
+arrow-json-60.2.0	src/reader/tape.rs	1267	tests::TestCase::null	test
+arrow-json-60.2.0	src/reader/timestamp_array.rs	29	TimestampArrayDecoder<P, Tz>::new	body
+arrow-json-60.2.0	src/reader/timestamp_array.rs	44	<TimestampArrayDecoder<P, Tz> as ArrayDecoder>::decode	body
+arrow-json-60.2.0	src/reader/value_iter.rs	37	ValueIter<R>::new	body
+arrow-json-60.2.0	src/reader/value_iter.rs	47	ValueIter<R>::record_count	body
+arrow-json-60.2.0	src/reader/value_iter.rs	55	<ValueIter<R> as Iterator>::next	body
+arrow-json-60.2.0	src/writer/encoder.rs	42	EncoderOptions::with_explicit_nulls	body
+arrow-json-60.2.0	src/writer/encoder.rs	48	EncoderOptions::with_struct_mode	body
+arrow-json-60.2.0	src/writer/encoder.rs	54	EncoderOptions::with_encoder_factory	body
+arrow-json-60.2.0	src/writer/encoder.rs	60	EncoderOptions::explicit_nulls	body
+arrow-json-60.2.0	src/writer/encoder.rs	65	EncoderOptions::struct_mode	body
+arrow-json-60.2.0	src/writer/encoder.rs	70	EncoderOptions::encoder_factory	body
+arrow-json-60.2.0	src/writer/encoder.rs	75	EncoderOptions::with_date_format	body
+arrow-json-60.2.0	src/writer/encoder.rs	81	EncoderOptions::date_format	body
+arrow-json-60.2.0	src/writer/encoder.rs	86	EncoderOptions::with_datetime_format	body
+arrow-json-60.2.0	src/writer/encoder.rs	92	EncoderOptions::datetime_format	body
+arrow-json-60.2.0	src/writer/encoder.rs	97	EncoderOptions::with_time_format	body
+arrow-json-60.2.0	src/writer/encoder.rs	103	EncoderOptions::time_format	body
+arrow-json-60.2.0	src/writer/encoder.rs	108	EncoderOptions::with_timestamp_format	body
+arrow-json-60.2.0	src/writer/encoder.rs	114	EncoderOptions::timestamp_format	body
+arrow-json-60.2.0	src/writer/encoder.rs	119	EncoderOptions::with_timestamp_tz_format	body
+arrow-json-60.2.0	src/writer/encoder.rs	125	EncoderOptions::timestamp_tz_format	body
+arrow-json-60.2.0	src/writer/encoder.rs	254	EncoderFactory::make_default_encoder	body
+arrow-json-60.2.0	src/writer/encoder.rs	274	NullableEncoder<'a>::new	body
+arrow-json-60.2.0	src/writer/encoder.rs	280	NullableEncoder<'a>::encode	body
+arrow-json-60.2.0	src/writer/encoder.rs	286	NullableEncoder<'a>::is_null	body
+arrow-json-60.2.0	src/writer/encoder.rs	295	NullableEncoder<'a>::has_nulls	body
+arrow-json-60.2.0	src/writer/encoder.rs	305	<NullableEncoder<'_> as Encoder>::encode	body
+arrow-json-60.2.0	src/writer/encoder.rs	317	Encoder::encode	trait
+arrow-json-60.2.0	src/writer/encoder.rs	323	make_encoder	body
+arrow-json-60.2.0	src/writer/encoder.rs	482	encode_string	body
+arrow-json-60.2.0	src/writer/encoder.rs	487	encode_binary	body
+arrow-json-60.2.0	src/writer/encoder.rs	502	FieldEncoder<'_>::is_null	body
+arrow-json-60.2.0	src/writer/encoder.rs	514	<StructArrayEncoder<'_> as Encoder>::encode	body
+arrow-json-60.2.0	src/writer/encoder.rs	555	PrimitiveEncode::init_buffer	trait
+arrow-json-60.2.0	src/writer/encoder.rs	560	PrimitiveEncode::encode	trait
+arrow-json-60.2.0	src/writer/encoder.rs	608	<f16 as PrimitiveEncode>::init_buffer	body
+arrow-json-60.2.0	src/writer/encoder.rs	612	<f16 as PrimitiveEncode>::encode	body
+arrow-json-60.2.0	src/writer/encoder.rs	623	PrimitiveEncoder<N>::new	body
+arrow-json-60.2.0	src/writer/encoder.rs	632	<PrimitiveEncoder<N> as Encoder>::encode	body
+arrow-json-60.2.0	src/writer/encoder.rs	640	<BooleanEncoder<'_> as Encoder>::encode	body
+arrow-json-60.2.0	src/writer/encoder.rs	651	<StringEncoder<'_, O> as Encoder>::encode	body
+arrow-json-60.2.0	src/writer/encoder.rs	659	<StringViewEncoder<'_> as Encoder>::encode	body
+arrow-json-60.2.0	src/writer/encoder.rs	667	<BinaryViewEncoder<'_> as Encoder>::encode	body
+arrow-json-60.2.0	src/writer/encoder.rs	678	ListLikeEncoder<'a, L>::try_new	body
+arrow-json-60.2.0	src/writer/encoder.rs	692	<ListLikeEncoder<'_, L> as Encoder>::encode	body
+arrow-json-60.2.0	src/writer/encoder.rs	726	DictionaryEncoder<'a, K>::try_new	body
+arrow-json-60.2.0	src/writer/encoder.rs	741	<DictionaryEncoder<'_, K> as Encoder>::encode	body
+arrow-json-60.2.0	src/writer/encoder.rs	752	RunEndEncodedEncoder<'a, R>::try_new	body
+arrow-json-60.2.0	src/writer/encoder.rs	766	<RunEndEncodedEncoder<'_, R> as Encoder>::encode	body
+arrow-json-60.2.0	src/writer/encoder.rs	778	JsonArrayFormatter<'a>::new	body
+arrow-json-60.2.0	src/writer/encoder.rs	784	<JsonArrayFormatter<'_> as Encoder>::encode	body
+arrow-json-60.2.0	src/writer/encoder.rs	797	<RawArrayFormatter<'_> as Encoder>::encode	body
+arrow-json-60.2.0	src/writer/encoder.rs	805	<NullEncoder as Encoder>::encode	body
+arrow-json-60.2.0	src/writer/encoder.rs	818	MapEncoder<'a>::try_new	body
+arrow-json-60.2.0	src/writer/encoder.rs	862	<MapEncoder<'_> as Encoder>::encode	body
+arrow-json-60.2.0	src/writer/encoder.rs	902	BinaryEncoder<B>::new	body
+arrow-json-60.2.0	src/writer/encoder.rs	911	<BinaryEncoder<B> as Encoder>::encode	body
+arrow-json-60.2.0	src/writer/mod.rs	117	JsonFormat::start_stream	body
+arrow-json-60.2.0	src/writer/mod.rs	123	JsonFormat::start_row	body
+arrow-json-60.2.0	src/writer/mod.rs	129	JsonFormat::end_row	body
+arrow-json-60.2.0	src/writer/mod.rs	134	JsonFormat::end_stream	body
+arrow-json-60.2.0	src/writer/mod.rs	152	<LineDelimited as JsonFormat>::end_row	body
+arrow-json-60.2.0	src/writer/mod.rs	169	<JsonArray as JsonFormat>::start_stream	body
+arrow-json-60.2.0	src/writer/mod.rs	174	<JsonArray as JsonFormat>::start_row	body
+arrow-json-60.2.0	src/writer/mod.rs	181	<JsonArray as JsonFormat>::end_stream	body
+arrow-json-60.2.0	src/writer/mod.rs	217	WriterBuilder::new	body
+arrow-json-60.2.0	src/writer/mod.rs	222	WriterBuilder::explicit_nulls	body
+arrow-json-60.2.0	src/writer/mod.rs	248	WriterBuilder::with_explicit_nulls	body
+arrow-json-60.2.0	src/writer/mod.rs	254	WriterBuilder::struct_mode	body
+arrow-json-60.2.0	src/writer/mod.rs	263	WriterBuilder::with_struct_mode	body
+arrow-json-60.2.0	src/writer/mod.rs	272	WriterBuilder::with_encoder_factory	body
+arrow-json-60.2.0	src/writer/mod.rs	278	WriterBuilder::with_date_format	body
+arrow-json-60.2.0	src/writer/mod.rs	284	WriterBuilder::with_datetime_format	body
+arrow-json-60.2.0	src/writer/mod.rs	290	WriterBuilder::with_time_format	body
+arrow-json-60.2.0	src/writer/mod.rs	296	WriterBuilder::with_timestamp_format	body
+arrow-json-60.2.0	src/writer/mod.rs	302	WriterBuilder::with_timestamp_tz_format	body
+arrow-json-60.2.0	src/writer/mod.rs	308	WriterBuilder::build	body
+arrow-json-60.2.0	src/writer/mod.rs	361	Writer<W, F>::new	body
+arrow-json-60.2.0	src/writer/mod.rs	372	Writer<W, F>::write	body
+arrow-json-60.2.0	src/writer/mod.rs	418	Writer<W, F>::write_batches	body
+arrow-json-60.2.0	src/writer/mod.rs	428	Writer<W, F>::finish	body
+arrow-json-60.2.0	src/writer/mod.rs	442	Writer<W, F>::get_ref	body
+arrow-json-60.2.0	src/writer/mod.rs	450	Writer<W, F>::get_mut	body
+arrow-json-60.2.0	src/writer/mod.rs	455	Writer<W, F>::into_inner	body
+arrow-json-60.2.0	src/writer/mod.rs	465	<Writer<W, F> as RecordBatchWriter>::write	body
+arrow-json-60.2.0	src/writer/mod.rs	469	<Writer<W, F> as RecordBatchWriter>::close	body
+arrow-json-60.2.0	src/writer/mod.rs	496	tests::assert_json_eq	test
+arrow-json-60.2.0	src/writer/mod.rs	511	tests::write_simple_rows	test
+arrow-json-60.2.0	src/writer/mod.rs	540	tests::write_large_utf8_and_utf8_view	test
+arrow-json-60.2.0	src/writer/mod.rs	575	tests::write_dictionary	test
+arrow-json-60.2.0	src/writer/mod.rs	615	tests::write_list_of_dictionary	test
+arrow-json-60.2.0	src/writer/mod.rs	655	tests::write_list_of_dictionary_large_values	test
+arrow-json-60.2.0	src/writer/mod.rs	702	tests::write_timestamps	test
+arrow-json-60.2.0	src/writer/mod.rs	771	tests::write_timestamps_with_tz	test
+arrow-json-60.2.0	src/writer/mod.rs	847	tests::write_dates	test
+arrow-json-60.2.0	src/writer/mod.rs	910	tests::write_times	test
+arrow-json-60.2.0	src/writer/mod.rs	968	tests::write_durations	test
+arrow-json-60.2.0	src/writer/mod.rs	1011	tests::write_nested_structs	test
+arrow-json-60.2.0	src/writer/mod.rs	1066	tests::write_struct_with_list_field	test
+arrow-json-60.2.0	src/writer/mod.rs	1103	tests::write_nested_list	test
+arrow-json-60.2.0	src/writer/mod.rs	1147	tests::write_list_of_struct	test
+arrow-json-60.2.0	src/writer/mod.rs	1220	tests::assert_write_list_view	test
+arrow-json-60.2.0	src/writer/mod.rs	1263	tests::write_list_view	test
+arrow-json-60.2.0	src/writer/mod.rs	1268	tests::test_write_for_file	test
+arrow-json-60.2.0	src/writer/mod.rs	1307	tests::write_basic_rows	test
+arrow-json-60.2.0	src/writer/mod.rs	1312	tests::write_arrays	test
+arrow-json-60.2.0	src/writer/mod.rs	1317	tests::write_basic_nulls	test
+arrow-json-60.2.0	src/writer/mod.rs	1322	tests::write_nested_with_nulls	test
+arrow-json-60.2.0	src/writer/mod.rs	1327	tests::json_line_writer_empty	test
+arrow-json-60.2.0	src/writer/mod.rs	1334	tests::json_array_writer_empty	test
+arrow-json-60.2.0	src/writer/mod.rs	1341	tests::json_line_writer_empty_batch	test
+arrow-json-60.2.0	src/writer/mod.rs	1354	tests::json_array_writer_empty_batch	test
+arrow-json-60.2.0	src/writer/mod.rs	1367	tests::json_struct_array_nulls	test
+arrow-json-60.2.0	src/writer/mod.rs	1416	tests::run_json_writer_map_with_keys	test
+arrow-json-60.2.0	src/writer/mod.rs	1473	tests::json_writer_map	test
+arrow-json-60.2.0	src/writer/mod.rs	1488	tests::test_write_single_batch	test
+arrow-json-60.2.0	src/writer/mod.rs	1520	tests::test_write_multi_batches	test
+arrow-json-60.2.0	src/writer/mod.rs	1564	tests::test_writer_explicit_nulls	test
+arrow-json-60.2.0	src/writer/mod.rs	1565	tests::test_writer_explicit_nulls::nested_list	test
+arrow-json-60.2.0	src/writer/mod.rs	1577	tests::test_writer_explicit_nulls::nested_dict	test
+arrow-json-60.2.0	src/writer/mod.rs	1589	tests::test_writer_explicit_nulls::nested_map	test
+arrow-json-60.2.0	src/writer/mod.rs	1616	tests::test_writer_explicit_nulls::root_list	test
+arrow-json-60.2.0	src/writer/mod.rs	1787	tests::build_array_binary	test
+arrow-json-60.2.0	src/writer/mod.rs	1804	tests::build_array_binary_view	test
+arrow-json-60.2.0	src/writer/mod.rs	1821	tests::assert_binary_json	test
+arrow-json-60.2.0	src/writer/mod.rs	1874	tests::test_writer_binary	test
+arrow-json-60.2.0	src/writer/mod.rs	1897	tests::test_writer_fixed_size_binary	test
+arrow-json-60.2.0	src/writer/mod.rs	1973	tests::test_writer_fixed_size_list	test
+arrow-json-60.2.0	src/writer/mod.rs	2055	tests::test_writer_null_dict	test
+arrow-json-60.2.0	src/writer/mod.rs	2083	tests::test_decimal32_encoder	test
+arrow-json-60.2.0	src/writer/mod.rs	2107	tests::test_decimal64_encoder	test
+arrow-json-60.2.0	src/writer/mod.rs	2131	tests::test_decimal128_encoder	test
+arrow-json-60.2.0	src/writer/mod.rs	2155	tests::test_decimal256_encoder	test
+arrow-json-60.2.0	src/writer/mod.rs	2183	tests::test_decimal_encoder_with_nulls	test
+arrow-json-60.2.0	src/writer/mod.rs	2207	tests::test_decimal_encoder_negative_scale	test
+arrow-json-60.2.0	src/writer/mod.rs	2232	tests::write_structs_as_list	test
+arrow-json-60.2.0	src/writer/mod.rs	2297	tests::make_fallback_encoder_test_data	test
+arrow-json-60.2.0	src/writer/mod.rs	2312	tests::make_fallback_encoder_test_data::<UnionEncoder as Encoder>::encode	test
+arrow-json-60.2.0	src/writer/mod.rs	2327	tests::make_fallback_encoder_test_data::<UnionEncoderFactory as EncoderFactory>::make_default_encoder	test
+arrow-json-60.2.0	src/writer/mod.rs	2421	tests::test_fallback_encoder_factory_line_delimited_implicit_nulls	test
+arrow-json-60.2.0	src/writer/mod.rs	2446	tests::test_fallback_encoder_factory_line_delimited_explicit_nulls	test
+arrow-json-60.2.0	src/writer/mod.rs	2469	tests::test_fallback_encoder_factory_array_implicit_nulls	test
+arrow-json-60.2.0	src/writer/mod.rs	2492	tests::test_fallback_encoder_factory_array_explicit_nulls	test
+arrow-json-60.2.0	src/writer/mod.rs	2516	tests::test_default_encoder_byte_array	test
+arrow-json-60.2.0	src/writer/mod.rs	2525	tests::test_default_encoder_byte_array::<IntArrayBinaryEncoder<B> as Encoder>::encode	test
+arrow-json-60.2.0	src/writer/mod.rs	2542	tests::test_default_encoder_byte_array::<IntArrayBinaryEncoderFactory as EncoderFactory>::make_default_encoder	test
+arrow-json-60.2.0	src/writer/mod.rs	2596	tests::test_encoder_factory_customize_dictionary	test
+arrow-json-60.2.0	src/writer/mod.rs	2606	tests::test_encoder_factory_customize_dictionary::<PaddedInt32Encoder as Encoder>::encode	test
+arrow-json-60.2.0	src/writer/mod.rs	2616	tests::test_encoder_factory_customize_dictionary::<CustomEncoderFactory as EncoderFactory>::make_default_encoder	test
+arrow-json-60.2.0	src/writer/mod.rs	2703	tests::test_write_run_end_encoded	test
+arrow-json-60.2.0	src/writer/mod.rs	2735	tests::test_write_run_end_encoded_int_values	test
+arrow-json-60.2.0	src/writer/mod.rs	2768	tests::test_run_end_encoded_roundtrip	test

@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: Apache-2.0
+// Cases adapted from arrow-flight 60.1.0 src/encode.rs, plus Blood array layouts.
+namespace bloodyarrow
+
+priv fn assert_flight_ranges(batch: arrow.RecordBatch, target: u64, expected: [u64])
+    needs { std.r#test.Asserts } fails { arrow.Error } {
+    let ranges = split_batch_for_grpc_response(batch, target)?
+    let next = 0u64
+    for count in expected {
+        let .Some(part) = ranges.next() else { assert false; return }
+        assert part.offset == next && part.length == count
+        let slice = batch.slice(part.offset, part.length)?
+        assert slice.schema() == batch.schema() && slice.num_rows() == count
+        next += count
+    }
+    assert next == batch.num_rows()
+    assert ranges.next().is_none() && ranges.next().is_none()
+}
+
+test "Flight response splits preserve Arrow Rust integer sizes and odd tails" {
+    let schema = arrow.Schema.new([arrow.Field.new("a", .Int64, false)])
+    let batch = arrow.RecordBatch.new(schema.clone(), [arrow.Array.from_i64s(Vec.filled(2000, 1i64))])?
+    assert_flight_ranges(batch, 2048, [250, 250, 250, 250, 250, 250, 250, 250])?
+    assert_flight_ranges(batch, 4096, [500, 500, 500, 500])?
+    let odd = arrow.RecordBatch.new(schema.clone(), [arrow.Array.from_i64s(Vec.filled(2023, 1i64))])?
+    assert_flight_ranges(odd, 3072, [337, 337, 337, 337, 337, 337, 1])?
+    let tiny = batch.slice(0, 10)?
+    assert_flight_ranges(tiny, 1, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1])?
+    assert_flight_ranges(tiny, 1024, [10])?
+    let bytes = arrow.RecordBatch.new(arrow.Schema.new([arrow.Field.new("a", .UInt8, false)]),
+        [arrow.Array.from_u8s(Vec.filled(1025, 2u8))])?
+    assert_flight_ranges(bytes, 1024, [512, 512, 1])?
+}
+
+test "Flight response rejects zero target and emits no range for an empty batch" {
+    let empty = arrow.RecordBatch.with_row_count(arrow.Schema.new([]), [], 0)?
+    assert (try split_batch_for_grpc_response(empty, 0)).is_err()
+    assert_flight_ranges(empty, 1, [])?
+    let tuples = arrow.RecordBatch.with_row_count(arrow.Schema.new([]), [], std.u64.MAX)?
+    assert_flight_ranges(tuples, 1, [std.u64.MAX])?
+}
+
+test "Flight estimates values, validity, bit-packed booleans and string offsets across columns" {
+    let schema = arrow.Schema.new([arrow.Field.new("n", .Int64, true), arrow.Field.new("b", .Boolean, false), arrow.Field.new("s", .Utf8, false)])
+    let ints = arrow.Array.from_i64_options([.Some(1), .None, .Some(2), .Some(3)])
+    let flags = arrow.Array.from_bools([true, false, true, false])
+    let words = arrow.Array.from_strs(["a", "bc", "", "d"])?
+    let batch = arrow.RecordBatch.new(move schema, [move ints, move flags, move words])?
+    // 32 + 1 for nullable integers, 1 for flags, 20 + 4 for strings.
+    assert_flight_ranges(batch, 58, [4])?
+    assert_flight_ranges(batch, 57, [2, 2])?
+}
+
+test "Flight counts dictionary keys and child buffers under a struct" {
+    let .Primitive(keys) = arrow.Array.from_u8s([1, 0, 1, 0]) else { assert false; return }
+    let dict = arrow.DictionaryArray.from_parts(.UInt8, false, move keys, arrow.Array.from_i32s([8, 4]))?
+    let encoded = arrow.Array.Dictionary(move dict)
+    let fields: Vec<arrow.Field> = [arrow.Field.new("d", encoded.data_type(), false)]
+    let record = arrow.StructArray.from_parts(move fields, [move encoded], arrow.NullBuffer.none(4), 4)?
+    let column = arrow.Array.Struct(move record)
+    let schema = arrow.Schema.new([arrow.Field.new("s", column.data_type(), false)])
+    let batch = arrow.RecordBatch.new(move schema, [move column])?
+    assert_flight_ranges(batch, 12, [4])?
+    assert_flight_ranges(batch, 11, [2, 2])?
+}
+
+test "Flight response accounts for list offsets, fixed-width child buffers and null arrays" {
+    let field = arrow.Field.new("value", .Int32, false)
+    let offsets = std.bytes.Bytes.new()
+    for i in 0..=4 { offsets.push_u32_le(i.to_u32()) }
+    let list = arrow.ListArray.from_parts(field.clone(), false, arrow.Buffer.from_bytes(move offsets),
+        arrow.Array.from_i32s([1, 2, 3, 4]), arrow.NullBuffer.none(4), 0, 4)?
+    let fixed = arrow.FixedSizeListArray.from_parts(move field, 2, arrow.Array.from_i32s([1, 2, 3, 4, 5, 6, 7, 8]),
+        arrow.NullBuffer.none(4), 0, 4)?
+    let bytes = arrow.FixedSizeBinaryArray.from_parts(2, arrow.Buffer.zeroed(8), arrow.NullBuffer.none(4), 0, 4)?
+    let columns: Vec<arrow.Array> = [.List(move list), .FixedSizeList(move fixed), .FixedSizeBinary(move bytes), .Null(arrow.NullArray.new(4))]
+    let fields: Vec<arrow.Field> = []
+    for i in 0..columns.len() { fields.push(arrow.Field.new("col$i", columns[i].data_type(), true)) }
+    let batch = arrow.RecordBatch.new(arrow.Schema.new(move fields), move columns)?
+    // 20 + 16 for a List, 32 for a FixedSizeList, 8 for fixed-size binary.
+    assert_flight_ranges(batch, 76, [4])?
+    assert_flight_ranges(batch, 75, [2, 2])?
+}
+
+test "Flight ranges reconstruct nullable sliced values over varying byte budgets" (seed: u64) {
+    let count = std.hash.mix64(seed) % 127 + 1
+    let offset = std.hash.mix64(seed ^ 1) % 17
+    let target = std.hash.mix64(seed ^ 2) % 275 + 1
+    let builder = arrow.Int64Builder.with_capacity(count + offset)
+    for i in 0..count + offset {
+        if i % 3 == 0 { builder.append_null() } else { builder.append(i.to_i64()) }
+    }
+    let schema = arrow.Schema.new([arrow.Field.new("n", .Int64, true)])
+    let raw = arrow.RecordBatch.new(move schema, [arrow.Int64Builder.finish(move builder)])?
+    let data = arrow.RecordBatch.into_slice(move raw, offset, count)?
+    let ranges = split_batch_for_grpc_response(data, target)?
+    let seen = 0u64
+    while ranges.next() is .Some(part) {
+        assert part.offset == seen && part.length > 0
+        let slice = data.slice(part.offset, part.length)?
+        let .Primitive(a) = slice.column(0) else { assert false; return }
+        for j in 0..part.length {
+            let i = offset + seen + j
+            assert a.is_valid(j) == (i % 3 != 0)
+            if a.is_valid(j) { assert a.i64_at(j) == i.to_i64() }
+        }
+        seen += part.length
+    }
+    assert seen == count
+}

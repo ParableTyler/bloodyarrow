@@ -1,0 +1,485 @@
+crate	path	line	function	kind
+arrow-cast-60.2.0	src/base64.rs	24	b64_encode	body
+arrow-cast-60.2.0	src/base64.rs	55	b64_decode	body
+arrow-cast-60.2.0	src/base64.rs	91	tests::test_engine	test
+arrow-cast-60.2.0	src/base64.rs	104	tests::test_b64	test
+arrow-cast-60.2.0	src/base64.rs	119	tests::test_b64_decode_invalid_input	test
+arrow-cast-60.2.0	src/base64.rs	136	tests::<EvilEngine as Engine>::internal_encode	test
+arrow-cast-60.2.0	src/base64.rs	139	tests::<EvilEngine as Engine>::internal_decoded_len_estimate	test
+arrow-cast-60.2.0	src/base64.rs	142	tests::<EvilEngine as Engine>::internal_decode	test
+arrow-cast-60.2.0	src/base64.rs	150	tests::<EvilEngine as Engine>::config	test
+arrow-cast-60.2.0	src/base64.rs	153	tests::<EvilEngine as Engine>::encode_slice	test
+arrow-cast-60.2.0	src/base64.rs	165	tests::<EvilEngine as Engine>::padding	test
+arrow-cast-60.2.0	src/base64.rs	172	tests::test_b64_encode_rejects_invalid_utf8	test
+arrow-cast-60.2.0	src/cast/binary.rs	16	cast_numeric_to_binary	body
+arrow-cast-60.2.0	src/cast/binary.rs	30	cast_binary_to_fixed_size_binary	body
+arrow-cast-60.2.0	src/cast/binary.rs	57	cast_fixed_size_binary_to_binary	body
+arrow-cast-60.2.0	src/cast/binary.rs	92	cast_fixed_size_binary_to_binary_view	body
+arrow-cast-60.2.0	src/cast/binary.rs	115	cast_byte_container	body
+arrow-cast-60.2.0	src/cast/binary.rs	162	cast_view_to_byte	body
+arrow-cast-60.2.0	src/cast/decimal.rs	12	DecimalCast::to_i32	trait
+arrow-cast-60.2.0	src/cast/decimal.rs	15	DecimalCast::to_i64	trait
+arrow-cast-60.2.0	src/cast/decimal.rs	18	DecimalCast::to_i128	trait
+arrow-cast-60.2.0	src/cast/decimal.rs	21	DecimalCast::to_i256	trait
+arrow-cast-60.2.0	src/cast/decimal.rs	24	DecimalCast::from_decimal	trait
+arrow-cast-60.2.0	src/cast/decimal.rs	27	DecimalCast::from_f64	trait
+arrow-cast-60.2.0	src/cast/decimal.rs	31	<i32 as DecimalCast>::to_i32	body
+arrow-cast-60.2.0	src/cast/decimal.rs	35	<i32 as DecimalCast>::to_i64	body
+arrow-cast-60.2.0	src/cast/decimal.rs	39	<i32 as DecimalCast>::to_i128	body
+arrow-cast-60.2.0	src/cast/decimal.rs	43	<i32 as DecimalCast>::to_i256	body
+arrow-cast-60.2.0	src/cast/decimal.rs	47	<i32 as DecimalCast>::from_decimal	body
+arrow-cast-60.2.0	src/cast/decimal.rs	51	<i32 as DecimalCast>::from_f64	body
+arrow-cast-60.2.0	src/cast/decimal.rs	57	<i64 as DecimalCast>::to_i32	body
+arrow-cast-60.2.0	src/cast/decimal.rs	61	<i64 as DecimalCast>::to_i64	body
+arrow-cast-60.2.0	src/cast/decimal.rs	65	<i64 as DecimalCast>::to_i128	body
+arrow-cast-60.2.0	src/cast/decimal.rs	69	<i64 as DecimalCast>::to_i256	body
+arrow-cast-60.2.0	src/cast/decimal.rs	73	<i64 as DecimalCast>::from_decimal	body
+arrow-cast-60.2.0	src/cast/decimal.rs	77	<i64 as DecimalCast>::from_f64	body
+arrow-cast-60.2.0	src/cast/decimal.rs	85	<i128 as DecimalCast>::to_i32	body
+arrow-cast-60.2.0	src/cast/decimal.rs	89	<i128 as DecimalCast>::to_i64	body
+arrow-cast-60.2.0	src/cast/decimal.rs	93	<i128 as DecimalCast>::to_i128	body
+arrow-cast-60.2.0	src/cast/decimal.rs	97	<i128 as DecimalCast>::to_i256	body
+arrow-cast-60.2.0	src/cast/decimal.rs	101	<i128 as DecimalCast>::from_decimal	body
+arrow-cast-60.2.0	src/cast/decimal.rs	105	<i128 as DecimalCast>::from_f64	body
+arrow-cast-60.2.0	src/cast/decimal.rs	111	<i256 as DecimalCast>::to_i32	body
+arrow-cast-60.2.0	src/cast/decimal.rs	115	<i256 as DecimalCast>::to_i64	body
+arrow-cast-60.2.0	src/cast/decimal.rs	119	<i256 as DecimalCast>::to_i128	body
+arrow-cast-60.2.0	src/cast/decimal.rs	123	<i256 as DecimalCast>::to_i256	body
+arrow-cast-60.2.0	src/cast/decimal.rs	127	<i256 as DecimalCast>::from_decimal	body
+arrow-cast-60.2.0	src/cast/decimal.rs	131	<i256 as DecimalCast>::from_f64	body
+arrow-cast-60.2.0	src/cast/decimal.rs	149	make_upscaler	body
+arrow-cast-60.2.0	src/cast/decimal.rs	198	make_downscaler	body
+arrow-cast-60.2.0	src/cast/decimal.rs	256	apply_rescaler	body
+arrow-cast-60.2.0	src/cast/decimal.rs	288	rescale_decimal	body
+arrow-cast-60.2.0	src/cast/decimal.rs	317	cast_decimal_to_decimal_error	body
+arrow-cast-60.2.0	src/cast/decimal.rs	338	apply_decimal_cast	body
+arrow-cast-60.2.0	src/cast/decimal.rs	366	convert_to_smaller_scale_decimal	body
+arrow-cast-60.2.0	src/cast/decimal.rs	398	convert_to_bigger_or_equal_scale_decimal	body
+arrow-cast-60.2.0	src/cast/decimal.rs	435	cast_decimal_to_decimal_same_type	body
+arrow-cast-60.2.0	src/cast/decimal.rs	478	cast_decimal_to_decimal	body
+arrow-cast-60.2.0	src/cast/decimal.rs	530	parse_string_to_decimal_native	body
+arrow-cast-60.2.0	src/cast/decimal.rs	549	generic_string_to_decimal_cast	body
+arrow-cast-60.2.0	src/cast/decimal.rs	596	string_to_decimal_cast	body
+arrow-cast-60.2.0	src/cast/decimal.rs	610	string_view_to_decimal_cast	body
+arrow-cast-60.2.0	src/cast/decimal.rs	620	cast_string_to_decimal	body
+arrow-cast-60.2.0	src/cast/decimal.rs	651	cast_floating_point_to_decimal	body
+arrow-cast-60.2.0	src/cast/decimal.rs	696	float_to_decimal	body
+arrow-cast-60.2.0	src/cast/decimal.rs	716	float_to_decimal_opt	body
+arrow-cast-60.2.0	src/cast/decimal.rs	732	FloatToDecimalError<D>::into_arrow_error	body
+arrow-cast-60.2.0	src/cast/decimal.rs	750	float_to_decimal_checked	body
+arrow-cast-60.2.0	src/cast/decimal.rs	773	single_float_to_decimal	body
+arrow-cast-60.2.0	src/cast/decimal.rs	781	cast_decimal_to_integer	body
+arrow-cast-60.2.0	src/cast/decimal.rs	887	cast_decimal_to_float	body
+arrow-cast-60.2.0	src/cast/decimal.rs	906	integer_to_decimal_native	body
+arrow-cast-60.2.0	src/cast/decimal.rs	919	integers_fit_digits	body
+arrow-cast-60.2.0	src/cast/decimal.rs	942	cast_integer_to_decimal	body
+arrow-cast-60.2.0	src/cast/decimal.rs	1048	cast_from_decimal	body
+arrow-cast-60.2.0	src/cast/decimal.rs	1091	cast_to_decimal	body
+arrow-cast-60.2.0	src/cast/decimal.rs	1188	tests::test_float_to_decimal	test
+arrow-cast-60.2.0	src/cast/decimal.rs	1189	tests::test_float_to_decimal::check	test
+arrow-cast-60.2.0	src/cast/decimal.rs	1244	tests::test_single_float_to_decimal_preserves_native_range	test
+arrow-cast-60.2.0	src/cast/decimal.rs	1275	tests::test_parse_string_to_decimal_native	test
+arrow-cast-60.2.0	src/cast/decimal.rs	1304	tests::test_rescale_decimal_upscale_within_precision	test
+arrow-cast-60.2.0	src/cast/decimal.rs	1316	tests::test_rescale_decimal_downscale_rounds_half_away_from_zero	test
+arrow-cast-60.2.0	src/cast/decimal.rs	1334	tests::test_rescale_decimal_downscale_large_delta_returns_zero	test
+arrow-cast-60.2.0	src/cast/decimal.rs	1340	tests::test_rescale_decimal_upscale_overflow_returns_none	test
+arrow-cast-60.2.0	src/cast/decimal.rs	1346	tests::test_rescale_decimal256_extreme_scales	test
+arrow-cast-60.2.0	src/cast/decimal.rs	1366	tests::test_rescale_decimal_invalid_input_precision_scale_returns_none	test
+arrow-cast-60.2.0	src/cast/decimal.rs	1372	tests::test_rescale_decimal_invalid_output_precision_scale_returns_none	test
+arrow-cast-60.2.0	src/cast/dictionary.rs	11	dictionary_cast	body
+arrow-cast-60.2.0	src/cast/dictionary.rs	20	dictionary_cast::is_sparse	body
+arrow-cast-60.2.0	src/cast/dictionary.rs	25	dictionary_cast::values_buffer_fits_in_view	body
+arrow-cast-60.2.0	src/cast/dictionary.rs	114	dictionary_to_dictionary_cast	body
+arrow-cast-60.2.0	src/cast/dictionary.rs	196	finish_keys_only	body
+arrow-cast-60.2.0	src/cast/dictionary.rs	215	cast_keys_only	body
+arrow-cast-60.2.0	src/cast/dictionary.rs	254	binary_dict_to_string_view	body
+arrow-cast-60.2.0	src/cast/dictionary.rs	315	view_from_dict_values	body
+arrow-cast-60.2.0	src/cast/dictionary.rs	356	unpack_dictionary	body
+arrow-cast-60.2.0	src/cast/dictionary.rs	366	pack_array_to_dictionary_via_primitive	body
+arrow-cast-60.2.0	src/cast/dictionary.rs	389	cast_to_dictionary	body
+arrow-cast-60.2.0	src/cast/dictionary.rs	545	pack_struct_to_dictionary	body
+arrow-cast-60.2.0	src/cast/dictionary.rs	576	pack_numeric_to_dictionary	body
+arrow-cast-60.2.0	src/cast/dictionary.rs	602	pack_decimal_to_dictionary	body
+arrow-cast-60.2.0	src/cast/dictionary.rs	623	string_view_to_dictionary	body
+arrow-cast-60.2.0	src/cast/dictionary.rs	649	binary_view_to_dictionary	body
+arrow-cast-60.2.0	src/cast/dictionary.rs	677	pack_byte_to_dictionary	body
+arrow-cast-60.2.0	src/cast/dictionary.rs	694	pack_byte_to_fixed_size_dictionary	body
+arrow-cast-60.2.0	src/cast/dictionary.rs	725	tests::sparse_keys	test
+arrow-cast-60.2.0	src/cast/dictionary.rs	735	tests::dense_keys	test
+arrow-cast-60.2.0	src/cast/dictionary.rs	755	tests::make_dict	test
+arrow-cast-60.2.0	src/cast/dictionary.rs	760	tests::test_dict_to_view_matches_take_then_cast	test
+arrow-cast-60.2.0	src/cast/dictionary.rs	788	tests::test_dict_binary_to_utf8view_invalid_utf8	test
+arrow-cast-60.2.0	src/cast/list.rs	13	cast_values_to_list	body
+arrow-cast-60.2.0	src/cast/list.rs	32	cast_values_to_list_view	body
+arrow-cast-60.2.0	src/cast/list.rs	62	cast_single_element_fixed_size_list_to_values	body
+arrow-cast-60.2.0	src/cast/list.rs	71	cast_fixed_size_list_to_list_inner	body
+arrow-cast-60.2.0	src/cast/list.rs	101	cast_fixed_size_list_to_list	body
+arrow-cast-60.2.0	src/cast/list.rs	110	cast_fixed_size_list_to_list_view	body
+arrow-cast-60.2.0	src/cast/list.rs	121	cast_list_to_fixed_size_list	body
+arrow-cast-60.2.0	src/cast/list.rs	217	cast_list_view_to_fixed_size_list	body
+arrow-cast-60.2.0	src/cast/list.rs	283	cast_list_values	body
+arrow-cast-60.2.0	src/cast/list.rs	302	list_visible_values	body
+arrow-cast-60.2.0	src/cast/list.rs	316	list_view_visible_values	body
+arrow-cast-60.2.0	src/cast/list.rs	356	cast_list_view_values	body
+arrow-cast-60.2.0	src/cast/list.rs	374	cast_list	body
+arrow-cast-60.2.0	src/cast/list.rs	407	cast_list_view_to_list	body
+arrow-cast-60.2.0	src/cast/list.rs	467	cast_list_view	body
+arrow-cast-60.2.0	src/cast/list.rs	517	cast_list_to_list_view	body
+arrow-cast-60.2.0	src/cast/map.rs	8	cast_map_values	body
+arrow-cast-60.2.0	src/cast/map.rs	48	key_field	body
+arrow-cast-60.2.0	src/cast/map.rs	57	value_field	body
+arrow-cast-60.2.0	src/cast/mod.rs	90	single_decimal_to_float_lossy	body
+arrow-cast-60.2.0	src/cast/mod.rs	115	decimal_to_f64_rounded_once	body
+arrow-cast-60.2.0	src/cast/mod.rs	129	decimal_to_f32_rounded_once	body
+arrow-cast-60.2.0	src/cast/mod.rs	137	cast_decimal_to_f64	body
+arrow-cast-60.2.0	src/cast/mod.rs	179	cast_decimal_to_f32	body
+arrow-cast-60.2.0	src/cast/mod.rs	228	<CastOptions<'_> as Default>::default	body
+arrow-cast-60.2.0	src/cast/mod.rs	239	can_cast_types	body
+arrow-cast-60.2.0	src/cast/mod.rs	470	cast	body
+arrow-cast-60.2.0	src/cast/mod.rs	475	cast_reinterpret_arrays	body
+arrow-cast-60.2.0	src/cast/mod.rs	624	cast_with_options	body
+arrow-cast-60.2.0	src/cast/mod.rs	2022	units_per_day	body
+arrow-cast-60.2.0	src/cast/mod.rs	2027	time_unit_multiple	body
+arrow-cast-60.2.0	src/cast/mod.rs	2036	cast_time64_to_time32	body
+arrow-cast-60.2.0	src/cast/numeric.rs	10	cast_numeric_arrays	body
+arrow-cast-60.2.0	src/cast/numeric.rs	90	is_infallible_numeric_cast	body
+arrow-cast-60.2.0	src/cast/numeric.rs	106	num_cast	body
+arrow-cast-60.2.0	src/cast/numeric.rs	117	cast_numeric_to_bool	body
+arrow-cast-60.2.0	src/cast/numeric.rs	129	cast_num_to_bool	body
+arrow-cast-60.2.0	src/cast/numeric.rs	139	cast_bool_to_numeric	body
+arrow-cast-60.2.0	src/cast/numeric.rs	152	bool_to_numeric_cast	body
+arrow-cast-60.2.0	src/cast/numeric.rs	177	single_bool_to_numeric	body
+arrow-cast-60.2.0	src/cast/numeric.rs	199	tests::test_is_infallible_numeric_cast	test
+arrow-cast-60.2.0	src/cast/run_array.rs	10	run_end_encoded_cast	body
+arrow-cast-60.2.0	src/cast/run_array.rs	95	cast_to_run_end_encoded	body
+arrow-cast-60.2.0	src/cast/string.rs	12	cast_bool_to_string	body
+arrow-cast-60.2.0	src/cast/string.rs	24	value_to_string	body
+arrow-cast-60.2.0	src/cast/string.rs	44	value_to_string_view	body
+arrow-cast-60.2.0	src/cast/string.rs	69	parse_string	body
+arrow-cast-60.2.0	src/cast/string.rs	80	parse_string_view	body
+arrow-cast-60.2.0	src/cast/string.rs	90	parse_string_iter	body
+arrow-cast-60.2.0	src/cast/string.rs	129	parse_duration	body
+arrow-cast-60.2.0	src/cast/string.rs	172	cast_string_to_duration	body
+arrow-cast-60.2.0	src/cast/string.rs	189	cast_view_to_duration	body
+arrow-cast-60.2.0	src/cast/string.rs	204	parse_duration_iter	body
+arrow-cast-60.2.0	src/cast/string.rs	234	cast_string_to_timestamp	body
+arrow-cast-60.2.0	src/cast/string.rs	251	cast_view_to_timestamp	body
+arrow-cast-60.2.0	src/cast/string.rs	267	cast_string_to_timestamp_impl	body
+arrow-cast-60.2.0	src/cast/string.rs	315	cast_string_to_interval	body
+arrow-cast-60.2.0	src/cast/string.rs	336	cast_string_to_year_month_interval	body
+arrow-cast-60.2.0	src/cast/string.rs	347	cast_string_to_day_time_interval	body
+arrow-cast-60.2.0	src/cast/string.rs	358	cast_string_to_month_day_nano_interval	body
+arrow-cast-60.2.0	src/cast/string.rs	369	cast_view_to_interval	body
+arrow-cast-60.2.0	src/cast/string.rs	386	cast_view_to_year_month_interval	body
+arrow-cast-60.2.0	src/cast/string.rs	397	cast_view_to_day_time_interval	body
+arrow-cast-60.2.0	src/cast/string.rs	404	cast_view_to_month_day_nano_interval	body
+arrow-cast-60.2.0	src/cast/string.rs	415	cast_string_to_interval_impl	body
+arrow-cast-60.2.0	src/cast/string.rs	449	extend_valid_utf8	body
+arrow-cast-60.2.0	src/cast/string.rs	457	cast_binary_to_string	body
+arrow-cast-60.2.0	src/cast/string.rs	484	cast_binary_view_to_string_view	body
+arrow-cast-60.2.0	src/cast/string.rs	504	cast_string_to_boolean	body
+arrow-cast-60.2.0	src/cast/string.rs	523	cast_single_string_to_boolean	body
+arrow-cast-60.2.0	src/cast/string.rs	540	cast_single_string_to_boolean_default	body
+arrow-cast-60.2.0	src/cast/string.rs	546	cast_utf8_to_boolean	body
+arrow-cast-60.2.0	src/cast/string.rs	561	cast_utf8view_to_boolean	body
+arrow-cast-60.2.0	src/cast/structs.rs	7	cast_struct_to_struct	body
+arrow-cast-60.2.0	src/cast/structs.rs	43	cast_struct_fields_by_name	body
+arrow-cast-60.2.0	src/cast/structs.rs	62	cast_struct_fields_in_order	body
+arrow-cast-60.2.0	src/cast/temporal.rs	21	cast_interval_year_month_to_interval_month_day_nano	body
+arrow-cast-60.2.0	src/cast/temporal.rs	34	cast_interval_day_time_to_interval_month_day_nano	body
+arrow-cast-60.2.0	src/cast/temporal.rs	48	cast_month_day_nano_to_duration	body
+arrow-cast-60.2.0	src/cast/temporal.rs	90	cast_duration_to_interval	body
+arrow-cast-60.2.0	src/cast/temporal.rs	136	make_timestamp_array	body
+arrow-cast-60.2.0	src/cast/temporal.rs	165	make_duration_array	body
+arrow-cast-60.2.0	src/cast/temporal.rs	174	cast_timestamp_to_time	body
+arrow-cast-60.2.0	src/cast/temporal.rs	204	TimeType::from_naive_time	trait
+arrow-cast-60.2.0	src/cast/temporal.rs	210	<Time32SecondType as TimeType>::from_naive_time	body
+arrow-cast-60.2.0	src/cast/temporal.rs	218	<Time32MillisecondType as TimeType>::from_naive_time	body
+arrow-cast-60.2.0	src/cast/temporal.rs	226	<Time64MicrosecondType as TimeType>::from_naive_time	body
+arrow-cast-60.2.0	src/cast/temporal.rs	234	<Time64NanosecondType as TimeType>::from_naive_time	body
+arrow-cast-60.2.0	src/cast/temporal.rs	239	timestamp_to_time	body
+arrow-cast-60.2.0	src/cast/temporal.rs	286	timestamp_to_date32	body
+arrow-cast-60.2.0	src/cast/temporal.rs	345	timestamp_to_date64	body
+arrow-cast-60.2.0	src/cast/temporal.rs	388	adjust_timestamp_to_timezone	body
+arrow-cast-60.2.0	src/cast/union.rs	17	same_type_family	body
+arrow-cast-60.2.0	src/cast/union.rs	51	resolve_child_array	body
+arrow-cast-60.2.0	src/cast/union.rs	125	union_extract_by_type	body
+arrow-cast-60.2.0	src/cast/union.rs	163	tests::int_str_fields	test
+arrow-cast-60.2.0	src/cast/union.rs	174	tests::int_str_union_type	test
+arrow-cast-60.2.0	src/cast/union.rs	182	tests::test_exact_type_match	test
+arrow-cast-60.2.0	src/cast/union.rs	239	tests::test_same_family_utf8_to_utf8view	test
+arrow-cast-60.2.0	src/cast/union.rs	301	tests::test_one_directional_cast	test
+arrow-cast-60.2.0	src/cast/union.rs	356	tests::test_duplicate_field_names	test
+arrow-cast-60.2.0	src/cast/union.rs	413	tests::test_no_match_errors	test
+arrow-cast-60.2.0	src/cast/union.rs	439	tests::test_exact_match_preferred_over_family	test
+arrow-cast-60.2.0	src/cast/union.rs	485	tests::test_null_in_selected_child_array	test
+arrow-cast-60.2.0	src/cast/union.rs	515	tests::test_empty_union	test
+arrow-cast-60.2.0	src/display.rs	39	CompiledTimeFormat<'a>::new	body
+arrow-cast-60.2.0	src/display.rs	98	<FormatOptions<'_> as Default>::default	body
+arrow-cast-60.2.0	src/display.rs	104	<FormatOptions<'_> as PartialEq>::eq	body
+arrow-cast-60.2.0	src/display.rs	126	<FormatOptions<'_> as Hash>::hash	body
+arrow-cast-60.2.0	src/display.rs	145	FormatOptions<'a>::new	body
+arrow-cast-60.2.0	src/display.rs	163	FormatOptions<'a>::with_display_error	body
+arrow-cast-60.2.0	src/display.rs	171	FormatOptions<'a>::with_null	body
+arrow-cast-60.2.0	src/display.rs	176	FormatOptions<'a>::with_date_format	body
+arrow-cast-60.2.0	src/display.rs	184	FormatOptions<'a>::with_datetime_format	body
+arrow-cast-60.2.0	src/display.rs	192	FormatOptions<'a>::with_timestamp_format	body
+arrow-cast-60.2.0	src/display.rs	200	FormatOptions<'a>::with_timestamp_tz_format	body
+arrow-cast-60.2.0	src/display.rs	208	FormatOptions<'a>::with_time_format	body
+arrow-cast-60.2.0	src/display.rs	218	FormatOptions<'a>::with_duration_format	body
+arrow-cast-60.2.0	src/display.rs	228	FormatOptions<'a>::with_types_info	body
+arrow-cast-60.2.0	src/display.rs	236	FormatOptions<'a>::with_quoted_strings	body
+arrow-cast-60.2.0	src/display.rs	246	FormatOptions<'a>::with_formatter_factory	body
+arrow-cast-60.2.0	src/display.rs	258	FormatOptions<'a>::safe	body
+arrow-cast-60.2.0	src/display.rs	263	FormatOptions<'a>::null	body
+arrow-cast-60.2.0	src/display.rs	268	FormatOptions<'a>::date_format	body
+arrow-cast-60.2.0	src/display.rs	273	FormatOptions<'a>::datetime_format	body
+arrow-cast-60.2.0	src/display.rs	278	FormatOptions<'a>::timestamp_format	body
+arrow-cast-60.2.0	src/display.rs	283	FormatOptions<'a>::timestamp_tz_format	body
+arrow-cast-60.2.0	src/display.rs	288	FormatOptions<'a>::time_format	body
+arrow-cast-60.2.0	src/display.rs	293	FormatOptions<'a>::duration_format	body
+arrow-cast-60.2.0	src/display.rs	298	FormatOptions<'a>::types_info	body
+arrow-cast-60.2.0	src/display.rs	303	FormatOptions<'a>::quoted_strings	body
+arrow-cast-60.2.0	src/display.rs	308	FormatOptions<'a>::formatter_factory	body
+arrow-cast-60.2.0	src/display.rs	392	ArrayFormatterFactory::create_array_formatter	trait
+arrow-cast-60.2.0	src/display.rs	402	make_array_formatter	body
+arrow-cast-60.2.0	src/display.rs	427	ValueFormatter<'_>::write	body
+arrow-cast-60.2.0	src/display.rs	436	ValueFormatter<'_>::try_to_string	body
+arrow-cast-60.2.0	src/display.rs	444	<ValueFormatter<'_> as Display>::fmt	body
+arrow-cast-60.2.0	src/display.rs	514	ArrayFormatter<'a>::new	body
+arrow-cast-60.2.0	src/display.rs	521	ArrayFormatter<'a>::try_new	body
+arrow-cast-60.2.0	src/display.rs	530	ArrayFormatter<'a>::value	body
+arrow-cast-60.2.0	src/display.rs	538	make_default_display_index	body
+arrow-cast-60.2.0	src/display.rs	591	<FormatError as From<std::fmt::Error>>::from	body
+arrow-cast-60.2.0	src/display.rs	597	<FormatError as From<ArrowError>>::from	body
+arrow-cast-60.2.0	src/display.rs	605	DisplayIndex::write	trait
+arrow-cast-60.2.0	src/display.rs	612	DisplayIndexState::prepare	trait
+arrow-cast-60.2.0	src/display.rs	614	DisplayIndexState::write	trait
+arrow-cast-60.2.0	src/display.rs	620	<T as DisplayIndexState<'a>>::prepare	body
+arrow-cast-60.2.0	src/display.rs	624	<T as DisplayIndexState<'a>>::write	body
+arrow-cast-60.2.0	src/display.rs	635	array_format	body
+arrow-cast-60.2.0	src/display.rs	651	<ArrayFormat<'a, F> as DisplayIndex>::write	body
+arrow-cast-60.2.0	src/display.rs	663	<&BooleanArray as DisplayIndex>::write	body
+arrow-cast-60.2.0	src/display.rs	672	<&'a NullArray as DisplayIndexState<'a>>::prepare	body
+arrow-cast-60.2.0	src/display.rs	676	<&'a NullArray as DisplayIndexState<'a>>::write	body
+arrow-cast-60.2.0	src/display.rs	718	<&PrimitiveArray<Float16Type> as DisplayIndex>::write	body
+arrow-cast-60.2.0	src/display.rs	743	write_timestamp	body
+arrow-cast-60.2.0	src/display.rs	844	date32_to_date	body
+arrow-cast-60.2.0	src/display.rs	962	<&PrimitiveArray<IntervalYearMonthType> as DisplayIndex>::write	body
+arrow-cast-60.2.0	src/display.rs	973	<&PrimitiveArray<IntervalDayTimeType> as DisplayIndex>::write	body
+arrow-cast-60.2.0	src/display.rs	1002	<&PrimitiveArray<IntervalMonthDayNanoType> as DisplayIndex>::write	body
+arrow-cast-60.2.0	src/display.rs	1040	<NanosecondsFormatter<'_> as Display>::fmt	body
+arrow-cast-60.2.0	src/display.rs	1083	<MillisecondsFormatter<'_> as Display>::fmt	body
+arrow-cast-60.2.0	src/display.rs	1128	<&'a GenericStringArray<O> as DisplayIndexState<'a>>::prepare	body
+arrow-cast-60.2.0	src/display.rs	1132	<&'a GenericStringArray<O> as DisplayIndexState<'a>>::write	body
+arrow-cast-60.2.0	src/display.rs	1146	<&'a StringViewArray as DisplayIndexState<'a>>::prepare	body
+arrow-cast-60.2.0	src/display.rs	1150	<&'a StringViewArray as DisplayIndexState<'a>>::write	body
+arrow-cast-60.2.0	src/display.rs	1162	<&GenericBinaryArray<O> as DisplayIndex>::write	body
+arrow-cast-60.2.0	src/display.rs	1172	<&BinaryViewArray as DisplayIndex>::write	body
+arrow-cast-60.2.0	src/display.rs	1182	<&FixedSizeBinaryArray as DisplayIndex>::write	body
+arrow-cast-60.2.0	src/display.rs	1194	<&'a DictionaryArray<K> as DisplayIndexState<'a>>::prepare	body
+arrow-cast-60.2.0	src/display.rs	1198	<&'a DictionaryArray<K> as DisplayIndexState<'a>>::write	body
+arrow-cast-60.2.0	src/display.rs	1207	<&'a RunArray<K> as DisplayIndexState<'a>>::prepare	body
+arrow-cast-60.2.0	src/display.rs	1214	<&'a RunArray<K> as DisplayIndexState<'a>>::write	body
+arrow-cast-60.2.0	src/display.rs	1221	write_list	body
+arrow-cast-60.2.0	src/display.rs	1240	<&'a GenericListArray<O> as DisplayIndexState<'a>>::prepare	body
+arrow-cast-60.2.0	src/display.rs	1249	<&'a GenericListArray<O> as DisplayIndexState<'a>>::write	body
+arrow-cast-60.2.0	src/display.rs	1260	<&'a GenericListViewArray<O> as DisplayIndexState<'a>>::prepare	body
+arrow-cast-60.2.0	src/display.rs	1269	<&'a GenericListViewArray<O> as DisplayIndexState<'a>>::write	body
+arrow-cast-60.2.0	src/display.rs	1281	<&'a FixedSizeListArray as DisplayIndexState<'a>>::prepare	body
+arrow-cast-60.2.0	src/display.rs	1291	<&'a FixedSizeListArray as DisplayIndexState<'a>>::write	body
+arrow-cast-60.2.0	src/display.rs	1304	<&'a StructArray as DisplayIndexState<'a>>::prepare	body
+arrow-cast-60.2.0	src/display.rs	1319	<&'a StructArray as DisplayIndexState<'a>>::write	body
+arrow-cast-60.2.0	src/display.rs	1336	<&'a MapArray as DisplayIndexState<'a>>::prepare	body
+arrow-cast-60.2.0	src/display.rs	1344	<&'a MapArray as DisplayIndexState<'a>>::write	body
+arrow-cast-60.2.0	src/display.rs	1368	<&'a UnionArray as DisplayIndexState<'a>>::prepare	body
+arrow-cast-60.2.0	src/display.rs	1382	<&'a UnionArray as DisplayIndexState<'a>>::write	body
+arrow-cast-60.2.0	src/display.rs	1401	array_value_to_string	body
+arrow-cast-60.2.0	src/display.rs	1408	lexical_to_string	body
+arrow-cast-60.2.0	src/display.rs	1434	tests::test_const_options	test
+arrow-cast-60.2.0	src/display.rs	1440	tests::test_options_send_sync	test
+arrow-cast-60.2.0	src/display.rs	1441	tests::test_options_send_sync::assert_send_sync	test
+arrow-cast-60.2.0	src/display.rs	1452	tests::test_map_array_to_string	test
+arrow-cast-60.2.0	src/display.rs	1469	tests::format_array	test
+arrow-cast-60.2.0	src/display.rs	1475	tests::test_timestamp_tz_offset_with_seconds	test
+arrow-cast-60.2.0	src/display.rs	1499	tests::test_temporal_custom_format	test
+arrow-cast-60.2.0	src/display.rs	1531	tests::test_array_value_to_string_duration	test
+arrow-cast-60.2.0	src/display.rs	1633	tests::test_null	test
+arrow-cast-60.2.0	src/display.rs	1641	tests::test_string_run_array_to_string	test
+arrow-cast-60.2.0	src/display.rs	1658	tests::test_list_view_to_string	test
+arrow-cast-60.2.0	src/display.rs	1673	tests::test_large_list_view_to_string	test
+arrow-cast-60.2.0	src/local_time.rs	47	resolve_local_offset	body
+arrow-cast-60.2.0	src/local_time.rs	86	resolve_local_datetime	body
+arrow-cast-60.2.0	src/parse.rs	20	parse_nanos	body
+arrow-cast-60.2.0	src/parse.rs	38	TimestampParser::new	body
+arrow-cast-60.2.0	src/parse.rs	52	TimestampParser::test	body
+arrow-cast-60.2.0	src/parse.rs	57	TimestampParser::date	body
+arrow-cast-60.2.0	src/parse.rs	82	TimestampParser::time	body
+arrow-cast-60.2.0	src/parse.rs	192	string_to_datetime	body
+arrow-cast-60.2.0	src/parse.rs	282	string_to_timestamp_nanos	body
+arrow-cast-60.2.0	src/parse.rs	288	to_timestamp_nanos	body
+arrow-cast-60.2.0	src/parse.rs	309	string_to_time_nanoseconds	body
+arrow-cast-60.2.0	src/parse.rs	315	string_to_time	body
+arrow-cast-60.2.0	src/parse.rs	446	Parser::parse	trait
+arrow-cast-60.2.0	src/parse.rs	451	Parser::parse_formatted	body
+arrow-cast-60.2.0	src/parse.rs	457	<Float16Type as Parser>::parse	body
+arrow-cast-60.2.0	src/parse.rs	469	<Float32Type as Parser>::parse	body
+arrow-cast-60.2.0	src/parse.rs	479	<Float64Type as Parser>::parse	body
+arrow-cast-60.2.0	src/parse.rs	490	trim_pre_and_post_whitespace	body
+arrow-cast-60.2.0	src/parse.rs	542	<TimestampNanosecondType as Parser>::parse	body
+arrow-cast-60.2.0	src/parse.rs	553	<TimestampMicrosecondType as Parser>::parse	body
+arrow-cast-60.2.0	src/parse.rs	564	<TimestampMillisecondType as Parser>::parse	body
+arrow-cast-60.2.0	src/parse.rs	577	<TimestampSecondType as Parser>::parse	body
+arrow-cast-60.2.0	src/parse.rs	591	<Time64NanosecondType as Parser>::parse	body
+arrow-cast-60.2.0	src/parse.rs	606	<Time64NanosecondType as Parser>::parse_formatted	body
+arrow-cast-60.2.0	src/parse.rs	614	<Time64MicrosecondType as Parser>::parse	body
+arrow-cast-60.2.0	src/parse.rs	631	<Time64MicrosecondType as Parser>::parse_formatted	body
+arrow-cast-60.2.0	src/parse.rs	639	<Time32MillisecondType as Parser>::parse	body
+arrow-cast-60.2.0	src/parse.rs	656	<Time32MillisecondType as Parser>::parse_formatted	body
+arrow-cast-60.2.0	src/parse.rs	664	<Time32SecondType as Parser>::parse	body
+arrow-cast-60.2.0	src/parse.rs	681	<Time32SecondType as Parser>::parse_formatted	body
+arrow-cast-60.2.0	src/parse.rs	699	parse_extended_ymd	body
+arrow-cast-60.2.0	src/parse.rs	719	parse_date	body
+arrow-cast-60.2.0	src/parse.rs	807	parse_date_to_days	body
+arrow-cast-60.2.0	src/parse.rs	821	<Date32Type as Parser>::parse	body
+arrow-cast-60.2.0	src/parse.rs	830	<Date32Type as Parser>::parse_formatted	body
+arrow-cast-60.2.0	src/parse.rs	837	<Date64Type as Parser>::parse	body
+arrow-cast-60.2.0	src/parse.rs	847	<Date64Type as Parser>::parse_formatted	body
+arrow-cast-60.2.0	src/parse.rs	906	parse_decimal	body
+arrow-cast-60.2.0	src/parse.rs	934	parse_decimal_checked	body
+arrow-cast-60.2.0	src/parse.rs	957	parse_decimal_native	body
+arrow-cast-60.2.0	src/parse.rs	1001	<MantissaError as From<DecimalParseError>>::from	body
+arrow-cast-60.2.0	src/parse.rs	1022	parse_decimal_mantissa	body
+arrow-cast-60.2.0	src/parse.rs	1131	parse_decimal_exponent	body
+arrow-cast-60.2.0	src/parse.rs	1149	split_sign	body
+arrow-cast-60.2.0	src/parse.rs	1168	DecimalAccumulator<T>::push	body
+arrow-cast-60.2.0	src/parse.rs	1184	DecimalAccumulator<T>::finish	body
+arrow-cast-60.2.0	src/parse.rs	1196	fold_decimal_chunk	body
+arrow-cast-60.2.0	src/parse.rs	1221	decimal_chunk_to_native	body
+arrow-cast-60.2.0	src/parse.rs	1263	decimal_pow	body
+arrow-cast-60.2.0	src/parse.rs	1275	parse_interval_year_month	body
+arrow-cast-60.2.0	src/parse.rs	1291	parse_interval_day_time	body
+arrow-cast-60.2.0	src/parse.rs	1305	parse_interval_month_day_nano_config	body
+arrow-cast-60.2.0	src/parse.rs	1317	parse_interval_month_day_nano	body
+arrow-cast-60.2.0	src/parse.rs	1346	IntervalParseConfig::new	body
+arrow-cast-60.2.0	src/parse.rs	1354	IntervalParseConfig::reject_fractional_calendar_units	body
+arrow-cast-60.2.0	src/parse.rs	1399	<IntervalUnit as FromStr>::from_str	body
+arrow-cast-60.2.0	src/parse.rs	1425	IntervalUnit::from_str_or_config	body
+arrow-cast-60.2.0	src/parse.rs	1435	IntervalUnit::is_calendar_unit	body
+arrow-cast-60.2.0	src/parse.rs	1459	IntervalAmount::new	test
+arrow-cast-60.2.0	src/parse.rs	1467	<IntervalAmount as FromStr>::from_str	body
+arrow-cast-60.2.0	src/parse.rs	1531	Interval::new	body
+arrow-cast-60.2.0	src/parse.rs	1539	Interval::to_year_months	body
+arrow-cast-60.2.0	src/parse.rs	1548	Interval::to_day_time	body
+arrow-cast-60.2.0	src/parse.rs	1568	Interval::to_month_day_nanos	body
+arrow-cast-60.2.0	src/parse.rs	1574	Interval::parse	body
+arrow-cast-60.2.0	src/parse.rs	1590	Interval::add	body
+arrow-cast-60.2.0	src/parse.rs	1742	parse_interval_components	body
+arrow-cast-60.2.0	src/parse.rs	1796	split_interval_components	body
+arrow-cast-60.2.0	src/parse.rs	1814	not_interval_amount	body
+arrow-cast-60.2.0	src/parse.rs	1825	tests::parse_native	test
+arrow-cast-60.2.0	src/parse.rs	1830	tests::test_parse_nanos	test
+arrow-cast-60.2.0	src/parse.rs	1837	tests::string_to_timestamp_timezone	test
+arrow-cast-60.2.0	src/parse.rs	1858	tests::string_to_timestamp_timezone_space	test
+arrow-cast-60.2.0	src/parse.rs	1879	tests::string_to_timestamp_no_timezone	test
+arrow-cast-60.2.0	src/parse.rs	1934	tests::string_to_timestamp_chrono	test
+arrow-cast-60.2.0	src/parse.rs	1974	tests::string_to_timestamp_naive	test
+arrow-cast-60.2.0	src/parse.rs	1989	tests::string_to_timestamp_without_seconds	test
+arrow-cast-60.2.0	src/parse.rs	2003	tests::string_to_timestamp_invalid	test
+arrow-cast-60.2.0	src/parse.rs	2039	tests::parse_timestamp	test
+arrow-cast-60.2.0	src/parse.rs	2048	tests::string_without_timezone_to_timestamp	test
+arrow-cast-60.2.0	src/parse.rs	2112	tests::parse_date32	test
+arrow-cast-60.2.0	src/parse.rs	2151	tests::parse_date32_extended_year	test
+arrow-cast-60.2.0	src/parse.rs	2177	tests::parse_time64_nanos	test
+arrow-cast-60.2.0	src/parse.rs	2269	tests::parse_time64_micros	test
+arrow-cast-60.2.0	src/parse.rs	2346	tests::parse_time32_millis	test
+arrow-cast-60.2.0	src/parse.rs	2393	tests::parse_time32_secs	test
+arrow-cast-60.2.0	src/parse.rs	2423	tests::test_string_to_time_invalid	test
+arrow-cast-60.2.0	src/parse.rs	2451	tests::test_string_to_time_chrono	test
+arrow-cast-60.2.0	src/parse.rs	2491	tests::test_parse_interval	test
+arrow-cast-60.2.0	src/parse.rs	2719	tests::test_duplicate_interval_type	test
+arrow-cast-60.2.0	src/parse.rs	2739	tests::test_interval_amount_parsing	test
+arrow-cast-60.2.0	src/parse.rs	2768	tests::test_interval_precision	test
+arrow-cast-60.2.0	src/parse.rs	2778	tests::test_interval_addition	test
+arrow-cast-60.2.0	src/parse.rs	2882	tests::string_to_timestamp_old	test
+arrow-cast-60.2.0	src/parse.rs	2889	tests::test_parse_decimal_with_parameter	test
+arrow-cast-60.2.0	src/parse.rs	3198	tests::test_parse_decimal_rounds_half_away_from_zero	test
+arrow-cast-60.2.0	src/parse.rs	3240	tests::test_parse_decimal_rounding_overflow	test
+arrow-cast-60.2.0	src/parse.rs	3275	tests::test_parse_decimal_precision_by_digit_count	test
+arrow-cast-60.2.0	src/parse.rs	3317	tests::test_parse_decimal_native_full_range	test
+arrow-cast-60.2.0	src/parse.rs	3366	tests::test_parse_decimal_integer_widths	test
+arrow-cast-60.2.0	src/parse.rs	3399	tests::test_parse_decimal_exponent	test
+arrow-cast-60.2.0	src/parse.rs	3472	tests::test_parse_decimal_negative_scale	test
+arrow-cast-60.2.0	src/parse.rs	3526	tests::test_parse_decimal_whitespace_and_long_input	test
+arrow-cast-60.2.0	src/parse.rs	3573	tests::test_parse_decimal_matches_bigint_reference	test
+arrow-cast-60.2.0	src/parse.rs	3580	tests::test_parse_decimal_matches_bigint_reference::check	test
+arrow-cast-60.2.0	src/parse.rs	3676	tests::test_parse_empty	test
+arrow-cast-60.2.0	src/parse.rs	3694	tests::test_parse_integer_bounds	test
+arrow-cast-60.2.0	src/parse.rs	3736	tests::test_parse_interval_month_day_nano_config	test
+arrow-cast-60.2.0	src/parse.rs	3747	tests::test_parse_prefix_white_space	test
+arrow-cast-60.2.0	src/parse.rs	3794	tests::test_parse_temporal_with_surrounding_whitespace	test
+arrow-cast-60.2.0	src/parse.rs	3842	tests::test_parse_time_with_surrounding_ascii_whitespace	test
+arrow-cast-60.2.0	src/parse.rs	3886	tests::parse_in_zone	test
+arrow-cast-60.2.0	src/parse.rs	3893	tests::parse_with_named_zone	test
+arrow-cast-60.2.0	src/parse.rs	3905	tests::test_string_to_datetime_dst_target_timezone	test
+arrow-cast-60.2.0	src/parse.rs	3996	tests::test_string_to_datetime_dst_date_only	test
+arrow-cast-60.2.0	src/parse.rs	4038	tests::test_string_to_datetime_dst_named_zone_in_string	test
+arrow-cast-60.2.0	src/parse.rs	4099	tests::test_string_to_datetime_dst_subsecond	test
+arrow-cast-60.2.0	src/parse.rs	4114	tests::test_string_to_timestamp_nanos_unaffected_by_dst	test
+arrow-cast-60.2.0	src/pretty.rs	51	pretty_format_batches	body
+arrow-cast-60.2.0	src/pretty.rs	80	pretty_format_batches_with_schema	body
+arrow-cast-60.2.0	src/pretty.rs	118	pretty_format_batches_with_options	body
+arrow-cast-60.2.0	src/pretty.rs	130	pretty_format_columns	body
+arrow-cast-60.2.0	src/pretty.rs	141	pretty_format_columns_with_options	body
+arrow-cast-60.2.0	src/pretty.rs	150	print_batches	body
+arrow-cast-60.2.0	src/pretty.rs	156	print_columns	body
+arrow-cast-60.2.0	src/pretty.rs	162	create_table	body
+arrow-cast-60.2.0	src/pretty.rs	229	create_column	body
+arrow-cast-60.2.0	src/pretty.rs	282	tests::test_pretty_format_batches	test
+arrow-cast-60.2.0	src/pretty.rs	324	tests::test_pretty_format_columns	test
+arrow-cast-60.2.0	src/pretty.rs	353	tests::test_pretty_format_null	test
+arrow-cast-60.2.0	src/pretty.rs	385	tests::test_pretty_format_dictionary	test
+arrow-cast-60.2.0	src/pretty.rs	413	tests::test_pretty_format_fixed_size_list	test
+arrow-cast-60.2.0	src/pretty.rs	446	tests::test_pretty_format_string_view	test
+arrow-cast-60.2.0	src/pretty.rs	481	tests::test_pretty_format_binary_view	test
+arrow-cast-60.2.0	src/pretty.rs	516	tests::test_pretty_format_fixed_size_binary	test
+arrow-cast-60.2.0	src/pretty.rs	545	tests::format_primitive_batch	test
+arrow-cast-60.2.0	src/pretty.rs	561	tests::timestamp_batch	test
+arrow-cast-60.2.0	src/pretty.rs	577	tests::test_pretty_format_timestamp_second_with_fixed_offset_timezone	test
+arrow-cast-60.2.0	src/pretty.rs	592	tests::test_pretty_format_timestamp_second	test
+arrow-cast-60.2.0	src/pretty.rs	605	tests::test_pretty_format_timestamp_millisecond	test
+arrow-cast-60.2.0	src/pretty.rs	618	tests::test_pretty_format_timestamp_microsecond	test
+arrow-cast-60.2.0	src/pretty.rs	631	tests::test_pretty_format_timestamp_nanosecond	test
+arrow-cast-60.2.0	src/pretty.rs	644	tests::test_pretty_format_date_32	test
+arrow-cast-60.2.0	src/pretty.rs	657	tests::test_pretty_format_date_64	test
+arrow-cast-60.2.0	src/pretty.rs	670	tests::test_pretty_format_time_32_second	test
+arrow-cast-60.2.0	src/pretty.rs	683	tests::test_pretty_format_time_32_millisecond	test
+arrow-cast-60.2.0	src/pretty.rs	696	tests::test_pretty_format_time_64_microsecond	test
+arrow-cast-60.2.0	src/pretty.rs	709	tests::test_pretty_format_time_64_nanosecond	test
+arrow-cast-60.2.0	src/pretty.rs	722	tests::test_int_display	test
+arrow-cast-60.2.0	src/pretty.rs	729	tests::test_decimal_display	test
+arrow-cast-60.2.0	src/pretty.rs	764	tests::test_decimal_display_zero_scale	test
+arrow-cast-60.2.0	src/pretty.rs	799	tests::test_pretty_format_struct	test
+arrow-cast-60.2.0	src/pretty.rs	852	tests::test_pretty_format_dense_union	test
+arrow-cast-60.2.0	src/pretty.rs	886	tests::test_pretty_format_sparse_union	test
+arrow-cast-60.2.0	src/pretty.rs	920	tests::test_pretty_format_nested_union	test
+arrow-cast-60.2.0	src/pretty.rs	979	tests::test_writing_formatted_batches	test
+arrow-cast-60.2.0	src/pretty.rs	1022	tests::test_float16_display	test
+arrow-cast-60.2.0	src/pretty.rs	1052	tests::test_pretty_format_interval_day_time	test
+arrow-cast-60.2.0	src/pretty.rs	1089	tests::test_pretty_format_interval_month_day_nano_array	test
+arrow-cast-60.2.0	src/pretty.rs	1140	tests::test_format_options	test
+arrow-cast-60.2.0	src/pretty.rs	1193	tests::duration_pretty_and_iso_extremes	test
+arrow-cast-60.2.0	src/pretty.rs	1246	tests::<TestFormatters as ArrayFormatterFactory>::create_array_formatter	test
+arrow-cast-60.2.0	src/pretty.rs	1285	tests::<MyMoneyFormatter<'_> as DisplayIndex>::write	test
+arrow-cast-60.2.0	src/pretty.rs	1302	tests::<MyInt32Formatter<'_> as DisplayIndex>::write	test
+arrow-cast-60.2.0	src/pretty.rs	1313	tests::test_format_batches_with_custom_formatters	test
+arrow-cast-60.2.0	src/pretty.rs	1355	tests::test_format_batches_with_custom_formatters_multi_nested_list	test
+arrow-cast-60.2.0	src/pretty.rs	1405	tests::test_format_batches_with_custom_formatters_nested_struct	test
+arrow-cast-60.2.0	src/pretty.rs	1464	tests::test_format_batches_with_custom_formatters_nested_map	test
+arrow-cast-60.2.0	src/pretty.rs	1511	tests::test_format_batches_with_custom_formatters_nested_union	test
+arrow-cast-60.2.0	src/pretty.rs	1555	tests::test_format_batches_with_custom_formatters_custom_schema_overrules_batch_schema	test
+arrow-cast-60.2.0	src/pretty.rs	1605	tests::test_format_column_with_custom_formatters	test
+arrow-cast-60.2.0	src/pretty.rs	1635	tests::test_pretty_format_batches_with_schema_with_wrong_number_of_fields	test
+arrow-cast-60.2.0	src/pretty.rs	1661	tests::test_quoted_strings	test
+arrow-cast-60.2.0	src/pretty.rs	1727	tests::test_string_view_quoted	test
+arrow-cast-60.2.0	src/pretty.rs	1760	tests::test_quoted_strings_in_struct	test

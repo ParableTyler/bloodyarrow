@@ -1,0 +1,1086 @@
+crate	path	line	function	kind
+arrow-buffer-60.2.0	src/alloc/mod.rs	34	<Deallocation as Debug>::fmt	body
+arrow-buffer-60.2.0	src/alloc/mod.rs	51	tests::test_size_of_deallocation	test
+arrow-buffer-60.2.0	src/bigint/div.rs	16	div_rem	body
+arrow-buffer-60.2.0	src/bigint/div.rs	38	bits	body
+arrow-buffer-60.2.0	src/bigint/div.rs	48	div_rem_small	body
+arrow-buffer-60.2.0	src/bigint/div.rs	69	div_rem_small_word	body
+arrow-buffer-60.2.0	src/bigint/div.rs	89	div_rem_small_reciprocal	body
+arrow-buffer-60.2.0	src/bigint/div.rs	124	reciprocal_word	body
+arrow-buffer-60.2.0	src/bigint/div.rs	174	div_rem_word_reciprocal	body
+arrow-buffer-60.2.0	src/bigint/div.rs	204	div_rem_knuth	body
+arrow-buffer-60.2.0	src/bigint/div.rs	307	div_rem_word	body
+arrow-buffer-60.2.0	src/bigint/div.rs	335	add_assign	body
+arrow-buffer-60.2.0	src/bigint/div.rs	340	sub_assign	body
+arrow-buffer-60.2.0	src/bigint/div.rs	345	binop_slice	body
+arrow-buffer-60.2.0	src/bigint/div.rs	357	full_mul_u64	body
+arrow-buffer-60.2.0	src/bigint/div.rs	369	shl_word	body
+arrow-buffer-60.2.0	src/bigint/div.rs	374	full_shl	body
+arrow-buffer-60.2.0	src/bigint/div.rs	389	full_shr	body
+arrow-buffer-60.2.0	src/bigint/div.rs	412	<ArrayPlusOne<T, N> as std::ops::Deref>::deref	body
+arrow-buffer-60.2.0	src/bigint/div.rs	419	<ArrayPlusOne<T, N> as std::ops::DerefMut>::deref_mut	body
+arrow-buffer-60.2.0	src/bigint/div.rs	430	tests::check_div_rem_small	test
+arrow-buffer-60.2.0	src/bigint/div.rs	440	tests::test_reciprocal_word	test
+arrow-buffer-60.2.0	src/bigint/div.rs	456	tests::test_div_rem_word_reciprocal	test
+arrow-buffer-60.2.0	src/bigint/div.rs	494	tests::test_div_rem_small_reciprocal	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	26	<ParseI256Error as From<ParseIntError>>::from	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	32	<ParseI256Error as std::fmt::Display>::fmt	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	55	<i256 as std::fmt::Debug>::fmt	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	61	<i256 as std::fmt::Display>::fmt	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	86	<i256 as FromStr>::from_str	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	114	<i256 as From<i8>>::from	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	120	<i256 as From<i16>>::from	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	126	<i256 as From<i32>>::from	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	132	<i256 as From<i64>>::from	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	138	<i256 as From<i128>>::from	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	144	parse_impl	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	175	<i256 as PartialOrd>::partial_cmp	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	181	<i256 as Ord>::cmp	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	215	i256::from_le_bytes	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	225	i256::from_be_bytes	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	234	i256::from_i128	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	240	i256::from_string	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	246	i256::from_f64	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	253	i256::from_parts	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	258	i256::to_parts	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	264	i256::to_i128	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	279	i256::as_i128	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	285	i256::to_le_bytes	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	300	i256::to_be_bytes	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	315	i256::from_bigint_with_overflow	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	334	i256::wrapping_abs	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	345	i256::checked_abs	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	355	i256::wrapping_neg	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	361	i256::checked_neg	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	371	i256::wrapping_add	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	379	i256::checked_add	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	387	i256::wrapping_sub	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	395	i256::checked_sub	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	403	i256::wrapping_mul	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	417	i256::is_eq	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	423	i256::checked_mul	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	475	i256::div_rem	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	512	i256::as_digits	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	522	i256::from_digits	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	537	i256::wrapping_div	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	543	i256::checked_div	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	555	i256::wrapping_rem	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	561	i256::checked_rem	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	587	i256::wrapping_div_rem	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	616	i256::checked_div_rem	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	622	i256::checked_pow	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	652	i256::wrapping_pow	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	680	i256::signum	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	692	i256::is_negative	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	697	i256::is_positive	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	702	i256::leading_zeros	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	710	i256::trailing_zeros	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	717	i256::redundant_leading_sign_bits_i256	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	722	i256::i256_to_f64	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	735	i256::checked_ilog	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	768	i256::ilog	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	776	i256::checked_ilog10	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	821	i256::ilog10	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	829	i256::checked_ilog2	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	839	i256::ilog2	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	849	i256::overflowing_add	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	873	i256::overflowing_sub	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	895	split_array	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	913	mulx	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	914	mulx::split	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	998	<i256 as Neg>::neg	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1003	<i256 as Neg>::neg	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1012	<i256 as BitAnd>::bitand	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1024	<i256 as BitOr>::bitor	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1036	<i256 as BitXor>::bitxor	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1048	<i256 as Shl<u8>>::shl	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1069	<i256 as Shr<u8>>::shr	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1088	<i256 as WrappingShl>::wrapping_shl	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1096	<i256 as WrappingShr>::wrapping_shr	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1155	<i256 as ToPrimitive>::to_i64	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1159	<i256 as ToPrimitive>::to_f64	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1168	<i256 as ToPrimitive>::to_u64	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1176	<i256 as CheckedNeg>::checked_neg	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1182	<i256 as CheckedAdd>::checked_add	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1188	<i256 as CheckedSub>::checked_sub	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1194	<i256 as CheckedDiv>::checked_div	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1201	<i256 as CheckedMul>::checked_mul	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1207	<i256 as CheckedRem>::checked_rem	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1213	<i256 as CheckedShl>::checked_shl	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1220	<i256 as CheckedShr>::checked_shr	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1229	<i256 as WrappingAdd>::wrapping_add	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1235	<i256 as WrappingSub>::wrapping_sub	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1241	<i256 as WrappingMul>::wrapping_mul	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1247	<i256 as WrappingNeg>::wrapping_neg	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1255	<i256 as SaturatingAdd>::saturating_add	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1267	<i256 as SaturatingSub>::saturating_sub	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1279	<i256 as SaturatingMul>::saturating_mul	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1293	<i256 as MulAdd>::mul_add	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1299	<i256 as MulAddAssign>::mul_add_assign	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1305	<i256 as Zero>::zero	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1309	<i256 as Zero>::is_zero	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1319	<i256 as One>::one	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1323	<i256 as One>::is_one	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1335	<i256 as Num>::from_str_radix	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1346	<i256 as Signed>::abs	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1350	<i256 as Signed>::abs_sub	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1358	<i256 as Signed>::signum	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1362	<i256 as Signed>::is_positive	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1366	<i256 as Signed>::is_negative	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1372	<i256 as Bounded>::min_value	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1376	<i256 as Bounded>::max_value	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1385	<i256 as Not>::not	body
+arrow-buffer-60.2.0	src/bigint/mod.rs	1397	tests::test_signed_cmp	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	1408	tests::test_to_i128	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	1425	tests::test_ops	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	1561	tests::test_overflowing_add	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	1578	tests::test_overflowing_sub	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	1596	tests::test_i256	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	1636	tests::test_div_rem	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	1666	tests::test_div_rem_powers_of_ten	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	1705	tests::test_wrapping_div_rem_zero_panics	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	1710	tests::test_signed_ops	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	1732	tests::test_i256_fuzz	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	1755	tests::test_i256_to_primitive	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	1816	tests::test_i256_as_i128	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	1835	tests::test_string_roundtrip	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	1855	tests::test_display_matches_bigint	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	1890	tests::test_from_string	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	1922	tests::test_reference_op	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	1957	tests::test_i256_reference_op	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	1975	tests::test_i256_to_f64_midpoint_rounding	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	2007	tests::test_i256_to_f64_fuzz	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	2025	tests::test_decimal256_to_f64_typical_values	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	2048	tests::test_decimal256_to_f64_large_positive_value	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	2056	tests::test_decimal256_to_f64_large_negative_value	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	2064	tests::test_num_traits	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	2168	tests::test_shl_panic_on_arg_overflow	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	2175	tests::test_numtraits_from_str_radix	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	2189	tests::test_leading_zeros	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	2205	tests::test_trailing_zeros	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	2221	tests::test_ilog	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	2302	tests::test_ilog10	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	2332	tests::test_ilog10_zero_panics	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	2338	tests::test_ilog_zero_panics	test
+arrow-buffer-60.2.0	src/bigint/mod.rs	2344	tests::test_ilog2_zero_panics	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	94	<BooleanBuffer as PartialEq>::eq	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	111	BooleanBuffer::new	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	127	BooleanBuffer::new_set	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	134	BooleanBuffer::new_unset	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	144	BooleanBuffer::collect_bool	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	173	BooleanBuffer::from_bits	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	216	BooleanBuffer::from_bitwise_unary_op	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	319	BooleanBuffer::from_bitwise_binary_op	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	423	BooleanBuffer::count_set_bits	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	430	BooleanBuffer::find_nth_set_bit_position	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	445	BooleanBuffer::bit_chunks	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	451	BooleanBuffer::offset	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	457	BooleanBuffer::len	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	463	BooleanBuffer::is_empty	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	468	BooleanBuffer::shrink_to_fit	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	479	BooleanBuffer::value	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	489	BooleanBuffer::value_unchecked	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	495	BooleanBuffer::values	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	504	BooleanBuffer::slice	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	519	BooleanBuffer::sliced	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	526	BooleanBuffer::ptr_eq	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	536	BooleanBuffer::inner	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	543	BooleanBuffer::into_inner	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	551	BooleanBuffer::claim	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	565	BooleanBuffer::bitwise_bin_op_assign	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	599	BooleanBuffer::iter	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	604	BooleanBuffer::unaligned_bit_chunks	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	609	BooleanBuffer::set_indices	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	614	BooleanBuffer::set_indices_u32	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	619	BooleanBuffer::set_slices	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	634	BooleanBuffer::has_true	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	651	BooleanBuffer::has_false	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	686	<&BooleanBuffer as Not>::not	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	694	<&BooleanBuffer as BitAnd<&BooleanBuffer>>::bitand	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	713	<&BooleanBuffer as BitOr<&BooleanBuffer>>::bitor	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	732	<&BooleanBuffer as BitXor<&BooleanBuffer>>::bitxor	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	749	<BooleanBuffer as BitAndAssign<&BooleanBuffer>>::bitand_assign	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	755	<BooleanBuffer as BitOrAssign<&BooleanBuffer>>::bitor_assign	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	761	<BooleanBuffer as BitXorAssign<&BooleanBuffer>>::bitxor_assign	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	770	<&'a BooleanBuffer as IntoIterator>::into_iter	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	776	<BooleanBuffer as From<&[bool]>>::from	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	784	<BooleanBuffer as From<Vec<bool>>>::from	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	790	<BooleanBuffer as FromIterator<bool>>::from_iter	body
+arrow-buffer-60.2.0	src/buffer/boolean.rs	804	tests::test_boolean_new	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	823	tests::test_boolean_data_equality	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	849	tests::test_boolean_slice	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	868	tests::test_boolean_bitand	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	883	tests::test_boolean_bitor	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	898	tests::test_boolean_bitxor	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	913	tests::test_boolean_bitand_assign_shared_and_unshared	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	930	tests::test_boolean_bitor_assign	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	942	tests::test_boolean_bitxor_assign	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	954	tests::test_boolean_not	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	975	tests::test_boolean_from_slice_bool	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	985	tests::test_from_bitwise_unary_op	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1023	tests::test_from_bitwise_unary_op_unaligned_fallback	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1058	tests::test_from_bitwise_binary_op	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1101	tests::test_from_bitwise_binary_op_same_mod_64_unaligned_fallback	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1162	tests::test_from_bitwise_binary_op_same_mod_64_unaligned_fallback_no_remainder	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1222	tests::test_extend_trusted_len_sets_byte_len	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1231	tests::test_extend_trusted_len_then_append	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1245	tests::test_find_nth_set_bit_position	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1261	tests::test_find_nth_set_bit_position_large	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1277	tests::test_find_nth_set_bit_position_sliced	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1293	tests::test_find_nth_set_bit_position_all_set	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1302	tests::test_find_nth_set_bit_position_none_set	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1308	tests::test_has_true_has_false_all_true	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1315	tests::test_has_true_has_false_all_false	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1322	tests::test_has_true_has_false_mixed	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1329	tests::test_has_true_has_false_empty	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1336	tests::test_has_false_aligned_suffix_all_true	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1343	tests::test_has_false_non_aligned_all_true	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1351	tests::test_has_false_non_aligned_last_false	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1361	tests::test_has_false_exact_64_all_true	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1369	tests::test_has_true_has_false_unaligned_slices	test
+arrow-buffer-60.2.0	src/buffer/boolean.rs	1395	tests::test_has_true_has_false_exact_multiples_of_64	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	88	<Buffer as Default>::default	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	94	<Buffer as PartialEq>::eq	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	108	Buffer::ptr_offset	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	114	Buffer::data_ptr	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	123	Buffer::strong_count	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	129	Buffer::from_vec	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	134	Buffer::from_slice_ref	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	157	Buffer::from_custom_allocation	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	166	Buffer::build_with_arguments	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	182	Buffer::len	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	189	Buffer::capacity	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	202	Buffer::shrink_to_fit	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	229	Buffer::is_empty	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	234	Buffer::as_slice	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	238	Buffer::deallocation	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	250	Buffer::slice	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	262	Buffer::advance	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	285	Buffer::slice_with_length	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	295	Buffer::try_slice_with_length	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	318	Buffer::as_ptr	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	328	Buffer::typed_data	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	344	Buffer::bit_slice	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	365	Buffer::bit_chunks	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	371	Buffer::count_set_bits_offset	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	397	Buffer::into_mutable	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	439	Buffer::into_vec	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	480	Buffer::ptr_eq	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	491	Buffer::claim	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	505	<Buffer as From<&[u8]>>::from	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	511	<Buffer as From<[u8; N]>>::from	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	517	<Buffer as From<&[u8; N]>>::from	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	523	<Buffer as From<Vec<T>>>::from	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	529	<Buffer as From<ScalarBuffer<T>>>::from	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	537	<Buffer as From<Bytes>>::from	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	550	<Buffer as From<bytes::Bytes>>::from	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	558	<bytes::Bytes as From<Buffer>>::from	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	565	<Buffer as FromIterator<bool>>::from_iter	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	576	<Buffer as std::ops::Deref>::deref	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	582	<Buffer as AsRef<[u8]>>::as_ref	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	589	<Buffer as From<MutableBuffer>>::from	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	595	<Buffer as From<BufferBuilder<T>>>::from	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	621	Buffer::from_trusted_len_iter	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	634	Buffer::try_from_trusted_len_iter	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	646	<Buffer as FromIterator<T>>::from_iter	body
+arrow-buffer-60.2.0	src/buffer/immutable.rs	663	tests::test_buffer_data_equality	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	691	tests::test_from_raw_parts	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	699	tests::test_from_vec	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	707	tests::test_copy	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	717	tests::test_try_slice_with_length	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	740	tests::test_slice	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	762	tests::test_shrink_to_fit	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	791	tests::test_slice_offset_out_of_bound	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	797	tests::test_access_concurrently	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	822	tests::test_as_typed_data	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	836	tests::test_count_bits	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	851	tests::test_count_bits_slice	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	885	tests::test_count_bits_offset_slice	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	927	tests::test_unwind_safe	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	928	tests::test_unwind_safe::assert_unwind_safe	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	933	tests::test_from_foreign_vec	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	954	tests::slice_overflow	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	961	tests::test_into_vec_releases_reservation	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	983	tests::test_vec_interop	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	1106	tests::test_from_iter_overflow	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	1112	tests::bit_slice_length_preserved	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	1145	tests::test_strong_count	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	1172	tests::into_mutable_should_return_error_for_sliced_owned_buffer_when_ptr_offset_is_not_0	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	1191	tests::into_mutable_should_allow_converting_sliced_owned_buffer_when_ptr_offset_is_0	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	1215	tests::test_shrink_to_fit_panicking_reservation	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	1229	tests::test_shrink_to_fit_panicking_reservation::<PanicReservation as MemoryReservation>::size	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	1232	tests::test_shrink_to_fit_panicking_reservation::<PanicReservation as MemoryReservation>::resize	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	1241	tests::test_shrink_to_fit_panicking_reservation::<PanicPool as MemoryPool>::reserve	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	1244	tests::test_shrink_to_fit_panicking_reservation::<PanicPool as MemoryPool>::available	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	1247	tests::test_shrink_to_fit_panicking_reservation::<PanicPool as MemoryPool>::used	test
+arrow-buffer-60.2.0	src/buffer/immutable.rs	1250	tests::test_shrink_to_fit_panicking_reservation::<PanicPool as MemoryPool>::capacity	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	33	<MutableBufferError as std::fmt::Display>::fmt	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	130	MutableBuffer::new	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	141	MutableBuffer::with_capacity	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	147	MutableBuffer::try_with_capacity	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	188	MutableBuffer::from_len_zeroed	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	193	MutableBuffer::try_from_len_zeroed	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	217	MutableBuffer::from_bytes	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	245	MutableBuffer::new_null	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	260	MutableBuffer::with_bitset	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	279	MutableBuffer::set_null_bits	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	295	MutableBuffer::try_reserve	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	328	MutableBuffer::reserve	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	334	MutableBuffer::try_repeat_slice_n_times	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	400	MutableBuffer::repeat_slice_n_times	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	410	MutableBuffer::try_reallocate	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	442	MutableBuffer::truncate	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	453	MutableBuffer::try_resize	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	484	MutableBuffer::resize	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	490	MutableBuffer::try_shrink_to_fit	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	520	MutableBuffer::shrink_to_fit	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	526	MutableBuffer::is_empty	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	533	MutableBuffer::len	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	541	MutableBuffer::capacity	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	546	MutableBuffer::clear	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	553	MutableBuffer::as_slice	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	558	MutableBuffer::as_slice_mut	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	565	MutableBuffer::as_ptr	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	572	MutableBuffer::as_mut_ptr	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	577	MutableBuffer::into_buffer	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	591	MutableBuffer::typed_data_mut	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	606	MutableBuffer::typed_data	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	617	MutableBuffer::try_extend_from_slice	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	648	MutableBuffer::extend_from_slice	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	667	MutableBuffer::push	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	682	MutableBuffer::push_unchecked	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	692	MutableBuffer::try_extend_zeros	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	706	MutableBuffer::extend_zeros	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	718	MutableBuffer::set_len	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	733	MutableBuffer::collect_bool	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	742	MutableBuffer::try_collect_bool	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	799	MutableBuffer::extend_bool_trusted_len	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	925	MutableBuffer::claim	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	934	dangling_ptr	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	951	<MutableBuffer as Extend<A>>::extend	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	958	<MutableBuffer as From<Vec<T>>>::from	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	980	MutableBuffer::extend_from_iter	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1036	MutableBuffer::from_trusted_len_iter	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1086	MutableBuffer::from_trusted_len_iter_bool	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1115	MutableBuffer::try_from_trusted_len_iter	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1139	MutableBuffer::try_from_trusted_len_iter::finalize_buffer	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1155	<MutableBuffer as Default>::default	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1163	<MutableBuffer as std::ops::Deref>::deref	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1169	<MutableBuffer as std::ops::DerefMut>::deref_mut	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1175	<&MutableBuffer as AsRef<[u8]>>::as_ref	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1181	<MutableBuffer as Drop>::drop	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1190	<MutableBuffer as PartialEq>::eq	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1211	SetLenOnDrop<'a>::new	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1221	<SetLenOnDrop<'_> as Drop>::drop	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1228	<MutableBuffer as std::iter::FromIterator<bool>>::from_iter	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1282	<MutableBuffer as std::iter::FromIterator<T>>::from_iter	body
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1294	tests::test_mutable_new	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1302	tests::test_mutable_default	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1315	tests::test_mutable_extend_from_slice	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1333	tests::mutable_extend_from_iter	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1348	tests::mutable_extend_from_iter_unaligned_u64	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1357	tests::mutable_extend_from_slice_unaligned_u64	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1366	tests::mutable_push_unaligned_u64	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1375	tests::mutable_push_unchecked_unaligned_u64	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1386	tests::test_from_trusted_len_iter	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1394	tests::test_mutable_reserve	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1410	tests::test_mutable_resize	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1437	tests::test_mutable_into	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1451	tests::test_mutable_equal	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1467	tests::test_mutable_shrink_to_fit	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1478	tests::test_mutable_set_null_bits	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1492	tests::test_mutable_set_null_bits_oob	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1499	tests::test_mutable_set_null_bits_oob_by_overflow	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1505	tests::from_iter	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1513	tests::test_with_capacity_panics_above_max_capacity	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1524	tests::pool_tests::test_reallocate_with_pool	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1549	tests::pool_tests::test_truncate_with_pool	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1572	tests::pool_tests::test_resize_with_pool	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1599	tests::pool_tests::test_buffer_lifecycle_with_pool	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1622	tests::create_expected_repeated_slice	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1635	tests::test_repeat_count	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1655	tests::test_repeat_slice_count_edge_cases	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1665	tests::test_repeat_slice_count_multiply_overflow	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1672	tests::test_repeat_slice_count_len_overflow	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1679	tests::test_small_repeats_counts	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1689	tests::test_different_size_of_i32_repeat_slice	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1704	tests::test_different_size_of_u8_repeat_slice	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1719	tests::test_different_size_of_u16_repeat_slice	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1734	tests::test_various_slice_lengths	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1760	tests::test_mutable_new_capacity_overflow	test
+arrow-buffer-60.2.0	src/buffer/mutable.rs	1767	tests::test_mutable_reserve_overflow	test
+arrow-buffer-60.2.0	src/buffer/null.rs	29	NullBuffer::new	body
+arrow-buffer-60.2.0	src/buffer/null.rs	35	NullBuffer::new_null	body
+arrow-buffer-60.2.0	src/buffer/null.rs	46	NullBuffer::new_valid	body
+arrow-buffer-60.2.0	src/buffer/null.rs	58	NullBuffer::new_unchecked	body
+arrow-buffer-60.2.0	src/buffer/null.rs	67	NullBuffer::union	body
+arrow-buffer-60.2.0	src/buffer/null.rs	80	NullBuffer::union_many	body
+arrow-buffer-60.2.0	src/buffer/null.rs	97	NullBuffer::contains	body
+arrow-buffer-60.2.0	src/buffer/null.rs	115	NullBuffer::expand	body
+arrow-buffer-60.2.0	src/buffer/null.rs	127	NullBuffer::try_expand	body
+arrow-buffer-60.2.0	src/buffer/null.rs	219	NullBuffer::len	body
+arrow-buffer-60.2.0	src/buffer/null.rs	225	NullBuffer::offset	body
+arrow-buffer-60.2.0	src/buffer/null.rs	231	NullBuffer::is_empty	body
+arrow-buffer-60.2.0	src/buffer/null.rs	236	NullBuffer::shrink_to_fit	body
+arrow-buffer-60.2.0	src/buffer/null.rs	242	NullBuffer::null_count	body
+arrow-buffer-60.2.0	src/buffer/null.rs	252	NullBuffer::is_valid	body
+arrow-buffer-60.2.0	src/buffer/null.rs	262	NullBuffer::is_null	body
+arrow-buffer-60.2.0	src/buffer/null.rs	268	NullBuffer::validity	body
+arrow-buffer-60.2.0	src/buffer/null.rs	277	NullBuffer::slice	body
+arrow-buffer-60.2.0	src/buffer/null.rs	287	NullBuffer::iter	body
+arrow-buffer-60.2.0	src/buffer/null.rs	294	NullBuffer::valid_indices	body
+arrow-buffer-60.2.0	src/buffer/null.rs	301	NullBuffer::valid_slices	body
+arrow-buffer-60.2.0	src/buffer/null.rs	307	NullBuffer::try_for_each_valid_idx	body
+arrow-buffer-60.2.0	src/buffer/null.rs	319	NullBuffer::inner	body
+arrow-buffer-60.2.0	src/buffer/null.rs	325	NullBuffer::into_inner	body
+arrow-buffer-60.2.0	src/buffer/null.rs	331	NullBuffer::buffer	body
+arrow-buffer-60.2.0	src/buffer/null.rs	338	NullBuffer::from_unsliced_buffer	body
+arrow-buffer-60.2.0	src/buffer/null.rs	346	NullBuffer::claim	body
+arrow-buffer-60.2.0	src/buffer/null.rs	356	<&'a NullBuffer as IntoIterator>::into_iter	body
+arrow-buffer-60.2.0	src/buffer/null.rs	362	<NullBuffer as From<BooleanBuffer>>::from	body
+arrow-buffer-60.2.0	src/buffer/null.rs	368	<NullBuffer as From<&[bool]>>::from	body
+arrow-buffer-60.2.0	src/buffer/null.rs	374	<NullBuffer as From<&[bool; N]>>::from	body
+arrow-buffer-60.2.0	src/buffer/null.rs	380	<NullBuffer as From<Vec<bool>>>::from	body
+arrow-buffer-60.2.0	src/buffer/null.rs	386	<NullBuffer as FromIterator<bool>>::from_iter	body
+arrow-buffer-60.2.0	src/buffer/null.rs	396	tests::test_size	test
+arrow-buffer-60.2.0	src/buffer/null.rs	405	tests::test_from_unsliced_buffer_with_nulls	test
+arrow-buffer-60.2.0	src/buffer/null.rs	424	tests::test_from_unsliced_buffer_all_valid	test
+arrow-buffer-60.2.0	src/buffer/null.rs	432	tests::test_from_unsliced_buffer_all_null	test
+arrow-buffer-60.2.0	src/buffer/null.rs	443	tests::test_from_unsliced_buffer_empty	test
+arrow-buffer-60.2.0	src/buffer/null.rs	450	tests::test_union_many_all_none	test
+arrow-buffer-60.2.0	src/buffer/null.rs	456	tests::test_union_many_single_some	test
+arrow-buffer-60.2.0	src/buffer/null.rs	463	tests::test_union_many_two_inputs	test
+arrow-buffer-60.2.0	src/buffer/null.rs	472	tests::test_union_many_three_inputs	test
+arrow-buffer-60.2.0	src/buffer/null.rs	482	tests::test_union_many_mixed_none	test
+arrow-buffer-60.2.0	src/buffer/null.rs	491	tests::test_union_many_empty_slice	test
+arrow-buffer-60.2.0	src/buffer/null.rs	497	tests::test_union_many_no_nulls	test
+arrow-buffer-60.2.0	src/buffer/null.rs	505	tests::test_union_no_nulls	test
+arrow-buffer-60.2.0	src/buffer/null.rs	519	tests::test_union_nulls_one_side	test
+arrow-buffer-60.2.0	src/buffer/null.rs	531	tests::test_expand_code_paths	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	55	OffsetBuffer<O>::new	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	74	OffsetBuffer<O>::new_unchecked	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	79	OffsetBuffer<O>::new_empty	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	91	OffsetBuffer<O>::new_zeroed	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	101	OffsetBuffer<O>::try_new_zeroed	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	125	OffsetBuffer<O>::from_lengths	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	144	OffsetBuffer<O>::try_from_lengths	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	178	OffsetBuffer<O>::from_repeated_length	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	194	OffsetBuffer<O>::try_from_repeated_length	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	240	OffsetBuffer<O>::first	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	258	OffsetBuffer<O>::last	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	293	OffsetBuffer<O>::lengths	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	298	OffsetBuffer<O>::shrink_to_fit	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	303	OffsetBuffer<O>::inner	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	308	OffsetBuffer<O>::into_inner	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	314	OffsetBuffer<O>::claim	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	323	OffsetBuffer<O>::slice	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	331	OffsetBuffer<O>::ptr_eq	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	370	OffsetBuffer<O>::has_non_empty_nulls	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	444	OffsetBuffer<O>::subtract	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	493	<OffsetBuffer<T> as Deref>::deref	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	500	<OffsetBuffer<T> as AsRef<[T]>>::as_ref	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	506	<OffsetBuffer<O> as From<OffsetBufferBuilder<O>>>::from	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	512	<OffsetBuffer<O> as Default>::default	body
+arrow-buffer-60.2.0	src/buffer/offset.rs	523	tests::empty_offsets	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	529	tests::negative_offsets	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	534	tests::try_from_lengths_overflow	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	556	tests::try_from_repeated_length_overflow	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	578	tests::try_new_zeroed_overflow	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	594	tests::offsets	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	606	tests::offsets_new_zeroed_overflow	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	612	tests::non_monotonic_offsets	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	617	tests::from_lengths	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	628	tests::from_lengths_offset_overflow	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	634	tests::from_lengths_usize_overflow	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	640	tests::from_repeated_lengths_offset_length_overflow	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	646	tests::from_repeated_lengths_offset_repeat_overflow	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	652	tests::from_repeated_lengths_usize_length_overflow	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	658	tests::from_repeated_lengths_usize_length_usize_overflow	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	664	tests::from_repeated_lengths_usize_repeat_overflow	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	669	tests::get_lengths	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	675	tests::get_lengths_should_be_with_fixed_size	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	683	tests::get_lengths_from_empty_offset_buffer_should_be_empty_iterator	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	689	tests::impl_eq	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	690	tests::impl_eq::are_equal	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	704	tests::impl_default	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	710	tests::from_repeated_length_basic	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	721	tests::from_repeated_length_single_repeat	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	731	tests::from_repeated_length_zero_repeats	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	737	tests::from_repeated_length_zero_length	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	748	tests::from_repeated_length_large_values	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	760	tests::from_repeated_length_unit_length	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	770	tests::from_repeated_length_max_safe_values	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	786	tests::has_non_empty_nulls_none_null_buffer	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	793	tests::has_non_empty_nulls_all_valid	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	801	tests::has_non_empty_nulls_all_null_empty_offsets	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	809	tests::has_non_empty_nulls_all_null_non_empty_offsets	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	817	tests::has_non_empty_nulls_all_null_nonzero_but_equal_offsets	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	825	tests::has_non_empty_nulls_leading_nulls_with_data	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	835	tests::has_non_empty_nulls_leading_nulls_without_data	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	845	tests::has_non_empty_nulls_only_trailing_null_has_data	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	855	tests::has_non_empty_nulls_trailing_nulls_without_data	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	865	tests::has_non_empty_nulls_middle_nulls_with_data	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	875	tests::has_non_empty_nulls_middle_nulls_without_data	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	885	tests::has_non_empty_nulls_alternating_null_valid_all_empty	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	900	tests::has_non_empty_nulls_multiple_null_regions_second_has_data	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	910	tests::has_non_empty_nulls_multiple_null_regions_later_gap_has_data	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	923	tests::has_non_empty_nulls_single_element_null_empty	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	931	tests::has_non_empty_nulls_single_element_null_non_empty	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	939	tests::has_non_empty_nulls_single_element_valid	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	947	tests::has_non_empty_nulls_consecutive_nulls_between_valid_slices	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	958	tests::has_non_empty_nulls_consecutive_nulls_between_valid_slices_with_data	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	971	tests::has_non_empty_nulls_nonzero_initial_offset_all_null_equal	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	979	tests::has_non_empty_nulls_nonzero_initial_offset_with_data	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	989	tests::has_non_empty_nulls_sliced_no_nulls_in_null_region	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	1000	tests::has_non_empty_nulls_sliced_null_has_data	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	1014	tests::has_non_empty_nulls_all_valid_mismatched_lengths_too_short	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	1025	tests::has_non_empty_nulls_all_valid_mismatched_lengths_too_long	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	1034	tests::should_panic_for_subtract_by_value_that_will_cause_offsets_to_be_less_than_zero	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	1041	tests::subtract_by_value_that_will_cause_offsets_to_be_less_than_zero_for_outside_the_slice	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	1054	tests::should_panic_subtract_by_value_that_will_cause_offsets_to_overflow	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	1062	tests::subtract_by_value_that_will_cause_offsets_to_overflow_outside_the_slice	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	1073	tests::when_shift_is_0_subtract_should_reuse_the_buffer_even_when_it_is_shared	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	1086	tests::should_reuse_the_underline_data_when_the_buffer_is_not_shared	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	1101	tests::should_create_a_new_buffer_when_the_buffer_is_shared	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	1117	tests::when_shift_is_negative_it_should_shift_offsets_in_the_right_direction	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	1126	tests::for_sliced_unshared_buffer_shift_should_not_reuse_buffer	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	1146	tests::for_sliced_but_start_at_0_unshared_buffer_shift_should_reuse_buffer	test
+arrow-buffer-60.2.0	src/buffer/offset.rs	1161	tests::for_sliced_shared_buffer_shifted_buffer_should_only_include_the_sliced_data	test
+arrow-buffer-60.2.0	src/buffer/ops.rs	16	bitwise_quaternary_op_helper	body
+arrow-buffer-60.2.0	src/buffer/ops.rs	61	bitwise_bin_op_helper	body
+arrow-buffer-60.2.0	src/buffer/ops.rs	99	bitwise_unary_op_helper	body
+arrow-buffer-60.2.0	src/buffer/ops.rs	136	buffer_bin_and	body
+arrow-buffer-60.2.0	src/buffer/ops.rs	164	buffer_bin_or	body
+arrow-buffer-60.2.0	src/buffer/ops.rs	192	buffer_bin_xor	body
+arrow-buffer-60.2.0	src/buffer/ops.rs	220	buffer_bin_and_not	body
+arrow-buffer-60.2.0	src/buffer/ops.rs	248	buffer_unary_not	body
+arrow-buffer-60.2.0	src/buffer/ops.rs	257	tests::test_buffer_bin_ops_return_zero_offset_buffers	test
+arrow-buffer-60.2.0	src/buffer/run.rs	106	RunEndBuffer<E>::new	body
+arrow-buffer-60.2.0	src/buffer/run.rs	144	RunEndBuffer<E>::new_unchecked	body
+arrow-buffer-60.2.0	src/buffer/run.rs	158	RunEndBuffer<E>::offset	body
+arrow-buffer-60.2.0	src/buffer/run.rs	164	RunEndBuffer<E>::len	body
+arrow-buffer-60.2.0	src/buffer/run.rs	170	RunEndBuffer<E>::is_empty	body
+arrow-buffer-60.2.0	src/buffer/run.rs	175	RunEndBuffer<E>::shrink_to_fit	body
+arrow-buffer-60.2.0	src/buffer/run.rs	185	RunEndBuffer<E>::values	body
+arrow-buffer-60.2.0	src/buffer/run.rs	196	RunEndBuffer<E>::sliced_values	body
+arrow-buffer-60.2.0	src/buffer/run.rs	219	RunEndBuffer<E>::max_value	body
+arrow-buffer-60.2.0	src/buffer/run.rs	230	RunEndBuffer<E>::get_physical_index	body
+arrow-buffer-60.2.0	src/buffer/run.rs	244	RunEndBuffer<E>::get_start_physical_index	body
+arrow-buffer-60.2.0	src/buffer/run.rs	256	RunEndBuffer<E>::get_end_physical_index	body
+arrow-buffer-60.2.0	src/buffer/run.rs	273	RunEndBuffer<E>::slice	body
+arrow-buffer-60.2.0	src/buffer/run.rs	286	RunEndBuffer<E>::inner	body
+arrow-buffer-60.2.0	src/buffer/run.rs	291	RunEndBuffer<E>::into_inner	body
+arrow-buffer-60.2.0	src/buffer/run.rs	297	RunEndBuffer<E>::claim	body
+arrow-buffer-60.2.0	src/buffer/run.rs	319	RunEndBuffer<E>::get_physical_indices	body
+arrow-buffer-60.2.0	src/buffer/run.rs	381	tests::test_zero_length_slice	test
+arrow-buffer-60.2.0	src/buffer/run.rs	399	tests::test_sliced_values	test
+arrow-buffer-60.2.0	src/buffer/scalar.rs	60	<ScalarBuffer<T> as std::fmt::Debug>::fmt	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	76	ScalarBuffer<T>::new	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	89	ScalarBuffer<T>::new_unchecked	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	97	ScalarBuffer<T>::shrink_to_fit	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	106	ScalarBuffer<T>::slice	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	111	ScalarBuffer<T>::inner	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	116	ScalarBuffer<T>::into_inner	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	124	ScalarBuffer<T>::claim	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	132	ScalarBuffer<T>::ptr_eq	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	137	ScalarBuffer<T>::len	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	142	ScalarBuffer<T>::is_empty	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	151	<ScalarBuffer<T> as Deref>::deref	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	164	<ScalarBuffer<T> as AsRef<[T]>>::as_ref	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	170	<ScalarBuffer<T> as From<MutableBuffer>>::from	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	176	<ScalarBuffer<T> as From<Buffer>>::from	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	199	<ScalarBuffer<T> as From<OffsetBuffer<T>>>::from	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	205	<ScalarBuffer<T> as From<Vec<T>>>::from	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	214	<Vec<T> as From<ScalarBuffer<T>>>::from	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	223	<ScalarBuffer<T> as From<BufferBuilder<T>>>::from	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	231	<ScalarBuffer<T> as FromIterator<T>>::from_iter	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	240	<&'a ScalarBuffer<T> as IntoIterator>::into_iter	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	246	<ScalarBuffer<T> as PartialEq<S>>::eq	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	252	<[T; N] as PartialEq<ScalarBuffer<T>>>::eq	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	258	<[T] as PartialEq<ScalarBuffer<T>>>::eq	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	264	<Vec<T> as PartialEq<ScalarBuffer<T>>>::eq	body
+arrow-buffer-60.2.0	src/buffer/scalar.rs	279	tests::test_basic	test
+arrow-buffer-60.2.0	src/buffer/scalar.rs	296	tests::test_debug	test
+arrow-buffer-60.2.0	src/buffer/scalar.rs	303	tests::test_unaligned	test
+arrow-buffer-60.2.0	src/buffer/scalar.rs	312	tests::test_length_out_of_bounds	test
+arrow-buffer-60.2.0	src/buffer/scalar.rs	319	tests::test_offset_out_of_bounds	test
+arrow-buffer-60.2.0	src/buffer/scalar.rs	326	tests::test_length_overflow	test
+arrow-buffer-60.2.0	src/buffer/scalar.rs	333	tests::test_start_overflow	test
+arrow-buffer-60.2.0	src/buffer/scalar.rs	340	tests::test_end_overflow	test
+arrow-buffer-60.2.0	src/buffer/scalar.rs	346	tests::convert_from_buffer_builder	test
+arrow-buffer-60.2.0	src/buffer/scalar.rs	354	tests::into_vec	test
+arrow-buffer-60.2.0	src/buffer/scalar.rs	395	tests::scalar_buffer_impl_eq	test
+arrow-buffer-60.2.0	src/buffer/scalar.rs	396	tests::scalar_buffer_impl_eq::are_equal	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	46	BooleanBufferBuilder::new	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	57	BooleanBufferBuilder::new_from_buffer	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	69	BooleanBufferBuilder::len	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	79	BooleanBufferBuilder::set_bit	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	93	BooleanBufferBuilder::get_bit	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	99	BooleanBufferBuilder::is_empty	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	122	BooleanBufferBuilder::capacity	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	128	BooleanBufferBuilder::advance	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	141	BooleanBufferBuilder::truncate	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	162	BooleanBufferBuilder::reserve	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	174	BooleanBufferBuilder::resize	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	183	BooleanBufferBuilder::append	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	198	BooleanBufferBuilder::append_word	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	232	BooleanBufferBuilder::append_n	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	261	BooleanBufferBuilder::append_slice	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	289	BooleanBufferBuilder::pack_bits	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	301	BooleanBufferBuilder::pack_slice	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	333	BooleanBufferBuilder::append_packed_range	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	350	BooleanBufferBuilder::append_buffer	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	356	BooleanBufferBuilder::as_slice	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	361	BooleanBufferBuilder::as_slice_mut	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	369	BooleanBufferBuilder::finish	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	379	BooleanBufferBuilder::build	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	384	BooleanBufferBuilder::finish_cloned	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	393	BooleanBufferBuilder::extend_trusted_len	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	405	<Buffer as From<BooleanBufferBuilder>>::from	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	412	<BooleanBuffer as From<BooleanBufferBuilder>>::from	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	419	<NullBuffer as From<BooleanBufferBuilder>>::from	body
+arrow-buffer-60.2.0	src/builder/boolean.rs	430	tests::test_boolean_buffer_builder_write_bytes	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	451	tests::test_boolean_buffer_builder_unset_first_bit	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	463	tests::test_boolean_buffer_builder_unset_last_bit	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	475	tests::test_boolean_buffer_builder_unset_an_inner_bit	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	487	tests::test_boolean_buffer_builder_unset_several_bits	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	501	tests::test_boolean_buffer_builder_unset_several_bits_bigger_than_one_byte	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	512	tests::test_boolean_buffer_builder_flip_several_bits_bigger_than_one_byte	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	528	tests::test_bool_buffer_builder_get_first_bit	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	536	tests::test_bool_buffer_builder_get_first_bit_not_requires_mutability	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	547	tests::test_bool_buffer_builder_get_last_bit	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	555	tests::test_bool_buffer_builder_get_an_inner_bit	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	564	tests::test_bool_buffer_fuzz	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	600	tests::test_boolean_array_builder_resize	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	620	tests::test_truncate	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	659	tests::test_boolean_builder_increases_buffer_len	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	678	tests::test_extend	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	700	tests::test_extend_misaligned	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	721	tests::check_append_word	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	735	tests::test_append_word_zero_count	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	741	tests::test_append_word_aligned	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	748	tests::test_append_word_unaligned	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	755	tests::test_append_word_overflow_9th_byte	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	761	tests::test_append_word_small_counts	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	769	tests::test_append_word_ignores_high_bits_before_later_appends	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	781	tests::test_append_word_full_word	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	787	tests::test_append_word_sequential	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	800	tests::test_append_word_mixed_with_append	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	817	tests::test_extend_misaligned_end	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	835	tests::test_append_slice_all_byte_patterns	test
+arrow-buffer-60.2.0	src/builder/boolean.rs	850	tests::test_append_slice_offsets	test
+arrow-buffer-60.2.0	src/builder/mod.rs	72	BufferBuilder<T>::new	body
+arrow-buffer-60.2.0	src/builder/mod.rs	86	BufferBuilder<T>::new_from_buffer	body
+arrow-buffer-60.2.0	src/builder/mod.rs	104	BufferBuilder<T>::len	body
+arrow-buffer-60.2.0	src/builder/mod.rs	119	BufferBuilder<T>::is_empty	body
+arrow-buffer-60.2.0	src/builder/mod.rs	128	BufferBuilder<T>::capacity	body
+arrow-buffer-60.2.0	src/builder/mod.rs	150	BufferBuilder<T>::advance	body
+arrow-buffer-60.2.0	src/builder/mod.rs	166	BufferBuilder<T>::reserve	body
+arrow-buffer-60.2.0	src/builder/mod.rs	183	BufferBuilder<T>::append	body
+arrow-buffer-60.2.0	src/builder/mod.rs	201	BufferBuilder<T>::append_n	body
+arrow-buffer-60.2.0	src/builder/mod.rs	219	BufferBuilder<T>::append_n_zeroed	body
+arrow-buffer-60.2.0	src/builder/mod.rs	235	BufferBuilder<T>::append_slice	body
+arrow-buffer-60.2.0	src/builder/mod.rs	250	BufferBuilder<T>::as_slice	body
+arrow-buffer-60.2.0	src/builder/mod.rs	274	BufferBuilder<T>::as_slice_mut	body
+arrow-buffer-60.2.0	src/builder/mod.rs	303	BufferBuilder<T>::truncate	body
+arrow-buffer-60.2.0	src/builder/mod.rs	311	BufferBuilder<T>::append_trusted_len_iter	body
+arrow-buffer-60.2.0	src/builder/mod.rs	335	BufferBuilder<T>::finish	body
+arrow-buffer-60.2.0	src/builder/mod.rs	354	BufferBuilder<T>::build	body
+arrow-buffer-60.2.0	src/builder/mod.rs	360	<BufferBuilder<T> as Default>::default	body
+arrow-buffer-60.2.0	src/builder/mod.rs	366	<BufferBuilder<T> as Extend<T>>::extend	body
+arrow-buffer-60.2.0	src/builder/mod.rs	372	<BufferBuilder<T> as From<Vec<T>>>::from	body
+arrow-buffer-60.2.0	src/builder/mod.rs	381	<BufferBuilder<T> as FromIterator<T>>::from_iter	body
+arrow-buffer-60.2.0	src/builder/mod.rs	394	tests::default	test
+arrow-buffer-60.2.0	src/builder/mod.rs	402	tests::from_iter	test
+arrow-buffer-60.2.0	src/builder/mod.rs	410	tests::extend	test
+arrow-buffer-60.2.0	src/builder/mod.rs	419	tests::truncate_safety	test
+arrow-buffer-60.2.0	src/builder/mod.rs	432	tests::reserve_length_overflow	test
+arrow-buffer-60.2.0	src/builder/mod.rs	440	tests::append_n_zeroed_length_overflow	test
+arrow-buffer-60.2.0	src/builder/mod.rs	448	tests::advance_length_overflow	test
+arrow-buffer-60.2.0	src/builder/null.rs	59	NullBufferBuilder::new	body
+arrow-buffer-60.2.0	src/builder/null.rs	68	NullBufferBuilder::new_with_len	body
+arrow-buffer-60.2.0	src/builder/null.rs	81	NullBufferBuilder::new_from_buffer	body
+arrow-buffer-60.2.0	src/builder/null.rs	96	NullBufferBuilder::append_n_non_nulls	body
+arrow-buffer-60.2.0	src/builder/null.rs	107	NullBufferBuilder::append_non_null	body
+arrow-buffer-60.2.0	src/builder/null.rs	118	NullBufferBuilder::append_n_nulls	body
+arrow-buffer-60.2.0	src/builder/null.rs	128	NullBufferBuilder::append_null	body
+arrow-buffer-60.2.0	src/builder/null.rs	134	NullBufferBuilder::append	body
+arrow-buffer-60.2.0	src/builder/null.rs	154	NullBufferBuilder::append_word	body
+arrow-buffer-60.2.0	src/builder/null.rs	169	NullBufferBuilder::set_bit	body
+arrow-buffer-60.2.0	src/builder/null.rs	186	NullBufferBuilder::is_valid	body
+arrow-buffer-60.2.0	src/builder/null.rs	198	NullBufferBuilder::truncate	body
+arrow-buffer-60.2.0	src/builder/null.rs	208	NullBufferBuilder::append_slice	body
+arrow-buffer-60.2.0	src/builder/null.rs	223	NullBufferBuilder::append_buffer	body
+arrow-buffer-60.2.0	src/builder/null.rs	238	NullBufferBuilder::finish	body
+arrow-buffer-60.2.0	src/builder/null.rs	249	NullBufferBuilder::build	body
+arrow-buffer-60.2.0	src/builder/null.rs	256	NullBufferBuilder::finish_cloned	body
+arrow-buffer-60.2.0	src/builder/null.rs	264	NullBufferBuilder::as_slice	body
+arrow-buffer-60.2.0	src/builder/null.rs	268	NullBufferBuilder::materialize_if_needed	body
+arrow-buffer-60.2.0	src/builder/null.rs	275	NullBufferBuilder::materialize	body
+arrow-buffer-60.2.0	src/builder/null.rs	282	NullBufferBuilder::as_slice_mut	body
+arrow-buffer-60.2.0	src/builder/null.rs	287	NullBufferBuilder::allocated_size	body
+arrow-buffer-60.2.0	src/builder/null.rs	295	NullBufferBuilder::len	body
+arrow-buffer-60.2.0	src/builder/null.rs	300	NullBufferBuilder::is_empty	body
+arrow-buffer-60.2.0	src/builder/null.rs	310	tests::test_null_buffer_builder	test
+arrow-buffer-60.2.0	src/builder/null.rs	324	tests::test_null_buffer_builder_all_nulls	test
+arrow-buffer-60.2.0	src/builder/null.rs	337	tests::test_null_buffer_builder_no_null	test
+arrow-buffer-60.2.0	src/builder/null.rs	350	tests::test_null_buffer_builder_reset	test
+arrow-buffer-60.2.0	src/builder/null.rs	367	tests::test_append_word_all_valid	test
+arrow-buffer-60.2.0	src/builder/null.rs	378	tests::test_append_word_mixed	test
+arrow-buffer-60.2.0	src/builder/null.rs	390	tests::test_append_word_count_too_large	test
+arrow-buffer-60.2.0	src/builder/null.rs	396	tests::test_null_buffer_builder_is_valid	test
+arrow-buffer-60.2.0	src/builder/null.rs	409	tests::test_null_buffer_builder_truncate	test
+arrow-buffer-60.2.0	src/builder/null.rs	427	tests::test_null_buffer_builder_truncate_never_materialized	test
+arrow-buffer-60.2.0	src/builder/null.rs	437	tests::test_append_buffers	test
+arrow-buffer-60.2.0	src/builder/null.rs	449	tests::test_append_buffers_with_unaligned_length	test
+arrow-buffer-60.2.0	src/builder/null.rs	461	tests::test_append_empty_buffer	test
+arrow-buffer-60.2.0	src/builder/null.rs	474	tests::test_should_not_materialize_when_appending_all_valid_buffers	test
+arrow-buffer-60.2.0	src/builder/null.rs	486	tests::test_finish_returns_none_when_no_nulls_were_appended	test
+arrow-buffer-60.2.0	src/builder/null.rs	503	tests::test_set_bit_true_does_not_materialize	test
+arrow-buffer-60.2.0	src/builder/null.rs	513	tests::test_set_bit_true_out_of_bounds_panics	test
+arrow-buffer-60.2.0	src/builder/null.rs	520	tests::test_finish_returns_none_after_truncate_removes_nulls	test
+arrow-buffer-60.2.0	src/builder/null.rs	529	tests::test_finish_returns_none_after_clearing_nulls_via_slice_mut	test
+arrow-buffer-60.2.0	src/builder/null.rs	538	tests::test_finish_returns_none_for_all_valid_buffer	test
+arrow-buffer-60.2.0	src/builder/offset.rs	18	OffsetBufferBuilder<O>::new	body
+arrow-buffer-60.2.0	src/builder/offset.rs	34	OffsetBufferBuilder<O>::push_length	body
+arrow-buffer-60.2.0	src/builder/offset.rs	45	OffsetBufferBuilder<O>::try_push_length	body
+arrow-buffer-60.2.0	src/builder/offset.rs	56	OffsetBufferBuilder<O>::reserve	body
+arrow-buffer-60.2.0	src/builder/offset.rs	65	OffsetBufferBuilder<O>::finish	body
+arrow-buffer-60.2.0	src/builder/offset.rs	75	OffsetBufferBuilder<O>::try_finish	body
+arrow-buffer-60.2.0	src/builder/offset.rs	86	OffsetBufferBuilder<O>::finish_cloned	body
+arrow-buffer-60.2.0	src/builder/offset.rs	96	OffsetBufferBuilder<O>::try_finish_cloned	body
+arrow-buffer-60.2.0	src/builder/offset.rs	108	<OffsetBufferBuilder<O> as Deref>::deref	body
+arrow-buffer-60.2.0	src/builder/offset.rs	117	tests::try_finish_overflow	test
+arrow-buffer-60.2.0	src/builder/offset.rs	139	tests::test_basic	test
+arrow-buffer-60.2.0	src/builder/offset.rs	158	tests::test_usize_overflow	test
+arrow-buffer-60.2.0	src/builder/offset.rs	167	tests::test_i32_overflow	test
+arrow-buffer-60.2.0	src/bytes.rs	61	Bytes::new	body
+arrow-buffer-60.2.0	src/bytes.rs	71	Bytes::as_slice	body
+arrow-buffer-60.2.0	src/bytes.rs	76	Bytes::len	body
+arrow-buffer-60.2.0	src/bytes.rs	81	Bytes::ptr	body
+arrow-buffer-60.2.0	src/bytes.rs	85	Bytes::capacity	body
+arrow-buffer-60.2.0	src/bytes.rs	96	Bytes::claim	body
+arrow-buffer-60.2.0	src/bytes.rs	104	Bytes::resize_reservation	body
+arrow-buffer-60.2.0	src/bytes.rs	118	Bytes::try_realloc	body
+arrow-buffer-60.2.0	src/bytes.rs	167	Bytes::deallocation	body
+arrow-buffer-60.2.0	src/bytes.rs	179	<Bytes as Drop>::drop	body
+arrow-buffer-60.2.0	src/bytes.rs	194	<Bytes as std::ops::Deref>::deref	body
+arrow-buffer-60.2.0	src/bytes.rs	200	<Bytes as PartialEq>::eq	body
+arrow-buffer-60.2.0	src/bytes.rs	206	<Bytes as Debug>::fmt	body
+arrow-buffer-60.2.0	src/bytes.rs	216	<Bytes as From<bytes::Bytes>>::from	body
+arrow-buffer-60.2.0	src/bytes.rs	235	tests::test_from_bytes	test
+arrow-buffer-60.2.0	src/bytes.rs	256	tests::pool_tests::test_bytes_with_pool	test
+arrow-buffer-60.2.0	src/bytes.rs	287	tests::pool_tests::test_bytes_drop_releases_pool	test
+arrow-buffer-60.2.0	src/divisor.rs	713	tests::test_add_indicator_u32	test
+arrow-buffer-60.2.0	src/divisor.rs	743	tests::test_variant_signed	test
+arrow-buffer-60.2.0	src/divisor.rs	758	tests::test_const_new	test
+arrow-buffer-60.2.0	src/error.rs	31	OverflowError::new	body
+arrow-buffer-60.2.0	src/error.rs	40	OverflowError::with_value	body
+arrow-buffer-60.2.0	src/error.rs	46	OverflowError::what	body
+arrow-buffer-60.2.0	src/error.rs	51	OverflowError::value	body
+arrow-buffer-60.2.0	src/error.rs	56	OverflowError::type_name	body
+arrow-buffer-60.2.0	src/error.rs	62	<OverflowError as std::fmt::Display>::fmt	body
+arrow-buffer-60.2.0	src/error.rs	91	SliceOutOfBoundsError::new	body
+arrow-buffer-60.2.0	src/error.rs	101	<SliceOutOfBoundsError as std::fmt::Display>::fmt	body
+arrow-buffer-60.2.0	src/interval.rs	84	IntervalMonthDayNano::new	body
+arrow-buffer-60.2.0	src/interval.rs	94	IntervalMonthDayNano::wrapping_abs	body
+arrow-buffer-60.2.0	src/interval.rs	104	IntervalMonthDayNano::checked_abs	body
+arrow-buffer-60.2.0	src/interval.rs	114	IntervalMonthDayNano::wrapping_neg	body
+arrow-buffer-60.2.0	src/interval.rs	124	IntervalMonthDayNano::checked_neg	body
+arrow-buffer-60.2.0	src/interval.rs	134	IntervalMonthDayNano::wrapping_add	body
+arrow-buffer-60.2.0	src/interval.rs	144	IntervalMonthDayNano::checked_add	body
+arrow-buffer-60.2.0	src/interval.rs	154	IntervalMonthDayNano::wrapping_sub	body
+arrow-buffer-60.2.0	src/interval.rs	164	IntervalMonthDayNano::checked_sub	body
+arrow-buffer-60.2.0	src/interval.rs	174	IntervalMonthDayNano::wrapping_mul	body
+arrow-buffer-60.2.0	src/interval.rs	183	IntervalMonthDayNano::checked_mul	body
+arrow-buffer-60.2.0	src/interval.rs	193	IntervalMonthDayNano::wrapping_div	body
+arrow-buffer-60.2.0	src/interval.rs	202	IntervalMonthDayNano::checked_div	body
+arrow-buffer-60.2.0	src/interval.rs	212	IntervalMonthDayNano::wrapping_rem	body
+arrow-buffer-60.2.0	src/interval.rs	221	IntervalMonthDayNano::checked_rem	body
+arrow-buffer-60.2.0	src/interval.rs	231	IntervalMonthDayNano::wrapping_pow	body
+arrow-buffer-60.2.0	src/interval.rs	241	IntervalMonthDayNano::checked_pow	body
+arrow-buffer-60.2.0	src/interval.rs	254	<IntervalMonthDayNano as Neg>::neg	body
+arrow-buffer-60.2.0	src/interval.rs	259	<IntervalMonthDayNano as Neg>::neg	body
+arrow-buffer-60.2.0	src/interval.rs	362	IntervalDayTime::new	body
+arrow-buffer-60.2.0	src/interval.rs	368	IntervalDayTime::wrapping_abs	body
+arrow-buffer-60.2.0	src/interval.rs	377	IntervalDayTime::checked_abs	body
+arrow-buffer-60.2.0	src/interval.rs	386	IntervalDayTime::wrapping_neg	body
+arrow-buffer-60.2.0	src/interval.rs	395	IntervalDayTime::checked_neg	body
+arrow-buffer-60.2.0	src/interval.rs	404	IntervalDayTime::wrapping_add	body
+arrow-buffer-60.2.0	src/interval.rs	413	IntervalDayTime::checked_add	body
+arrow-buffer-60.2.0	src/interval.rs	422	IntervalDayTime::wrapping_sub	body
+arrow-buffer-60.2.0	src/interval.rs	431	IntervalDayTime::checked_sub	body
+arrow-buffer-60.2.0	src/interval.rs	440	IntervalDayTime::wrapping_mul	body
+arrow-buffer-60.2.0	src/interval.rs	448	IntervalDayTime::checked_mul	body
+arrow-buffer-60.2.0	src/interval.rs	457	IntervalDayTime::wrapping_div	body
+arrow-buffer-60.2.0	src/interval.rs	465	IntervalDayTime::checked_div	body
+arrow-buffer-60.2.0	src/interval.rs	474	IntervalDayTime::wrapping_rem	body
+arrow-buffer-60.2.0	src/interval.rs	482	IntervalDayTime::checked_rem	body
+arrow-buffer-60.2.0	src/interval.rs	491	IntervalDayTime::wrapping_pow	body
+arrow-buffer-60.2.0	src/interval.rs	500	IntervalDayTime::checked_pow	body
+arrow-buffer-60.2.0	src/interval.rs	512	<IntervalDayTime as Neg>::neg	body
+arrow-buffer-60.2.0	src/interval.rs	517	<IntervalDayTime as Neg>::neg	body
+arrow-buffer-60.2.0	src/native.rs	44	ArrowNativeType::get_byte_width	body
+arrow-buffer-60.2.0	src/native.rs	52	ArrowNativeType::from_usize	trait
+arrow-buffer-60.2.0	src/native.rs	57	ArrowNativeType::as_usize	trait
+arrow-buffer-60.2.0	src/native.rs	62	ArrowNativeType::usize_as	trait
+arrow-buffer-60.2.0	src/native.rs	68	ArrowNativeType::to_usize	trait
+arrow-buffer-60.2.0	src/native.rs	74	ArrowNativeType::to_isize	trait
+arrow-buffer-60.2.0	src/native.rs	80	ArrowNativeType::to_i64	trait
+arrow-buffer-60.2.0	src/native.rs	174	<i256 as ArrowNativeType>::from_usize	body
+arrow-buffer-60.2.0	src/native.rs	178	<i256 as ArrowNativeType>::as_usize	body
+arrow-buffer-60.2.0	src/native.rs	182	<i256 as ArrowNativeType>::usize_as	body
+arrow-buffer-60.2.0	src/native.rs	186	<i256 as ArrowNativeType>::to_usize	body
+arrow-buffer-60.2.0	src/native.rs	194	<i256 as ArrowNativeType>::to_isize	body
+arrow-buffer-60.2.0	src/native.rs	198	<i256 as ArrowNativeType>::to_i64	body
+arrow-buffer-60.2.0	src/native.rs	205	<IntervalMonthDayNano as ArrowNativeType>::from_usize	body
+arrow-buffer-60.2.0	src/native.rs	209	<IntervalMonthDayNano as ArrowNativeType>::as_usize	body
+arrow-buffer-60.2.0	src/native.rs	213	<IntervalMonthDayNano as ArrowNativeType>::usize_as	body
+arrow-buffer-60.2.0	src/native.rs	217	<IntervalMonthDayNano as ArrowNativeType>::to_usize	body
+arrow-buffer-60.2.0	src/native.rs	221	<IntervalMonthDayNano as ArrowNativeType>::to_isize	body
+arrow-buffer-60.2.0	src/native.rs	225	<IntervalMonthDayNano as ArrowNativeType>::to_i64	body
+arrow-buffer-60.2.0	src/native.rs	232	<IntervalDayTime as ArrowNativeType>::from_usize	body
+arrow-buffer-60.2.0	src/native.rs	236	<IntervalDayTime as ArrowNativeType>::as_usize	body
+arrow-buffer-60.2.0	src/native.rs	240	<IntervalDayTime as ArrowNativeType>::usize_as	body
+arrow-buffer-60.2.0	src/native.rs	244	<IntervalDayTime as ArrowNativeType>::to_usize	body
+arrow-buffer-60.2.0	src/native.rs	248	<IntervalDayTime as ArrowNativeType>::to_isize	body
+arrow-buffer-60.2.0	src/native.rs	252	<IntervalDayTime as ArrowNativeType>::to_i64	body
+arrow-buffer-60.2.0	src/native.rs	260	ToByteSlice::to_byte_slice	trait
+arrow-buffer-60.2.0	src/native.rs	265	<[T] as ToByteSlice>::to_byte_slice	body
+arrow-buffer-60.2.0	src/native.rs	273	<T as ToByteSlice>::to_byte_slice	body
+arrow-buffer-60.2.0	src/native.rs	284	tests::test_i256	test
+arrow-buffer-60.2.0	src/native.rs	302	tests::test_interval_usize	test
+arrow-buffer-60.2.0	src/pool.rs	26	MemoryReservation::size	trait
+arrow-buffer-60.2.0	src/pool.rs	29	MemoryReservation::resize	trait
+arrow-buffer-60.2.0	src/pool.rs	64	MemoryPool::reserve	trait
+arrow-buffer-60.2.0	src/pool.rs	69	MemoryPool::available	trait
+arrow-buffer-60.2.0	src/pool.rs	72	MemoryPool::used	trait
+arrow-buffer-60.2.0	src/pool.rs	75	MemoryPool::capacity	trait
+arrow-buffer-60.2.0	src/pool.rs	84	TrackingMemoryPool::allocated	body
+arrow-buffer-60.2.0	src/pool.rs	90	<TrackingMemoryPool as MemoryPool>::reserve	body
+arrow-buffer-60.2.0	src/pool.rs	98	<TrackingMemoryPool as MemoryPool>::available	body
+arrow-buffer-60.2.0	src/pool.rs	102	<TrackingMemoryPool as MemoryPool>::used	body
+arrow-buffer-60.2.0	src/pool.rs	106	<TrackingMemoryPool as MemoryPool>::capacity	body
+arrow-buffer-60.2.0	src/pool.rs	118	<Tracker as Drop>::drop	body
+arrow-buffer-60.2.0	src/pool.rs	124	<Tracker as MemoryReservation>::size	body
+arrow-buffer-60.2.0	src/pool.rs	128	<Tracker as MemoryReservation>::resize	body
+arrow-buffer-60.2.0	src/pool.rs	142	lock_reservation	body
+arrow-buffer-60.2.0	src/pool.rs	157	TrackedReservation::claim	body
+arrow-buffer-60.2.0	src/pool.rs	171	TrackedReservation::resize	body
+arrow-buffer-60.2.0	src/pool.rs	179	TrackedReservation::take	body
+arrow-buffer-60.2.0	src/pool.rs	188	TrackedReservation::replace	body
+arrow-buffer-60.2.0	src/pool.rs	208	tests::test_tracking_memory_pool	test
+arrow-buffer-60.2.0	src/pool.rs	253	tests::<PeakPool as MemoryPool>::reserve	test
+arrow-buffer-60.2.0	src/pool.rs	259	tests::<PeakPool as MemoryPool>::available	test
+arrow-buffer-60.2.0	src/pool.rs	263	tests::<PeakPool as MemoryPool>::used	test
+arrow-buffer-60.2.0	src/pool.rs	267	tests::<PeakPool as MemoryPool>::capacity	test
+arrow-buffer-60.2.0	src/pool.rs	273	tests::test_claim_reclaims_before_reserving	test
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	31	UnalignedBitChunk<'a>::new	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	125	UnalignedBitChunk<'a>::lead_padding	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	130	UnalignedBitChunk<'a>::trailing_padding	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	135	UnalignedBitChunk<'a>::prefix	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	140	UnalignedBitChunk<'a>::suffix	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	145	UnalignedBitChunk<'a>::chunks	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	151	UnalignedBitChunk<'a>::iter	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	159	UnalignedBitChunk<'a>::count_ones	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	166	count_ones_words	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	174	count_ones_words	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	205	<&UnalignedBitChunk<'a> as IntoIterator>::into_iter	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	217	read_u64	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	225	compute_prefix_mask	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	230	compute_suffix_mask	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	259	BitChunks<'a>::new	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	292	BitChunks<'a>::remainder_len	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	298	BitChunks<'a>::chunk_len	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	304	BitChunks<'a>::remainder_bits	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	338	BitChunks<'a>::num_u64s	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	349	BitChunks<'a>::num_bytes	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	372	BitChunks<'a>::chunk	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	381	BitChunks<'a>::iter	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	392	BitChunks<'a>::iter_padded	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	401	<BitChunks<'a> as IntoIterator>::into_iter	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	410	<&BitChunks<'a> as IntoIterator>::into_iter	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	424	read_chunk	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	453	<BitChunkIterator<'_> as Iterator>::next	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	469	<BitChunkIterator<'_> as Iterator>::size_hint	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	479	<BitChunkIterator<'_> as ExactSizeIterator>::len	body
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	496	tests::test_iter_aligned	test
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	507	tests::test_iter_unaligned	test
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	528	tests::test_iter_unaligned_remainder_1_byte	test
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	549	tests::test_iter_unaligned_remainder_bits_across_bytes	test
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	562	tests::test_iter_unaligned_remainder_bits_large	test
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	579	tests::test_chunk_aligned	test
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	591	tests::test_chunk_matches_iter	test
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	617	tests::test_chunk_out_of_bounds	test
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	626	tests::test_chunk_out_of_bounds_no_complete_chunk	test
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	634	tests::test_iter_remainder_out_of_bounds	test
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	649	tests::test_out_of_bound_should_panic_length_is_more_than_buffer_length	test
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	661	tests::test_out_of_bound_should_panic_length_is_more_than_buffer_length_but_not_when_not_using_ceil	test
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	674	tests::test_out_of_bound_should_panic_when_offset_is_not_zero_and_length_is_the_entire_buffer_length	test
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	687	tests::test_out_of_bound_should_panic_when_offset_is_not_zero_and_length_is_the_entire_buffer_length_with_ceil	test
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	700	tests::test_out_of_bound_should_panic_when_offset_and_length_overflow	test
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	706	tests::test_unaligned_bit_chunk_iterator	test
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	853	tests::test_unaligned_bit_chunk_count_ones	test
+arrow-buffer-60.2.0	src/util/bit_chunk_iterator.rs	887	tests::fuzz_unaligned_bit_chunk_iterator	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	27	BitIterator<'a>::new	body
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	48	<BitIterator<'_> as Iterator>::next	body
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	59	<BitIterator<'_> as Iterator>::size_hint	body
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	64	<BitIterator<'_> as Iterator>::count	body
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	72	<BitIterator<'_> as Iterator>::nth	body
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	93	<BitIterator<'_> as Iterator>::last	body
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	106	<BitIterator<'_> as Iterator>::max	body
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	134	<BitIterator<'_> as DoubleEndedIterator>::next_back	body
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	145	<BitIterator<'_> as DoubleEndedIterator>::nth_back	body
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	186	BitSliceIterator<'a>::new	body
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	207	BitSliceIterator<'a>::advance_to_set_bit	body
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	225	<BitSliceIterator<'_> as Iterator>::next	body
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	280	BitIndexIterator<'a>::new	body
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	299	<BitIndexIterator<'_> as Iterator>::next	body
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	325	BitIndexU32Iterator<'a>::new	body
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	347	<BitIndexU32Iterator<'_> as Iterator>::next	body
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	382	try_for_each_valid_idx	body
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	413	tests::test_bit_iterator_size_hint	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	437	tests::test_bit_iterator	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	460	tests::test_bit_iterator_bounds	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	466	tests::test_bit_index_u32_iterator_basic	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	495	tests::test_bit_index_u32_iterator_all_set	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	505	tests::test_bit_index_u32_iterator_none_set	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	515	tests::test_bit_index_u32_cross_chunk	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	533	tests::test_bit_index_u32_unaligned_offset	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	546	tests::test_bit_index_u32_long_all_set	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	559	tests::test_bit_index_u32_none_set	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	580	tests::get_bit_iterator_cases	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	592	tests::setup_and_assert	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	620	tests::BitIteratorOp::get_value	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	626	tests::assert_bit_iterator_cases	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	759	tests::assert_bit_iterator_count	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	766	tests::assert_bit_iterator_count::<CountOp as BitIteratorOp>::get_value	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	775	tests::assert_bit_iterator_last	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	782	tests::assert_bit_iterator_last::<LastOp as BitIteratorOp>::get_value	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	791	tests::assert_bit_iterator_max	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	798	tests::assert_bit_iterator_max::<MaxOp as BitIteratorOp>::get_value	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	807	tests::assert_bit_iterator_nth_0	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	814	tests::assert_bit_iterator_nth_0::<NthOp<BACK> as BitIteratorOp>::get_value	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	824	tests::assert_bit_iterator_nth_1	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	831	tests::assert_bit_iterator_nth_1::<NthOp<BACK> as BitIteratorOp>::get_value	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	841	tests::assert_bit_iterator_nth_after_end	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	852	tests::assert_bit_iterator_nth_after_end::<NthOp<BACK> as BitIteratorOp>::get_value	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	866	tests::assert_bit_iterator_nth_len	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	877	tests::assert_bit_iterator_nth_len::<NthOp<BACK> as BitIteratorOp>::get_value	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	891	tests::assert_bit_iterator_nth_last	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	902	tests::assert_bit_iterator_nth_last::<NthOp<BACK> as BitIteratorOp>::get_value	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	916	tests::assert_bit_iterator_nth_and_reuse	test
+arrow-buffer-60.2.0	src/util/bit_iterator.rs	956	tests::assert_bit_iterator_nth_back_and_reuse	test
+arrow-buffer-60.2.0	src/util/bit_mask.rs	20	set_bits	body
+arrow-buffer-60.2.0	src/util/bit_mask.rs	67	set_upto_64bits	body
+arrow-buffer-60.2.0	src/util/bit_mask.rs	134	read_bytes_to_u64	body
+arrow-buffer-60.2.0	src/util/bit_mask.rs	145	write_u64_bytes	body
+arrow-buffer-60.2.0	src/util/bit_mask.rs	160	or_write_u64_bytes	body
+arrow-buffer-60.2.0	src/util/bit_mask.rs	175	tests::test_set_bits_aligned	test
+arrow-buffer-60.2.0	src/util/bit_mask.rs	195	tests::test_set_bits_unaligned_destination_start	test
+arrow-buffer-60.2.0	src/util/bit_mask.rs	215	tests::test_set_bits_unaligned_destination_end	test
+arrow-buffer-60.2.0	src/util/bit_mask.rs	235	tests::test_set_bits_unaligned	test
+arrow-buffer-60.2.0	src/util/bit_mask.rs	256	tests::set_bits_fuzz	test
+arrow-buffer-60.2.0	src/util/bit_mask.rs	283	tests::<BinaryFormatter<'_> as Display>::fmt	test
+arrow-buffer-60.2.0	src/util/bit_mask.rs	293	tests::<SetBitsTest as Display>::fmt	test
+arrow-buffer-60.2.0	src/util/bit_mask.rs	312	tests::SetBitsTest::new	test
+arrow-buffer-60.2.0	src/util/bit_mask.rs	317	tests::SetBitsTest::regen	test
+arrow-buffer-60.2.0	src/util/bit_mask.rs	385	tests::SetBitsTest::verify	test
+arrow-buffer-60.2.0	src/util/bit_mask.rs	402	tests::test_set_upto_64bits	test
+arrow-buffer-60.2.0	src/util/bit_mask.rs	439	tests::test_overflow_read_buffer_bounds	test
+arrow-buffer-60.2.0	src/util/bit_mask.rs	457	tests::test_overflow_write_buffer_bounds	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	53	compress	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	79	compress_portable	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	126	repeat_byte	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	140	compress_bytes	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	207	expand	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	250	round_upto_multiple_of_64	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	261	round_upto_power_of_2	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	274	get_bit	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	285	get_bit_raw	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	295	set_bit	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	306	set_bit_raw	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	318	unset_bit	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	329	unset_bit_raw	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	337	ceil	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	343	read_u64	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	368	read_up_to_byte_from_offset	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	445	apply_bitwise_binary_op	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	559	apply_bitwise_unary_op	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	610	byte_aligned_bitwise_bin_op_helper	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	666	byte_aligned_bitwise_unary_op_helper	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	706	align_to_byte	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	776	U64UnalignedSlice<'a>::split	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	814	U64UnalignedSlice<'a>::len	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	820	U64UnalignedSlice<'a>::zip_modify	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	862	U64UnalignedSlice<'a>::apply_bin_op	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	884	U64UnalignedSlice<'a>::apply_unary_op	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	932	handle_mutable_buffer_remainder	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	962	set_remainder_bits	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	1051	get_remainder_bits	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	1080	handle_mutable_buffer_remainder_unary	body
+arrow-buffer-60.2.0	src/util/bit_util.rs	1109	tests::compress_reference	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1118	tests::test_compress	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1140	tests::test_compress_portable	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1193	tests::test_expand	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1194	tests::test_expand::reference	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1239	tests::test_round_upto_multiple_of_64	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1250	tests::test_round_upto_multiple_of_64_panic	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1256	tests::test_round_upto_panic	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1261	tests::test_get_bit	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1287	tests::seedable_rng	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1292	tests::test_get_bit_raw	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1314	tests::test_set_bit	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1325	tests::test_unset_bit	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1336	tests::test_set_bit_raw	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1360	tests::test_unset_bit_raw	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1384	tests::test_get_set_bit_roundtrip	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1402	tests::test_ceil	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1417	tests::test_read_up_to	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1491	tests::test_mutable_buffer_bin_op_helper	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1547	tests::assert_bits_outside_range_preserved	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1569	tests::test_mutable_buffer_unary_op_helper	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1611	tests::create_test_data	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1619	tests::test_all_binary_ops	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1663	tests::test_binary_ops_less_than_byte	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1669	tests::test_binary_ops_less_than_byte_across_boundary	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1675	tests::test_binary_ops_exactly_byte	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1681	tests::test_binary_ops_more_than_byte_less_than_u64	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1687	tests::test_binary_ops_exactly_u64	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1698	tests::test_binary_ops_more_than_u64_not_multiple	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1704	tests::test_binary_ops_exactly_multiple_u64	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1710	tests::test_binary_ops_more_than_multiple_u64	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1716	tests::test_binary_ops_byte_aligned_no_remainder	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1722	tests::test_binary_ops_byte_aligned_with_remainder	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1728	tests::test_binary_ops_not_byte_aligned_no_remainder	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1734	tests::test_binary_ops_not_byte_aligned_with_remainder	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1740	tests::test_binary_ops_different_offsets	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1746	tests::test_binary_ops_offsets_greater_than_8_less_than_64	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1754	tests::test_not_less_than_byte	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1760	tests::test_not_less_than_byte_across_boundary	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1766	tests::test_not_exactly_byte	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1772	tests::test_not_more_than_byte_less_than_u64	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1778	tests::test_not_exactly_u64	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1784	tests::test_not_more_than_u64_not_multiple	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1790	tests::test_not_exactly_multiple_u64	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1796	tests::test_not_more_than_multiple_u64	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1802	tests::test_not_byte_aligned_no_remainder	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1808	tests::test_not_byte_aligned_with_remainder	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1814	tests::test_not_not_byte_aligned_no_remainder	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1820	tests::test_not_not_byte_aligned_with_remainder	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1828	tests::test_empty_length	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1834	tests::test_single_bit	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1840	tests::test_single_bit_at_offset	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1846	tests::test_not_single_bit	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1852	tests::test_not_empty_length	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1858	tests::test_less_than_byte_unaligned_and_not_enough_bits	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1879	tests::test_ops_ending_inside_the_first_partial_byte	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1892	tests::test_and_within_first_partial_byte_preserves_trailing_bits	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1901	tests::test_not_within_first_partial_byte_preserves_trailing_bits	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1912	tests::test_or_with_multi_byte_remainder_preserves_boundary_bits	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1925	tests::test_not_with_multi_byte_remainder_preserves_boundary_bits	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1937	tests::test_bitwise_binary_op_offset_out_of_bounds	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1954	tests::test_bitwise_binary_op_length_out_of_bounds	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1970	tests::test_bitwise_binary_op_right_len_out_of_bounds	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	1986	tests::test_bitwise_unary_op_offset_out_of_bounds	test
+arrow-buffer-60.2.0	src/util/bit_util.rs	2001	tests::test_bitwise_unary_op_length_out_of_bounds2	test

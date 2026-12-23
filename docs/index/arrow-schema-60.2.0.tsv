@@ -1,0 +1,633 @@
+crate	path	line	function	kind
+arrow-schema-60.2.0	src/datatype.rs	444	<TimeUnit as std::fmt::Display>::fmt	body
+arrow-schema-60.2.0	src/datatype.rs	499	<DataType as FromStr>::from_str	body
+arrow-schema-60.2.0	src/datatype.rs	507	<DataType as TryFrom<&str>>::try_from	body
+arrow-schema-60.2.0	src/datatype.rs	515	DataType::is_primitive	body
+arrow-schema-60.2.0	src/datatype.rs	521	DataType::is_numeric	body
+arrow-schema-60.2.0	src/datatype.rs	545	DataType::is_temporal	body
+arrow-schema-60.2.0	src/datatype.rs	555	DataType::is_floating	body
+arrow-schema-60.2.0	src/datatype.rs	562	DataType::is_integer	body
+arrow-schema-60.2.0	src/datatype.rs	568	DataType::is_signed_integer	body
+arrow-schema-60.2.0	src/datatype.rs	575	DataType::is_unsigned_integer	body
+arrow-schema-60.2.0	src/datatype.rs	582	DataType::is_decimal	body
+arrow-schema-60.2.0	src/datatype.rs	592	DataType::is_dictionary_key_type	body
+arrow-schema-60.2.0	src/datatype.rs	598	DataType::is_run_ends_type	body
+arrow-schema-60.2.0	src/datatype.rs	606	DataType::is_nested	body
+arrow-schema-60.2.0	src/datatype.rs	625	DataType::is_null	body
+arrow-schema-60.2.0	src/datatype.rs	632	DataType::is_string	body
+arrow-schema-60.2.0	src/datatype.rs	641	DataType::is_list	body
+arrow-schema-60.2.0	src/datatype.rs	653	DataType::is_binary	body
+arrow-schema-60.2.0	src/datatype.rs	660	DataType::equals_datatype	body
+arrow-schema-60.2.0	src/datatype.rs	721	DataType::primitive_width	body
+arrow-schema-60.2.0	src/datatype.rs	759	DataType::size	body
+arrow-schema-60.2.0	src/datatype.rs	813	DataType::contains	body
+arrow-schema-60.2.0	src/datatype.rs	844	DataType::new_list	body
+arrow-schema-60.2.0	src/datatype.rs	853	DataType::new_large_list	body
+arrow-schema-60.2.0	src/datatype.rs	862	DataType::new_fixed_size_list	body
+arrow-schema-60.2.0	src/datatype.rs	906	tests::test_union_contains_subset	test
+arrow-schema-60.2.0	src/datatype.rs	932	tests::test_union_contains_field_compatibility	test
+arrow-schema-60.2.0	src/datatype.rs	968	tests::serde_struct_type	test
+arrow-schema-60.2.0	src/datatype.rs	1017	tests::test_list_datatype_equality	test
+arrow-schema-60.2.0	src/datatype.rs	1167	tests::create_struct_type	test
+arrow-schema-60.2.0	src/datatype.rs	1183	tests::test_nested	test
+arrow-schema-60.2.0	src/datatype.rs	1215	tests::test_integer	test
+arrow-schema-60.2.0	src/datatype.rs	1238	tests::test_string	test
+arrow-schema-60.2.0	src/datatype.rs	1246	tests::test_floating	test
+arrow-schema-60.2.0	src/datatype.rs	1252	tests::test_decimal	test
+arrow-schema-60.2.0	src/datatype.rs	1261	tests::test_datatype_is_null	test
+arrow-schema-60.2.0	src/datatype.rs	1267	tests::test_is_list	test
+arrow-schema-60.2.0	src/datatype.rs	1291	tests::test_is_binary	test
+arrow-schema-60.2.0	src/datatype.rs	1299	tests::size_should_not_regress	test
+arrow-schema-60.2.0	src/datatype.rs	1305	tests::test_union_with_duplicated_type_id	test
+arrow-schema-60.2.0	src/datatype.rs	1321	tests::test_try_from_str	test
+arrow-schema-60.2.0	src/datatype.rs	1327	tests::test_from_str	test
+arrow-schema-60.2.0	src/datatype.rs	1334	tests::test_debug_format_field	test
+arrow-schema-60.2.0	src/datatype_display.rs	12	<DataType as Display>::fmt	body
+arrow-schema-60.2.0	src/datatype_display.rs	13	<DataType as Display>::fmt::format_metadata	body
+arrow-schema-60.2.0	src/datatype_display.rs	17	<DataType as Display>::fmt::format_nullability	body
+arrow-schema-60.2.0	src/datatype_display.rs	21	<DataType as Display>::fmt::format_field	body
+arrow-schema-60.2.0	src/datatype_display.rs	29	<DataType as Display>::fmt::format_list_field_name	body
+arrow-schema-60.2.0	src/datatype_display.rs	194	<FormatMetadata<'_> as fmt::Display>::fmt	body
+arrow-schema-60.2.0	src/datatype_display.rs	217	tests::test_display_escaped_list_field_name	test
+arrow-schema-60.2.0	src/datatype_display.rs	227	tests::test_display_list	test
+arrow-schema-60.2.0	src/datatype_display.rs	235	tests::test_display_list_view	test
+arrow-schema-60.2.0	src/datatype_display.rs	244	tests::test_display_list_with_named_field	test
+arrow-schema-60.2.0	src/datatype_display.rs	252	tests::test_display_list_view_with_named_field	test
+arrow-schema-60.2.0	src/datatype_display.rs	261	tests::test_display_nested_list	test
+arrow-schema-60.2.0	src/datatype_display.rs	272	tests::test_display_nested_list_view	test
+arrow-schema-60.2.0	src/datatype_display.rs	283	tests::test_display_list_with_metadata	test
+arrow-schema-60.2.0	src/datatype_display.rs	295	tests::test_display_list_view_with_metadata	test
+arrow-schema-60.2.0	src/datatype_display.rs	306	tests::test_display_large_list	test
+arrow-schema-60.2.0	src/datatype_display.rs	331	tests::test_display_large_list_view	test
+arrow-schema-60.2.0	src/datatype_display.rs	356	tests::test_display_fixed_size_list	test
+arrow-schema-60.2.0	src/datatype_display.rs	381	tests::test_display_struct	test
+arrow-schema-60.2.0	src/datatype_display.rs	410	tests::test_display_union	test
+arrow-schema-60.2.0	src/datatype_display.rs	447	tests::test_display_map	test
+arrow-schema-60.2.0	src/datatype_display.rs	489	tests::test_display_run_end_encoded	test
+arrow-schema-60.2.0	src/datatype_display.rs	584	tests::test_display_dictionary	test
+arrow-schema-60.2.0	src/datatype_display.rs	609	tests::test_display_interval	test
+arrow-schema-60.2.0	src/datatype_display.rs	630	tests::test_display_timestamp	test
+arrow-schema-60.2.0	src/datatype_parse.rs	16	parse_data_type	body
+arrow-schema-60.2.0	src/datatype_parse.rs	22	make_error	body
+arrow-schema-60.2.0	src/datatype_parse.rs	29	make_error_expected	body
+arrow-schema-60.2.0	src/datatype_parse.rs	41	Parser<'a>::new	body
+arrow-schema-60.2.0	src/datatype_parse.rs	48	Parser<'a>::parse	body
+arrow-schema-60.2.0	src/datatype_parse.rs	62	Parser<'a>::parse_next_type	body
+arrow-schema-60.2.0	src/datatype_parse.rs	96	Parser<'a>::parse_field	body
+arrow-schema-60.2.0	src/datatype_parse.rs	109	Parser<'a>::parse_list_field	body
+arrow-schema-60.2.0	src/datatype_parse.rs	132	Parser<'a>::parse_list	body
+arrow-schema-60.2.0	src/datatype_parse.rs	141	Parser<'a>::parse_list_view	body
+arrow-schema-60.2.0	src/datatype_parse.rs	150	Parser<'a>::parse_large_list	body
+arrow-schema-60.2.0	src/datatype_parse.rs	159	Parser<'a>::parse_large_list_view	body
+arrow-schema-60.2.0	src/datatype_parse.rs	172	Parser<'a>::parse_fixed_size_list	body
+arrow-schema-60.2.0	src/datatype_parse.rs	205	Parser<'a>::parse_time_unit	body
+arrow-schema-60.2.0	src/datatype_parse.rs	216	Parser<'a>::parse_double_quoted_string	body
+arrow-schema-60.2.0	src/datatype_parse.rs	229	Parser<'a>::parse_single_quoted_string	body
+arrow-schema-60.2.0	src/datatype_parse.rs	242	Parser<'a>::parse_i64	body
+arrow-schema-60.2.0	src/datatype_parse.rs	253	Parser<'a>::parse_i32	body
+arrow-schema-60.2.0	src/datatype_parse.rs	264	Parser<'a>::parse_i8	body
+arrow-schema-60.2.0	src/datatype_parse.rs	275	Parser<'a>::parse_u8	body
+arrow-schema-60.2.0	src/datatype_parse.rs	286	Parser<'a>::parse_timestamp	body
+arrow-schema-60.2.0	src/datatype_parse.rs	332	Parser<'a>::parse_time32	body
+arrow-schema-60.2.0	src/datatype_parse.rs	349	Parser<'a>::parse_time64	body
+arrow-schema-60.2.0	src/datatype_parse.rs	366	Parser<'a>::parse_duration	body
+arrow-schema-60.2.0	src/datatype_parse.rs	374	Parser<'a>::parse_interval	body
+arrow-schema-60.2.0	src/datatype_parse.rs	390	Parser<'a>::parse_fixed_size_binary	body
+arrow-schema-60.2.0	src/datatype_parse.rs	403	Parser<'a>::validate_decimal	body
+arrow-schema-60.2.0	src/datatype_parse.rs	430	Parser<'a>::parse_decimal_32	body
+arrow-schema-60.2.0	src/datatype_parse.rs	441	Parser<'a>::parse_decimal_64	body
+arrow-schema-60.2.0	src/datatype_parse.rs	452	Parser<'a>::parse_decimal_128	body
+arrow-schema-60.2.0	src/datatype_parse.rs	463	Parser<'a>::parse_decimal_256	body
+arrow-schema-60.2.0	src/datatype_parse.rs	474	Parser<'a>::parse_dictionary	body
+arrow-schema-60.2.0	src/datatype_parse.rs	487	Parser<'a>::parse_struct	body
+arrow-schema-60.2.0	src/datatype_parse.rs	519	Parser<'a>::parse_union	body
+arrow-schema-60.2.0	src/datatype_parse.rs	544	Parser<'a>::parse_union_mode	body
+arrow-schema-60.2.0	src/datatype_parse.rs	556	Parser<'a>::parse_union_field	body
+arrow-schema-60.2.0	src/datatype_parse.rs	567	Parser<'a>::parse_map	body
+arrow-schema-60.2.0	src/datatype_parse.rs	602	Parser<'a>::parse_map_sorted	body
+arrow-schema-60.2.0	src/datatype_parse.rs	616	Parser<'a>::parse_run_end_encoded	body
+arrow-schema-60.2.0	src/datatype_parse.rs	661	Parser<'a>::parse_opt_nullable	body
+arrow-schema-60.2.0	src/datatype_parse.rs	669	Parser<'a>::next_token	body
+arrow-schema-60.2.0	src/datatype_parse.rs	677	Parser<'a>::expect_token	body
+arrow-schema-60.2.0	src/datatype_parse.rs	688	is_separator	body
+arrow-schema-60.2.0	src/datatype_parse.rs	714	Tokenizer<'a>::new	body
+arrow-schema-60.2.0	src/datatype_parse.rs	723	Tokenizer<'a>::peek_next_char	body
+arrow-schema-60.2.0	src/datatype_parse.rs	728	Tokenizer<'a>::next_char	body
+arrow-schema-60.2.0	src/datatype_parse.rs	734	Tokenizer<'a>::parse_word	body
+arrow-schema-60.2.0	src/datatype_parse.rs	844	Tokenizer<'a>::parse_quoted_string	body
+arrow-schema-60.2.0	src/datatype_parse.rs	888	Tokenizer<'a>::parse_escape	body
+arrow-schema-60.2.0	src/datatype_parse.rs	906	Tokenizer<'a>::parse_unicode_escape	body
+arrow-schema-60.2.0	src/datatype_parse.rs	932	<Tokenizer<'_> as Iterator>::next	body
+arrow-schema-60.2.0	src/datatype_parse.rs	1013	<Token as Display>::fmt	body
+arrow-schema-60.2.0	src/datatype_parse.rs	1064	test::test_escaped_strings_round_trip	test
+arrow-schema-60.2.0	src/datatype_parse.rs	1097	test::test_parse_quoted_escapes	test
+arrow-schema-60.2.0	src/datatype_parse.rs	1115	test::test_invalid_quoted_escapes	test
+arrow-schema-60.2.0	src/datatype_parse.rs	1135	test::test_parse_data_type	test
+arrow-schema-60.2.0	src/datatype_parse.rs	1144	test::round_trip	test
+arrow-schema-60.2.0	src/datatype_parse.rs	1154	test::list_datatypes	test
+arrow-schema-60.2.0	src/datatype_parse.rs	1428	test::test_parse_data_type_whitespace_tolerance	test
+arrow-schema-60.2.0	src/datatype_parse.rs	1461	test::test_parse_data_type_backwards_compatibility	test
+arrow-schema-60.2.0	src/datatype_parse.rs	1646	test::parse_data_type_errors	test
+arrow-schema-60.2.0	src/datatype_parse.rs	1849	test::parse_error_type	test
+arrow-schema-60.2.0	src/error.rs	58	ArrowError::from_external_error	body
+arrow-schema-60.2.0	src/error.rs	64	<ArrowError as From<std::io::Error>>::from	body
+arrow-schema-60.2.0	src/error.rs	70	<ArrowError as From<std::str::Utf8Error>>::from	body
+arrow-schema-60.2.0	src/error.rs	76	<ArrowError as From<std::string::FromUtf8Error>>::from	body
+arrow-schema-60.2.0	src/error.rs	82	<ArrowError as From<std::io::IntoInnerError<W>>>::from	body
+arrow-schema-60.2.0	src/error.rs	88	<ArrowError as Display>::fmt	body
+arrow-schema-60.2.0	src/error.rs	129	<ArrowError as Error>::source	body
+arrow-schema-60.2.0	src/error.rs	143	test::error_source	test
+arrow-schema-60.2.0	src/extension/canonical/bool8.rs	28	<Bool8 as ExtensionType>::metadata	body
+arrow-schema-60.2.0	src/extension/canonical/bool8.rs	32	<Bool8 as ExtensionType>::serialize_metadata	body
+arrow-schema-60.2.0	src/extension/canonical/bool8.rs	36	<Bool8 as ExtensionType>::deserialize_metadata	body
+arrow-schema-60.2.0	src/extension/canonical/bool8.rs	46	<Bool8 as ExtensionType>::supports_data_type	body
+arrow-schema-60.2.0	src/extension/canonical/bool8.rs	55	<Bool8 as ExtensionType>::try_new	body
+arrow-schema-60.2.0	src/extension/canonical/bool8.rs	59	<Bool8 as ExtensionType>::validate	body
+arrow-schema-60.2.0	src/extension/canonical/bool8.rs	76	tests::valid	test
+arrow-schema-60.2.0	src/extension/canonical/bool8.rs	91	tests::missing_name	test
+arrow-schema-60.2.0	src/extension/canonical/bool8.rs	99	tests::invalid_type	test
+arrow-schema-60.2.0	src/extension/canonical/bool8.rs	105	tests::missing_metadata	test
+arrow-schema-60.2.0	src/extension/canonical/bool8.rs	113	tests::invalid_metadata	test
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	78	FixedShapeTensor::try_new	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	94	FixedShapeTensor::value_type	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	99	FixedShapeTensor::list_size	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	116	FixedShapeTensor::shape	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	121	FixedShapeTensor::dimensions	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	127	FixedShapeTensor::dimension_names	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	133	FixedShapeTensor::permutations	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	157	FixedShapeTensor::logical_shape	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	176	<FixedShapeTensorMetadata as Serialize>::serialize	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	200	<MetadataFieldVisitor as Visitor<'_>>::expecting	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	204	<MetadataFieldVisitor as Visitor<'_>>::visit_str	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	221	<MetadataField as Deserialize<'de>>::deserialize	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	234	<FixedShapeTensorMetadataVisitor as Visitor<'de>>::expecting	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	238	<FixedShapeTensorMetadataVisitor as Visitor<'de>>::visit_seq	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	258	<FixedShapeTensorMetadataVisitor as Visitor<'de>>::visit_map	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	300	<FixedShapeTensorMetadata as Deserialize<'de>>::deserialize	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	319	FixedShapeTensorMetadata::try_new	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	366	FixedShapeTensorMetadata::shape	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	371	FixedShapeTensorMetadata::list_size	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	376	FixedShapeTensorMetadata::dimensions	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	382	FixedShapeTensorMetadata::dimension_names	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	388	FixedShapeTensorMetadata::permutations	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	395	FixedShapeTensorMetadata::logical_shape	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	408	<FixedShapeTensor as ExtensionType>::metadata	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	412	<FixedShapeTensor as ExtensionType>::serialize_metadata	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	416	<FixedShapeTensor as ExtensionType>::deserialize_metadata	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	433	<FixedShapeTensor as ExtensionType>::supports_data_type	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	449	<FixedShapeTensor as ExtensionType>::try_new	body
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	490	tests::valid	test
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	519	tests::logical_shape_follows_permutation	test
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	540	tests::shape_distinguishes_equal_sizes	test
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	553	tests::missing_name	test
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	565	tests::invalid_type	test
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	579	tests::missing_metadata	test
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	589	tests::invalid_metadata	test
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	609	tests::invalid_metadata_dimension_names	test
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	621	tests::invalid_metadata_permutations_len	test
+arrow-schema-60.2.0	src/extension/canonical/fixed_shape_tensor.rs	630	tests::invalid_metadata_permutations_values	test
+arrow-schema-60.2.0	src/extension/canonical/json.rs	39	<Empty as Serialize>::serialize	body
+arrow-schema-60.2.0	src/extension/canonical/json.rs	53	<EmptyVisitor as Visitor<'de>>::expecting	body
+arrow-schema-60.2.0	src/extension/canonical/json.rs	57	<EmptyVisitor as Visitor<'de>>::visit_seq	body
+arrow-schema-60.2.0	src/extension/canonical/json.rs	64	<EmptyVisitor as Visitor<'de>>::visit_map	body
+arrow-schema-60.2.0	src/extension/canonical/json.rs	74	<EmptyVisitor as Visitor<'de>>::visit_u64	body
+arrow-schema-60.2.0	src/extension/canonical/json.rs	81	<EmptyVisitor as Visitor<'de>>::visit_str	body
+arrow-schema-60.2.0	src/extension/canonical/json.rs	88	<EmptyVisitor as Visitor<'de>>::visit_bytes	body
+arrow-schema-60.2.0	src/extension/canonical/json.rs	99	<Empty as Deserialize<'de>>::deserialize	body
+arrow-schema-60.2.0	src/extension/canonical/json.rs	116	<Json as ExtensionType>::metadata	body
+arrow-schema-60.2.0	src/extension/canonical/json.rs	120	<Json as ExtensionType>::serialize_metadata	body
+arrow-schema-60.2.0	src/extension/canonical/json.rs	131	<Json as ExtensionType>::deserialize_metadata	body
+arrow-schema-60.2.0	src/extension/canonical/json.rs	149	<Json as ExtensionType>::supports_data_type	body
+arrow-schema-60.2.0	src/extension/canonical/json.rs	158	<Json as ExtensionType>::try_new	body
+arrow-schema-60.2.0	src/extension/canonical/json.rs	164	<Json as ExtensionType>::validate	body
+arrow-schema-60.2.0	src/extension/canonical/json.rs	181	tests::valid	test
+arrow-schema-60.2.0	src/extension/canonical/json.rs	217	tests::missing_name	test
+arrow-schema-60.2.0	src/extension/canonical/json.rs	225	tests::invalid_type	test
+arrow-schema-60.2.0	src/extension/canonical/json.rs	233	tests::invalid_metadata	test
+arrow-schema-60.2.0	src/extension/canonical/json.rs	245	tests::missing_metadata	test
+arrow-schema-60.2.0	src/extension/canonical/mod.rs	86	<CanonicalExtensionType as TryFrom<&Field>>::try_from	body
+arrow-schema-60.2.0	src/extension/canonical/mod.rs	122	<CanonicalExtensionType as From<FixedShapeTensor>>::from	body
+arrow-schema-60.2.0	src/extension/canonical/mod.rs	128	<CanonicalExtensionType as From<VariableShapeTensor>>::from	body
+arrow-schema-60.2.0	src/extension/canonical/mod.rs	134	<CanonicalExtensionType as From<Json>>::from	body
+arrow-schema-60.2.0	src/extension/canonical/mod.rs	140	<CanonicalExtensionType as From<Uuid>>::from	body
+arrow-schema-60.2.0	src/extension/canonical/mod.rs	146	<CanonicalExtensionType as From<Opaque>>::from	body
+arrow-schema-60.2.0	src/extension/canonical/mod.rs	152	<CanonicalExtensionType as From<Bool8>>::from	body
+arrow-schema-60.2.0	src/extension/canonical/mod.rs	158	<CanonicalExtensionType as From<TimestampWithOffset>>::from	body
+arrow-schema-60.2.0	src/extension/canonical/mod.rs	164	<CanonicalExtensionType as From<VariantType>>::from	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	33	Opaque::new	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	38	Opaque::type_name	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	43	Opaque::vendor_name	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	49	<Opaque as From<OpaqueMetadata>>::from	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	65	<OpaqueMetadata as Serialize>::serialize	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	87	<MetadataFieldVisitor as Visitor<'_>>::expecting	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	91	<MetadataFieldVisitor as Visitor<'_>>::visit_str	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	107	<MetadataField as Deserialize<'de>>::deserialize	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	120	<OpaqueMetadataVisitor as Visitor<'de>>::expecting	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	124	<OpaqueMetadataVisitor as Visitor<'de>>::visit_seq	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	140	<OpaqueMetadataVisitor as Visitor<'de>>::visit_map	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	177	<OpaqueMetadata as Deserialize<'de>>::deserialize	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	191	OpaqueMetadata::new	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	199	OpaqueMetadata::type_name	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	204	OpaqueMetadata::vendor_name	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	214	<Opaque as ExtensionType>::metadata	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	218	<Opaque as ExtensionType>::serialize_metadata	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	222	<Opaque as ExtensionType>::deserialize_metadata	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	239	<Opaque as ExtensionType>::supports_data_type	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	244	<Opaque as ExtensionType>::try_new	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	248	<Opaque as ExtensionType>::validate	body
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	265	tests::valid	test
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	280	tests::missing_name	test
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	290	tests::missing_metadata	test
+arrow-schema-60.2.0	src/extension/canonical/opaque.rs	300	tests::invalid_metadata	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	54	<TimestampWithOffset as ExtensionType>::metadata	body
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	58	<TimestampWithOffset as ExtensionType>::serialize_metadata	body
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	62	<TimestampWithOffset as ExtensionType>::deserialize_metadata	body
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	77	<TimestampWithOffset as ExtensionType>::supports_data_type	body
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	126	<TimestampWithOffset as ExtensionType>::try_new	body
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	130	<TimestampWithOffset as ExtensionType>::validate	body
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	148	tests::make_valid_field_primitive	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	163	tests::make_valid_field_dict_encoded	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	184	tests::make_valid_field_run_end_encoded	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	216	tests::valid_primitive_offsets	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	239	tests::valid_dict_encoded_offsets	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	275	tests::valid_run_end_encoded_offsets	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	303	tests::missing_name	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	313	tests::invalid_type_top_level	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	321	tests::invalid_type_struct_field_count	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	331	tests::invalid_type_wrong_timestamp_type	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	343	tests::invalid_type_wrong_offset_type	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	359	tests::invalid_type_wrong_offset_key_dict_encoded	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	379	tests::invalid_type_wrong_offset_value_dict_encoded	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	399	tests::invalid_type_wrong_run_ends_run_end_encoded	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	430	tests::invalid_type_wrong_values_run_end_encoded	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	461	tests::invalid_type_nullable_timestamp	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	477	tests::invalid_type_nullable_offset	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	493	tests::invalid_type_no_timezone	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	509	tests::invalid_type_wrong_timezone	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	522	tests::no_metadata	test
+arrow-schema-60.2.0	src/extension/canonical/timestamp_with_offset.rs	529	tests::empty_metadata	test
+arrow-schema-60.2.0	src/extension/canonical/uuid.rs	32	<Uuid as ExtensionType>::metadata	body
+arrow-schema-60.2.0	src/extension/canonical/uuid.rs	36	<Uuid as ExtensionType>::serialize_metadata	body
+arrow-schema-60.2.0	src/extension/canonical/uuid.rs	40	<Uuid as ExtensionType>::deserialize_metadata	body
+arrow-schema-60.2.0	src/extension/canonical/uuid.rs	55	<Uuid as ExtensionType>::supports_data_type	body
+arrow-schema-60.2.0	src/extension/canonical/uuid.rs	64	<Uuid as ExtensionType>::try_new	body
+arrow-schema-60.2.0	src/extension/canonical/uuid.rs	68	<Uuid as ExtensionType>::validate	body
+arrow-schema-60.2.0	src/extension/canonical/uuid.rs	85	tests::valid	test
+arrow-schema-60.2.0	src/extension/canonical/uuid.rs	99	tests::missing_name	test
+arrow-schema-60.2.0	src/extension/canonical/uuid.rs	106	tests::invalid_type	test
+arrow-schema-60.2.0	src/extension/canonical/uuid.rs	112	tests::with_metadata	test
+arrow-schema-60.2.0	src/extension/canonical/uuid.rs	121	tests::empty_metadata_string_is_treated_as_none	test
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	80	VariableShapeTensor::try_new	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	102	VariableShapeTensor::value_type	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	107	VariableShapeTensor::dimensions	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	113	VariableShapeTensor::dimension_names	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	119	VariableShapeTensor::permutations	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	126	VariableShapeTensor::uniform_shapes	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	146	<VariableShapeTensorMetadata as Serialize>::serialize	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	171	<MetadataFieldVisitor as Visitor<'_>>::expecting	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	175	<MetadataFieldVisitor as Visitor<'_>>::visit_str	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	192	<MetadataField as Deserialize<'de>>::deserialize	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	205	<VariableShapeTensorMetadataVisitor as Visitor<'de>>::expecting	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	209	<VariableShapeTensorMetadataVisitor as Visitor<'de>>::visit_seq	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	229	<VariableShapeTensorMetadataVisitor as Visitor<'de>>::visit_map	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	269	<VariableShapeTensorMetadata as Deserialize<'de>>::deserialize	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	288	VariableShapeTensorMetadata::try_new	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	347	VariableShapeTensorMetadata::dimension_names	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	353	VariableShapeTensorMetadata::permutations	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	360	VariableShapeTensorMetadata::uniform_shapes	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	370	<VariableShapeTensor as ExtensionType>::metadata	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	374	<VariableShapeTensor as ExtensionType>::serialize_metadata	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	378	<VariableShapeTensor as ExtensionType>::deserialize_metadata	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	395	<VariableShapeTensor as ExtensionType>::supports_data_type	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	426	<VariableShapeTensor as ExtensionType>::try_new	body
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	480	tests::valid	test
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	520	tests::missing_name	test
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	544	tests::invalid_type	test
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	569	tests::missing_metadata	test
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	593	tests::invalid_metadata	test
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	625	tests::invalid_metadata_dimension_names	test
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	640	tests::invalid_metadata_permutations_len	test
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	648	tests::invalid_metadata_permutations_values	test
+arrow-schema-60.2.0	src/extension/canonical/variable_shape_tensor.rs	657	tests::invalid_metadata_uniform_shapes	test
+arrow-schema-60.2.0	src/extension/canonical/variant.rs	42	<VariantType as ExtensionType>::metadata	body
+arrow-schema-60.2.0	src/extension/canonical/variant.rs	46	<VariantType as ExtensionType>::serialize_metadata	body
+arrow-schema-60.2.0	src/extension/canonical/variant.rs	50	<VariantType as ExtensionType>::deserialize_metadata	body
+arrow-schema-60.2.0	src/extension/canonical/variant.rs	54	<VariantType as ExtensionType>::supports_data_type	body
+arrow-schema-60.2.0	src/extension/canonical/variant.rs	100	<VariantType as ExtensionType>::try_new	body
+arrow-schema-60.2.0	src/extension/canonical/variant.rs	105	<VariantType as ExtensionType>::validate	body
+arrow-schema-60.2.0	src/extension/canonical/variant.rs	117	tests::storage	test
+arrow-schema-60.2.0	src/extension/canonical/variant.rs	121	tests::metadata	test
+arrow-schema-60.2.0	src/extension/canonical/variant.rs	125	tests::value	test
+arrow-schema-60.2.0	src/extension/canonical/variant.rs	129	tests::typed_value	test
+arrow-schema-60.2.0	src/extension/canonical/variant.rs	134	tests::variant_type_canonical_extension	test
+arrow-schema-60.2.0	src/extension/canonical/variant.rs	148	tests::variant_type_accepts_valid_storage	test
+arrow-schema-60.2.0	src/extension/canonical/variant.rs	179	tests::variant_type_rejects_invalid_storage	test
+arrow-schema-60.2.0	src/extension/mod.rs	209	ExtensionType::metadata	trait
+arrow-schema-60.2.0	src/extension/mod.rs	221	ExtensionType::serialize_metadata	trait
+arrow-schema-60.2.0	src/extension/mod.rs	233	ExtensionType::deserialize_metadata	trait
+arrow-schema-60.2.0	src/extension/mod.rs	237	ExtensionType::supports_data_type	trait
+arrow-schema-60.2.0	src/extension/mod.rs	244	ExtensionType::try_new	trait
+arrow-schema-60.2.0	src/extension/mod.rs	251	ExtensionType::validate	body
+arrow-schema-60.2.0	src/extension/mod.rs	270	ExtensionType::try_new_from_field_metadata	body
+arrow-schema-60.2.0	src/ffi.rs	94	release_schema	body
+arrow-schema-60.2.0	src/ffi.rs	128	FFI_ArrowSchema::try_new	body
+arrow-schema-60.2.0	src/ffi.rs	175	FFI_ArrowSchema::with_name	body
+arrow-schema-60.2.0	src/ffi.rs	188	FFI_ArrowSchema::with_flags	body
+arrow-schema-60.2.0	src/ffi.rs	203	FFI_ArrowSchema::with_metadata	body
+arrow-schema-60.2.0	src/ffi.rs	274	FFI_ArrowSchema::from_raw	body
+arrow-schema-60.2.0	src/ffi.rs	279	FFI_ArrowSchema::empty	body
+arrow-schema-60.2.0	src/ffi.rs	294	FFI_ArrowSchema::release	body
+arrow-schema-60.2.0	src/ffi.rs	299	FFI_ArrowSchema::private_data	body
+arrow-schema-60.2.0	src/ffi.rs	314	FFI_ArrowSchema::set_release	body
+arrow-schema-60.2.0	src/ffi.rs	328	FFI_ArrowSchema::set_private_data	body
+arrow-schema-60.2.0	src/ffi.rs	337	FFI_ArrowSchema::format	body
+arrow-schema-60.2.0	src/ffi.rs	350	FFI_ArrowSchema::name	body
+arrow-schema-60.2.0	src/ffi.rs	364	FFI_ArrowSchema::flags	body
+arrow-schema-60.2.0	src/ffi.rs	375	FFI_ArrowSchema::child	body
+arrow-schema-60.2.0	src/ffi.rs	381	FFI_ArrowSchema::children	body
+arrow-schema-60.2.0	src/ffi.rs	387	FFI_ArrowSchema::nullable	body
+arrow-schema-60.2.0	src/ffi.rs	395	FFI_ArrowSchema::dictionary	body
+arrow-schema-60.2.0	src/ffi.rs	404	FFI_ArrowSchema::map_keys_sorted	body
+arrow-schema-60.2.0	src/ffi.rs	409	FFI_ArrowSchema::dictionary_ordered	body
+arrow-schema-60.2.0	src/ffi.rs	414	FFI_ArrowSchema::metadata	body
+arrow-schema-60.2.0	src/ffi.rs	423	FFI_ArrowSchema::metadata::next_four_bytes	body
+arrow-schema-60.2.0	src/ffi.rs	438	FFI_ArrowSchema::metadata::next_n_bytes	body
+arrow-schema-60.2.0	src/ffi.rs	446	FFI_ArrowSchema::metadata::checked_length	body
+arrow-schema-60.2.0	src/ffi.rs	475	<FFI_ArrowSchema as Drop>::drop	body
+arrow-schema-60.2.0	src/ffi.rs	492	<DataType as TryFrom<&FFI_ArrowSchema>>::try_from	body
+arrow-schema-60.2.0	src/ffi.rs	709	<Field as TryFrom<&FFI_ArrowSchema>>::try_from	body
+arrow-schema-60.2.0	src/ffi.rs	721	<Schema as TryFrom<&FFI_ArrowSchema>>::try_from	body
+arrow-schema-60.2.0	src/ffi.rs	738	<FFI_ArrowSchema as TryFrom<&DataType>>::try_from	body
+arrow-schema-60.2.0	src/ffi.rs	779	get_format_string	body
+arrow-schema-60.2.0	src/ffi.rs	860	<FFI_ArrowSchema as TryFrom<&FieldRef>>::try_from	body
+arrow-schema-60.2.0	src/ffi.rs	868	<FFI_ArrowSchema as TryFrom<&Field>>::try_from	body
+arrow-schema-60.2.0	src/ffi.rs	894	<FFI_ArrowSchema as TryFrom<&Schema>>::try_from	body
+arrow-schema-60.2.0	src/ffi.rs	905	<FFI_ArrowSchema as TryFrom<DataType>>::try_from	body
+arrow-schema-60.2.0	src/ffi.rs	913	<FFI_ArrowSchema as TryFrom<Field>>::try_from	body
+arrow-schema-60.2.0	src/ffi.rs	921	<FFI_ArrowSchema as TryFrom<Schema>>::try_from	body
+arrow-schema-60.2.0	src/ffi.rs	932	tests::round_trip_type	test
+arrow-schema-60.2.0	src/ffi.rs	938	tests::round_trip_field	test
+arrow-schema-60.2.0	src/ffi.rs	944	tests::round_trip_schema	test
+arrow-schema-60.2.0	src/ffi.rs	951	tests::test_try_new_with_interior_nul_byte	test
+arrow-schema-60.2.0	src/ffi.rs	960	tests::test_type	test
+arrow-schema-60.2.0	src/ffi.rs	1011	tests::test_field	test
+arrow-schema-60.2.0	src/ffi.rs	1017	tests::test_schema	test
+arrow-schema-60.2.0	src/ffi.rs	1043	tests::test_map_keys_sorted	test
+arrow-schema-60.2.0	src/ffi.rs	1062	tests::map_type	test
+arrow-schema-60.2.0	src/ffi.rs	1075	tests::test_map_keys_sorted_field	test
+arrow-schema-60.2.0	src/ffi.rs	1088	tests::test_map_keys_sorted_nested	test
+arrow-schema-60.2.0	src/ffi.rs	1113	tests::test_dictionary_ordered	test
+arrow-schema-60.2.0	src/ffi.rs	1132	tests::test_set_field_metadata	test
+arrow-schema-60.2.0	src/ffi.rs	1158	tests::test_name_with_null_byte	test
+arrow-schema-60.2.0	src/ffi.rs	1164	tests::test_import_field_with_null_name	test
+arrow-schema-60.2.0	src/ffi.rs	1182	tests::wrapping_release	test
+arrow-schema-60.2.0	src/ffi.rs	1195	tests::test_wrap_release_callback	test
+arrow-schema-60.2.0	src/field.rs	50	<Field as std::fmt::Debug>::fmt	body
+arrow-schema-60.2.0	src/field.rs	95	<Field as PartialEq>::eq	body
+arrow-schema-60.2.0	src/field.rs	106	<Field as PartialOrd>::partial_cmp	body
+arrow-schema-60.2.0	src/field.rs	112	<Field as Ord>::cmp	body
+arrow-schema-60.2.0	src/field.rs	122	<Field as Hash>::hash	body
+arrow-schema-60.2.0	src/field.rs	132	<Field as AsRef<Field>>::as_ref	body
+arrow-schema-60.2.0	src/field.rs	168	Field::new	body
+arrow-schema-60.2.0	src/field.rs	194	Field::new_list_field	body
+arrow-schema-60.2.0	src/field.rs	203	Field::new_dict	body
+arrow-schema-60.2.0	src/field.rs	228	Field::new_dictionary	body
+arrow-schema-60.2.0	src/field.rs	247	Field::new_struct	body
+arrow-schema-60.2.0	src/field.rs	256	Field::new_list	body
+arrow-schema-60.2.0	src/field.rs	265	Field::new_large_list	body
+arrow-schema-60.2.0	src/field.rs	279	Field::new_fixed_size_list	body
+arrow-schema-60.2.0	src/field.rs	296	Field::new_map	body
+arrow-schema-60.2.0	src/field.rs	328	Field::new_union	body
+arrow-schema-60.2.0	src/field.rs	347	Field::set_metadata	body
+arrow-schema-60.2.0	src/field.rs	352	Field::with_metadata	body
+arrow-schema-60.2.0	src/field.rs	359	Field::metadata	body
+arrow-schema-60.2.0	src/field.rs	365	Field::metadata_mut	body
+arrow-schema-60.2.0	src/field.rs	371	Field::name	body
+arrow-schema-60.2.0	src/field.rs	377	Field::set_name	body
+arrow-schema-60.2.0	src/field.rs	390	Field::with_name	body
+arrow-schema-60.2.0	src/field.rs	397	Field::data_type	body
+arrow-schema-60.2.0	src/field.rs	411	Field::set_data_type	body
+arrow-schema-60.2.0	src/field.rs	424	Field::with_data_type	body
+arrow-schema-60.2.0	src/field.rs	447	Field::extension_type_name	body
+arrow-schema-60.2.0	src/field.rs	471	Field::extension_type_metadata	body
+arrow-schema-60.2.0	src/field.rs	486	Field::has_valid_extension_type	body
+arrow-schema-60.2.0	src/field.rs	545	Field::try_extension_type	body
+arrow-schema-60.2.0	src/field.rs	556	Field::extension_type	body
+arrow-schema-60.2.0	src/field.rs	573	Field::try_with_extension_type	body
+arrow-schema-60.2.0	src/field.rs	601	Field::with_extension_type	body
+arrow-schema-60.2.0	src/field.rs	616	Field::try_canonical_extension_type	body
+arrow-schema-60.2.0	src/field.rs	624	Field::is_nullable	body
+arrow-schema-60.2.0	src/field.rs	638	Field::set_nullable	body
+arrow-schema-60.2.0	src/field.rs	651	Field::with_nullable	body
+arrow-schema-60.2.0	src/field.rs	658	Field::fields	body
+arrow-schema-60.2.0	src/field.rs	665	Field::_fields	body
+arrow-schema-60.2.0	src/field.rs	688	Field::fields_with_dict_id	body
+arrow-schema-60.2.0	src/field.rs	705	Field::dict_id	body
+arrow-schema-60.2.0	src/field.rs	728	Field::dict_is_ordered	body
+arrow-schema-60.2.0	src/field.rs	740	Field::with_dict_is_ordered	body
+arrow-schema-60.2.0	src/field.rs	761	Field::try_merge	body
+arrow-schema-60.2.0	src/field.rs	923	Field::contains	body
+arrow-schema-60.2.0	src/field.rs	938	Field::size	body
+arrow-schema-60.2.0	src/field.rs	952	<Field as std::fmt::Display>::fmt	body
+arrow-schema-60.2.0	src/field.rs	998	test::<TestExtensionType as ExtensionType>::metadata	test
+arrow-schema-60.2.0	src/field.rs	1002	test::<TestExtensionType as ExtensionType>::serialize_metadata	test
+arrow-schema-60.2.0	src/field.rs	1006	test::<TestExtensionType as ExtensionType>::deserialize_metadata	test
+arrow-schema-60.2.0	src/field.rs	1014	test::<TestExtensionType as ExtensionType>::supports_data_type	test
+arrow-schema-60.2.0	src/field.rs	1018	test::<TestExtensionType as ExtensionType>::try_new	test
+arrow-schema-60.2.0	src/field.rs	1024	test::test_has_valid_extension_type	test
+arrow-schema-60.2.0	src/field.rs	1047	test::test_new_with_string	test
+arrow-schema-60.2.0	src/field.rs	1054	test::test_new_dict_with_string	test
+arrow-schema-60.2.0	src/field.rs	1063	test::test_debug_format_field	test
+arrow-schema-60.2.0	src/field.rs	1080	test::test_merge_union_modes	test
+arrow-schema-60.2.0	src/field.rs	1120	test::test_merge_incompatible_types	test
+arrow-schema-60.2.0	src/field.rs	1133	test::test_merge_with_null	test
+arrow-schema-60.2.0	src/field.rs	1148	test::test_merge_with_nested_null	test
+arrow-schema-60.2.0	src/field.rs	1235	test::test_fields_with_dict_id	test
+arrow-schema-60.2.0	src/field.rs	1291	test::get_field_hash	test
+arrow-schema-60.2.0	src/field.rs	1298	test::test_field_comparison_case	test
+arrow-schema-60.2.0	src/field.rs	1334	test::test_field_comparison_metadata	test
+arrow-schema-60.2.0	src/field.rs	1355	test::test_field_as_ref	test
+arrow-schema-60.2.0	src/field.rs	1360	test::test_field_as_ref::accept_ref	test
+arrow-schema-60.2.0	src/field.rs	1371	test::test_field_as_ref::accept_refs	test
+arrow-schema-60.2.0	src/field.rs	1384	test::test_contains_reflexivity	test
+arrow-schema-60.2.0	src/field.rs	1394	test::test_contains_transitivity	test
+arrow-schema-60.2.0	src/field.rs	1422	test::test_contains_nullable	test
+arrow-schema-60.2.0	src/field.rs	1430	test::test_contains_must_have_same_fields	test
+arrow-schema-60.2.0	src/field.rs	1516	test::assert_binary_serde_round_trip	test
+arrow-schema-60.2.0	src/field.rs	1524	test::test_field_without_metadata_serde	test
+arrow-schema-60.2.0	src/field.rs	1531	test::test_field_with_empty_metadata_serde	test
+arrow-schema-60.2.0	src/field.rs	1539	test::test_field_with_nonempty_metadata_serde	test
+arrow-schema-60.2.0	src/field.rs	1548	test::test_merge_compound_with_null	test
+arrow-schema-60.2.0	src/fields.rs	50	<Fields as std::fmt::Debug>::fmt	body
+arrow-schema-60.2.0	src/fields.rs	57	Fields::empty	body
+arrow-schema-60.2.0	src/fields.rs	62	Fields::size	body
+arrow-schema-60.2.0	src/fields.rs	69	Fields::find	body
+arrow-schema-60.2.0	src/fields.rs	79	Fields::contains	body
+arrow-schema-60.2.0	src/fields.rs	126	Fields::filter_leaves	body
+arrow-schema-60.2.0	src/fields.rs	135	Fields::try_filter_leaves	body
+arrow-schema-60.2.0	src/fields.rs	139	Fields::try_filter_leaves::filter_field	body
+arrow-schema-60.2.0	src/fields.rs	257	<Fields as Default>::default	body
+arrow-schema-60.2.0	src/fields.rs	263	<Fields as FromIterator<Field>>::from_iter	body
+arrow-schema-60.2.0	src/fields.rs	269	<Fields as FromIterator<FieldRef>>::from_iter	body
+arrow-schema-60.2.0	src/fields.rs	275	<Fields as From<Vec<Field>>>::from	body
+arrow-schema-60.2.0	src/fields.rs	281	<Fields as From<Vec<FieldRef>>>::from	body
+arrow-schema-60.2.0	src/fields.rs	287	<Fields as From<&[FieldRef]>>::from	body
+arrow-schema-60.2.0	src/fields.rs	293	<Fields as From<[FieldRef; N]>>::from	body
+arrow-schema-60.2.0	src/fields.rs	301	<Fields as Deref>::deref	body
+arrow-schema-60.2.0	src/fields.rs	310	<&'a Fields as IntoIterator>::into_iter	body
+arrow-schema-60.2.0	src/fields.rs	329	<UnionFields as serde::Deserialize<'de>>::deserialize	body
+arrow-schema-60.2.0	src/fields.rs	340	<UnionFields as std::fmt::Debug>::fmt	body
+arrow-schema-60.2.0	src/fields.rs	356	<UnionFields as std::ops::Index<usize>>::index	body
+arrow-schema-60.2.0	src/fields.rs	363	UnionFields::empty	body
+arrow-schema-60.2.0	src/fields.rs	404	UnionFields::try_new	body
+arrow-schema-60.2.0	src/fields.rs	481	UnionFields::from_fields	body
+arrow-schema-60.2.0	src/fields.rs	531	UnionFields::try_from_fields	body
+arrow-schema-60.2.0	src/fields.rs	552	UnionFields::size	body
+arrow-schema-60.2.0	src/fields.rs	559	UnionFields::len	body
+arrow-schema-60.2.0	src/fields.rs	564	UnionFields::is_empty	body
+arrow-schema-60.2.0	src/fields.rs	569	UnionFields::iter	body
+arrow-schema-60.2.0	src/fields.rs	594	UnionFields::get	body
+arrow-schema-60.2.0	src/fields.rs	600	UnionFields::find_by_type_id	body
+arrow-schema-60.2.0	src/fields.rs	606	UnionFields::find_by_field	body
+arrow-schema-60.2.0	src/fields.rs	613	UnionFields::try_merge	body
+arrow-schema-60.2.0	src/fields.rs	660	<UnionFields as FromIterator<(i8, FieldRef)>>::from_iter	body
+arrow-schema-60.2.0	src/fields.rs	673	tests::test_filter	test
+arrow-schema-60.2.0	src/fields.rs	821	tests::test_filter_list_view	test
+arrow-schema-60.2.0	src/fields.rs	891	tests::test_union_fields_try_new_valid	test
+arrow-schema-60.2.0	src/fields.rs	910	tests::test_union_fields_try_new_empty	test
+arrow-schema-60.2.0	src/fields.rs	917	tests::test_union_fields_try_new_duplicate_type_id	test
+arrow-schema-60.2.0	src/fields.rs	934	tests::test_union_fields_try_new_duplicate_field	test
+arrow-schema-60.2.0	src/fields.rs	941	tests::test_union_fields_try_new_more_type_ids	test
+arrow-schema-60.2.0	src/fields.rs	958	tests::test_union_fields_try_new_more_fields	test
+arrow-schema-60.2.0	src/fields.rs	976	tests::test_union_fields_try_new_negative_type_ids	test
+arrow-schema-60.2.0	src/fields.rs	995	tests::test_union_fields_try_new_complex_types	test
+arrow-schema-60.2.0	src/fields.rs	1024	tests::test_union_fields_try_new_single_field	test
+arrow-schema-60.2.0	src/fields.rs	1036	tests::test_union_fields_try_from_fields_empty	test
+arrow-schema-60.2.0	src/fields.rs	1043	tests::test_union_fields_try_from_fields_single	test
+arrow-schema-60.2.0	src/fields.rs	1052	tests::test_union_fields_try_from_fields_too_many	test
+arrow-schema-60.2.0	src/fields.rs	1066	tests::test_union_fields_try_from_fields_max_valid	test
+arrow-schema-60.2.0	src/fields.rs	1079	tests::test_union_fields_try_from_fields_over_max	test
+arrow-schema-60.2.0	src/fields.rs	1089	tests::test_union_fields_try_from_fields_complex_types	test
+arrow-schema-60.2.0	src/fields.rs	1118	tests::test_union_fields_from_iter_should_validate	test
+arrow-schema-60.2.0	src/fields.rs	1128	tests::test_union_fields_serde_round_trip	test
+arrow-schema-60.2.0	src/fields.rs	1144	tests::test_union_fields_deserialize_should_validate	test
+arrow-schema-60.2.0	src/lib.rs	89	<SortOptions as Display>::fmt	body
+arrow-schema-60.2.0	src/lib.rs	106	SortOptions::new	body
+arrow-schema-60.2.0	src/lib.rs	116	SortOptions::desc	body
+arrow-schema-60.2.0	src/lib.rs	124	SortOptions::asc	body
+arrow-schema-60.2.0	src/lib.rs	132	SortOptions::nulls_first	body
+arrow-schema-60.2.0	src/lib.rs	140	SortOptions::nulls_last	body
+arrow-schema-60.2.0	src/lib.rs	146	SortOptions::with_descending	body
+arrow-schema-60.2.0	src/lib.rs	152	SortOptions::with_nulls_first	body
+arrow-schema-60.2.0	src/lib.rs	159	<SortOptions as Default>::default	body
+arrow-schema-60.2.0	src/lib.rs	173	<SortOptions as ops::Not>::not	body
+arrow-schema-60.2.0	src/lib.rs	182	test_overloaded_not_sort_options	test
+arrow-schema-60.2.0	src/metadata.rs	48	Metadata::new	body
+arrow-schema-60.2.0	src/metadata.rs	53	Metadata::len	body
+arrow-schema-60.2.0	src/metadata.rs	58	Metadata::is_empty	body
+arrow-schema-60.2.0	src/metadata.rs	63	Metadata::get	body
+arrow-schema-60.2.0	src/metadata.rs	68	Metadata::contains_key	body
+arrow-schema-60.2.0	src/metadata.rs	77	Metadata::insert	body
+arrow-schema-60.2.0	src/metadata.rs	92	Metadata::with	body
+arrow-schema-60.2.0	src/metadata.rs	101	Metadata::remove	body
+arrow-schema-60.2.0	src/metadata.rs	114	Metadata::clear	body
+arrow-schema-60.2.0	src/metadata.rs	122	Metadata::as_arc	body
+arrow-schema-60.2.0	src/metadata.rs	130	Metadata::into_arc	body
+arrow-schema-60.2.0	src/metadata.rs	135	Metadata::iter	body
+arrow-schema-60.2.0	src/metadata.rs	144	Metadata::keys	body
+arrow-schema-60.2.0	src/metadata.rs	149	Metadata::values	body
+arrow-schema-60.2.0	src/metadata.rs	159	Metadata::retain	body
+arrow-schema-60.2.0	src/metadata.rs	176	<Metadata as fmt::Debug>::fmt	body
+arrow-schema-60.2.0	src/metadata.rs	184	<Metadata as Index<&str>>::index	body
+arrow-schema-60.2.0	src/metadata.rs	191	<Metadata as From<BTreeMap<String, String>>>::from	body
+arrow-schema-60.2.0	src/metadata.rs	201	<Metadata as From<HashMap<String, String>>>::from	body
+arrow-schema-60.2.0	src/metadata.rs	207	<Metadata as From<Arc<BTreeMap<String, String>>>>::from	body
+arrow-schema-60.2.0	src/metadata.rs	217	<Metadata as From<[(K, V); N]>>::from	body
+arrow-schema-60.2.0	src/metadata.rs	223	<BTreeMap<String, String> as From<Metadata>>::from	body
+arrow-schema-60.2.0	src/metadata.rs	232	<HashMap<String, String> as From<Metadata>>::from	body
+arrow-schema-60.2.0	src/metadata.rs	238	<HashMap<String, String> as From<&Metadata>>::from	body
+arrow-schema-60.2.0	src/metadata.rs	247	<Metadata as FromIterator<(K, V)>>::from_iter	body
+arrow-schema-60.2.0	src/metadata.rs	256	<Metadata as Extend<(K, V)>>::extend	body
+arrow-schema-60.2.0	src/metadata.rs	272	<&'a Metadata as IntoIterator>::into_iter	body
+arrow-schema-60.2.0	src/metadata.rs	281	<Metadata as IntoIterator>::into_iter	body
+arrow-schema-60.2.0	src/metadata.rs	287	<Metadata as PartialEq<HashMap<String, String>>>::eq	body
+arrow-schema-60.2.0	src/metadata.rs	296	<Metadata as PartialEq<BTreeMap<String, String>>>::eq	body
+arrow-schema-60.2.0	src/metadata.rs	307	serde_impl::<Metadata as serde_core::Serialize>::serialize	body
+arrow-schema-60.2.0	src/metadata.rs	318	serde_impl::<Metadata as serde_core::Deserialize<'de>>::deserialize	body
+arrow-schema-60.2.0	src/metadata.rs	331	tests::test_empty	test
+arrow-schema-60.2.0	src/metadata.rs	352	tests::test_insert_get_remove	test
+arrow-schema-60.2.0	src/metadata.rs	374	tests::test_clear	test
+arrow-schema-60.2.0	src/metadata.rs	383	tests::test_index_panics	test
+arrow-schema-60.2.0	src/metadata.rs	389	tests::test_copy_on_write	test
+arrow-schema-60.2.0	src/metadata.rs	423	tests::test_deterministic_iteration_order	test
+arrow-schema-60.2.0	src/metadata.rs	432	tests::test_eq_with_std_maps	test
+arrow-schema-60.2.0	src/metadata.rs	451	tests::test_extend	test
+arrow-schema-60.2.0	src/metadata.rs	463	tests::test_as_arc_into_arc	test
+arrow-schema-60.2.0	src/metadata.rs	487	tests::test_debug	test
+arrow-schema-60.2.0	src/metadata.rs	494	tests::test_retain	test
+arrow-schema-60.2.0	src/metadata.rs	505	tests::test_retain_empty	test
+arrow-schema-60.2.0	src/metadata.rs	512	tests::test_retain_all_removed	test
+arrow-schema-60.2.0	src/metadata.rs	520	tests::test_retain_copy_on_write	test
+arrow-schema-60.2.0	src/metadata.rs	540	tests::test_serde_round_trip	test
+arrow-schema-60.2.0	src/metadata.rs	550	tests::test_serde_matches_std_map_format	test
+arrow-schema-60.2.0	src/schema.rs	61	SchemaBuilder::new	body
+arrow-schema-60.2.0	src/schema.rs	66	SchemaBuilder::with_capacity	body
+arrow-schema-60.2.0	src/schema.rs	74	SchemaBuilder::push	body
+arrow-schema-60.2.0	src/schema.rs	83	SchemaBuilder::remove	body
+arrow-schema-60.2.0	src/schema.rs	92	SchemaBuilder::field	body
+arrow-schema-60.2.0	src/schema.rs	120	SchemaBuilder::field_mut	body
+arrow-schema-60.2.0	src/schema.rs	125	SchemaBuilder::metadata	body
+arrow-schema-60.2.0	src/schema.rs	130	SchemaBuilder::metadata_mut	body
+arrow-schema-60.2.0	src/schema.rs	135	SchemaBuilder::reverse	body
+arrow-schema-60.2.0	src/schema.rs	142	SchemaBuilder::try_merge	body
+arrow-schema-60.2.0	src/schema.rs	161	SchemaBuilder::finish	body
+arrow-schema-60.2.0	src/schema.rs	209	SchemaBuilder::project	body
+arrow-schema-60.2.0	src/schema.rs	236	<SchemaBuilder as From<&Fields>>::from	body
+arrow-schema-60.2.0	src/schema.rs	245	<SchemaBuilder as From<Fields>>::from	body
+arrow-schema-60.2.0	src/schema.rs	254	<SchemaBuilder as From<&Schema>>::from	body
+arrow-schema-60.2.0	src/schema.rs	260	<SchemaBuilder as From<Schema>>::from	body
+arrow-schema-60.2.0	src/schema.rs	269	<SchemaBuilder as Extend<FieldRef>>::extend	body
+arrow-schema-60.2.0	src/schema.rs	279	<SchemaBuilder as Extend<Field>>::extend	body
+arrow-schema-60.2.0	src/schema.rs	306	Schema::empty	body
+arrow-schema-60.2.0	src/schema.rs	324	Schema::new	body
+arrow-schema-60.2.0	src/schema.rs	341	Schema::new_with_metadata	body
+arrow-schema-60.2.0	src/schema.rs	349	Schema::with_metadata	body
+arrow-schema-60.2.0	src/schema.rs	356	Schema::project	body
+arrow-schema-60.2.0	src/schema.rs	400	Schema::try_merge	body
+arrow-schema-60.2.0	src/schema.rs	428	Schema::fields	body
+arrow-schema-60.2.0	src/schema.rs	469	Schema::flattened_fields	body
+arrow-schema-60.2.0	src/schema.rs	479	Schema::field	body
+arrow-schema-60.2.0	src/schema.rs	484	Schema::field_with_name	body
+arrow-schema-60.2.0	src/schema.rs	494	Schema::fields_with_dict_id	body
+arrow-schema-60.2.0	src/schema.rs	503	Schema::index_of	body
+arrow-schema-60.2.0	src/schema.rs	515	Schema::metadata	body
+arrow-schema-60.2.0	src/schema.rs	562	Schema::normalize	body
+arrow-schema-60.2.0	src/schema.rs	604	Schema::column_with_name	body
+arrow-schema-60.2.0	src/schema.rs	615	Schema::contains	body
+arrow-schema-60.2.0	src/schema.rs	626	<Schema as fmt::Display>::fmt	body
+arrow-schema-60.2.0	src/schema.rs	639	<Schema as AsRef<Schema>>::as_ref	body
+arrow-schema-60.2.0	src/schema.rs	654	tests::test_schema_as_ref	test
+arrow-schema-60.2.0	src/schema.rs	655	tests::test_schema_as_ref::accept_ref	test
+arrow-schema-60.2.0	src/schema.rs	673	tests::test_ser_de_metadata	test
+arrow-schema-60.2.0	src/schema.rs	695	tests::test_projection	test
+arrow-schema-60.2.0	src/schema.rs	715	tests::test_oob_projection	test
+arrow-schema-60.2.0	src/schema.rs	738	tests::test_schema_contains	test
+arrow-schema-60.2.0	src/schema.rs	768	tests::schema_equality	test
+arrow-schema-60.2.0	src/schema.rs	807	tests::create_schema_string	test
+arrow-schema-60.2.0	src/schema.rs	819	tests::schema_field_accessors	test
+arrow-schema-60.2.0	src/schema.rs	859	tests::schema_index_of	test
+arrow-schema-60.2.0	src/schema.rs	867	tests::normalize_simple	test
+arrow-schema-60.2.0	src/schema.rs	912	tests::normalize_nested	test
+arrow-schema-60.2.0	src/schema.rs	966	tests::normalize_list	test
+arrow-schema-60.2.0	src/schema.rs	1126	tests::normalize_deep_nested	test
+arrow-schema-60.2.0	src/schema.rs	1241	tests::normalize_dictionary	test
+arrow-schema-60.2.0	src/schema.rs	1274	tests::schema_field_with_name	test
+arrow-schema-60.2.0	src/schema.rs	1288	tests::schema_field_with_dict_id	test
+arrow-schema-60.2.0	src/schema.rs	1304	tests::person_schema	test
+arrow-schema-60.2.0	src/schema.rs	1333	tests::test_try_merge_field_with_metadata	test
+arrow-schema-60.2.0	src/schema.rs	1380	tests::test_schema_merge	test
+arrow-schema-60.2.0	src/schema.rs	1522	tests::test_schema_builder_change_field	test
+arrow-schema-60.2.0	src/schema.rs	1537	tests::test_schema_builder_reverse	test
+arrow-schema-60.2.0	src/schema.rs	1552	tests::test_schema_builder_metadata	test
+arrow-schema-60.2.0	src/schema.rs	1566	tests::test_schema_builder_project	test
+arrow-schema-60.2.0	src/schema.rs	1594	tests::test_schema_builder_project_errors	test

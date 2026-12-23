@@ -1,0 +1,296 @@
+crate	path	line	function	kind
+arrow-row-60.2.0	src/fixed.rs	15	FromSlice::from_slice	trait
+arrow-row-60.2.0	src/fixed.rs	20	<[u8; N] as FromSlice>::from_slice	body
+arrow-row-60.2.0	src/fixed.rs	36	FixedLengthEncoding::encode	trait
+arrow-row-60.2.0	src/fixed.rs	38	FixedLengthEncoding::decode	trait
+arrow-row-60.2.0	src/fixed.rs	44	<bool as FixedLengthEncoding>::encode	body
+arrow-row-60.2.0	src/fixed.rs	48	<bool as FixedLengthEncoding>::decode	body
+arrow-row-60.2.0	src/fixed.rs	105	<f16 as FixedLengthEncoding>::encode	body
+arrow-row-60.2.0	src/fixed.rs	112	<f16 as FixedLengthEncoding>::decode	body
+arrow-row-60.2.0	src/fixed.rs	122	<f32 as FixedLengthEncoding>::encode	body
+arrow-row-60.2.0	src/fixed.rs	129	<f32 as FixedLengthEncoding>::decode	body
+arrow-row-60.2.0	src/fixed.rs	139	<f64 as FixedLengthEncoding>::encode	body
+arrow-row-60.2.0	src/fixed.rs	146	<f64 as FixedLengthEncoding>::decode	body
+arrow-row-60.2.0	src/fixed.rs	156	<IntervalDayTime as FixedLengthEncoding>::encode	body
+arrow-row-60.2.0	src/fixed.rs	163	<IntervalDayTime as FixedLengthEncoding>::decode	body
+arrow-row-60.2.0	src/fixed.rs	174	<IntervalMonthDayNano as FixedLengthEncoding>::encode	body
+arrow-row-60.2.0	src/fixed.rs	182	<IntervalMonthDayNano as FixedLengthEncoding>::decode	body
+arrow-row-60.2.0	src/fixed.rs	192	encoded_len	body
+arrow-row-60.2.0	src/fixed.rs	204	encode	body
+arrow-row-60.2.0	src/fixed.rs	233	encode_not_null	body
+arrow-row-60.2.0	src/fixed.rs	260	encode_boolean	body
+arrow-row-60.2.0	src/fixed.rs	289	encode_boolean_not_null	body
+arrow-row-60.2.0	src/fixed.rs	312	encode_fixed_size_binary	body
+arrow-row-60.2.0	src/fixed.rs	339	split_off	body
+arrow-row-60.2.0	src/fixed.rs	346	try_decode_bool	body
+arrow-row-60.2.0	src/fixed.rs	407	try_decode_nulls	body
+arrow-row-60.2.0	src/fixed.rs	416	try_decode_primitive	body
+arrow-row-60.2.0	src/fixed.rs	446	try_decode_fixed_size_binary	body
+arrow-row-60.2.0	src/lib.rs	600	compute_list_view_bounds	body
+arrow-row-60.2.0	src/lib.rs	639	Codec::new	body
+arrow-row-60.2.0	src/lib.rs	770	Codec::encoder	body
+arrow-row-60.2.0	src/lib.rs	905	Codec::size	body
+arrow-row-60.2.0	src/lib.rs	961	SortField::new	body
+arrow-row-60.2.0	src/lib.rs	966	SortField::new_with_options	body
+arrow-row-60.2.0	src/lib.rs	973	SortField::size	body
+arrow-row-60.2.0	src/lib.rs	980	RowConverter::new	body
+arrow-row-60.2.0	src/lib.rs	995	RowConverter::supports_fields	body
+arrow-row-60.2.0	src/lib.rs	999	RowConverter::supports_datatype	body
+arrow-row-60.2.0	src/lib.rs	1026	RowConverter::convert_columns	body
+arrow-row-60.2.0	src/lib.rs	1063	RowConverter::append	body
+arrow-row-60.2.0	src/lib.rs	1135	RowConverter::convert_rows	body
+arrow-row-60.2.0	src/lib.rs	1199	RowConverter::empty_rows	body
+arrow-row-60.2.0	src/lib.rs	1239	RowConverter::from_binary	body
+arrow-row-60.2.0	src/lib.rs	1264	RowConverter::convert_raw	body
+arrow-row-60.2.0	src/lib.rs	1277	RowConverter::parser	body
+arrow-row-60.2.0	src/lib.rs	1285	RowConverter::parser_skip_utf8_validation	body
+arrow-row-60.2.0	src/lib.rs	1292	RowConverter::size	body
+arrow-row-60.2.0	src/lib.rs	1307	RowParser::new	body
+arrow-row-60.2.0	src/lib.rs	1319	RowParser::with_skip_utf8_validate	body
+arrow-row-60.2.0	src/lib.rs	1332	RowParser::parse	body
+arrow-row-60.2.0	src/lib.rs	1371	Rows::push	body
+arrow-row-60.2.0	src/lib.rs	1382	Rows::reserve	body
+arrow-row-60.2.0	src/lib.rs	1392	Rows::row	body
+arrow-row-60.2.0	src/lib.rs	1397	Rows::checked_row_end	body
+arrow-row-60.2.0	src/lib.rs	1407	Rows::row_unchecked	body
+arrow-row-60.2.0	src/lib.rs	1419	Rows::row_len	body
+arrow-row-60.2.0	src/lib.rs	1426	Rows::lengths	body
+arrow-row-60.2.0	src/lib.rs	1431	Rows::clear	body
+arrow-row-60.2.0	src/lib.rs	1437	Rows::num_rows	body
+arrow-row-60.2.0	src/lib.rs	1442	Rows::iter	body
+arrow-row-60.2.0	src/lib.rs	1449	Rows::size	body
+arrow-row-60.2.0	src/lib.rs	1485	Rows::try_into_binary	body
+arrow-row-60.2.0	src/lib.rs	1510	<&'a Rows as IntoIterator>::into_iter	body
+arrow-row-60.2.0	src/lib.rs	1530	<RowsIter<'a> as Iterator>::next	body
+arrow-row-60.2.0	src/lib.rs	1541	<RowsIter<'a> as Iterator>::size_hint	body
+arrow-row-60.2.0	src/lib.rs	1546	<RowsIter<'a> as Iterator>::count	body
+arrow-row-60.2.0	src/lib.rs	1554	<RowsIter<'a> as Iterator>::nth	body
+arrow-row-60.2.0	src/lib.rs	1575	<RowsIter<'a> as Iterator>::last	body
+arrow-row-60.2.0	src/lib.rs	1590	<RowsIter<'_> as ExactSizeIterator>::len	body
+arrow-row-60.2.0	src/lib.rs	1596	<RowsIter<'_> as DoubleEndedIterator>::next_back	body
+arrow-row-60.2.0	src/lib.rs	1609	<RowsIter<'_> as DoubleEndedIterator>::nth_back	body
+arrow-row-60.2.0	src/lib.rs	1647	Row<'a>::owned	body
+arrow-row-60.2.0	src/lib.rs	1655	Row<'a>::data	body
+arrow-row-60.2.0	src/lib.rs	1664	<Row<'_> as PartialEq>::eq	body
+arrow-row-60.2.0	src/lib.rs	1673	<Row<'_> as PartialOrd>::partial_cmp	body
+arrow-row-60.2.0	src/lib.rs	1680	<Row<'_> as Ord>::cmp	body
+arrow-row-60.2.0	src/lib.rs	1687	<Row<'_> as Hash>::hash	body
+arrow-row-60.2.0	src/lib.rs	1694	<Row<'_> as AsRef<[u8]>>::as_ref	body
+arrow-row-60.2.0	src/lib.rs	1712	OwnedRow::row	body
+arrow-row-60.2.0	src/lib.rs	1724	<OwnedRow as PartialEq>::eq	body
+arrow-row-60.2.0	src/lib.rs	1733	<OwnedRow as PartialOrd>::partial_cmp	body
+arrow-row-60.2.0	src/lib.rs	1740	<OwnedRow as Ord>::cmp	body
+arrow-row-60.2.0	src/lib.rs	1747	<OwnedRow as Hash>::hash	body
+arrow-row-60.2.0	src/lib.rs	1754	<OwnedRow as AsRef<[u8]>>::as_ref	body
+arrow-row-60.2.0	src/lib.rs	1761	null_sentinel	body
+arrow-row-60.2.0	src/lib.rs	1780	LengthTracker::new	body
+arrow-row-60.2.0	src/lib.rs	1788	LengthTracker::push_fixed	body
+arrow-row-60.2.0	src/lib.rs	1796	LengthTracker::push_variable	body
+arrow-row-60.2.0	src/lib.rs	1815	LengthTracker::materialized	body
+arrow-row-60.2.0	src/lib.rs	1846	LengthTracker::extend_offsets	body
+arrow-row-60.2.0	src/lib.rs	1872	row_lengths	body
+arrow-row-60.2.0	src/lib.rs	2031	push_generic_byte_array_lengths	body
+arrow-row-60.2.0	src/lib.rs	2055	push_byte_view_array_lengths	body
+arrow-row-60.2.0	src/lib.rs	2083	encode_column	body
+arrow-row-60.2.0	src/lib.rs	2157	encode_column::struct_encode_helper	body
+arrow-row-60.2.0	src/lib.rs	2279	encode_dictionary_values	body
+arrow-row-60.2.0	src/lib.rs	2297	gather_dictionary_values	body
+arrow-row-60.2.0	src/lib.rs	2324	gather_dictionary_byte_values	body
+arrow-row-60.2.0	src/lib.rs	2365	gather_dictionary_values_generic	body
+arrow-row-60.2.0	src/lib.rs	2377	encode_dictionary_rows	body
+arrow-row-60.2.0	src/lib.rs	2406	decode_column	body
+arrow-row-60.2.0	src/lib.rs	2650	tests::all_sort_options	test
+arrow-row-60.2.0	src/lib.rs	2672	tests::test_fixed_width	test
+arrow-row-60.2.0	src/lib.rs	2734	tests::test_roundtrip	test
+arrow-row-60.2.0	src/lib.rs	2748	tests::test_zero_width_fixed_size_binary_roundtrip	test
+arrow-row-60.2.0	src/lib.rs	2768	tests::test_zero_width_fixed_size_list_roundtrip	test
+arrow-row-60.2.0	src/lib.rs	2795	tests::test_decimal32	test
+arrow-row-60.2.0	src/lib.rs	2825	tests::test_decimal64	test
+arrow-row-60.2.0	src/lib.rs	2855	tests::test_decimal128	test
+arrow-row-60.2.0	src/lib.rs	2885	tests::test_decimal256	test
+arrow-row-60.2.0	src/lib.rs	2917	tests::test_bool	test
+arrow-row-60.2.0	src/lib.rs	2945	tests::test_timezone	test
+arrow-row-60.2.0	src/lib.rs	2980	tests::test_null_encoding	test
+arrow-row-60.2.0	src/lib.rs	2990	tests::test_variable_width	test
+arrow-row-60.2.0	src/lib.rs	3074	tests::dictionary_eq	test
+arrow-row-60.2.0	src/lib.rs	3086	tests::test_string_dictionary	test
+arrow-row-60.2.0	src/lib.rs	3160	tests::test_struct	test
+arrow-row-60.2.0	src/lib.rs	3204	tests::test_dictionary_in_struct	test
+arrow-row-60.2.0	src/lib.rs	3267	tests::test_dictionary_in_struct_empty	test
+arrow-row-60.2.0	src/lib.rs	3295	tests::test_list_of_string_dictionary	test
+arrow-row-60.2.0	src/lib.rs	3375	tests::test_primitive_dictionary	test
+arrow-row-60.2.0	src/lib.rs	3404	tests::test_dictionary_nulls	test
+arrow-row-60.2.0	src/lib.rs	3429	tests::test_sparse_dictionary_values	test
+arrow-row-60.2.0	src/lib.rs	3462	tests::test_gather_dictionary_byte_values	test
+arrow-row-60.2.0	src/lib.rs	3478	tests::test_gather_dictionary_generic_values	test
+arrow-row-60.2.0	src/lib.rs	3489	tests::test_sparse_binary_dictionary_with_null_values	test
+arrow-row-60.2.0	src/lib.rs	3516	tests::test_sparse_dictionary_gather_overflow_falls_back	test
+arrow-row-60.2.0	src/lib.rs	3542	tests::test_from_binary_shared_buffer	test
+arrow-row-60.2.0	src/lib.rs	3556	tests::test_invalid_utf8	test
+arrow-row-60.2.0	src/lib.rs	3571	tests::test_invalid_utf8_array	test
+arrow-row-60.2.0	src/lib.rs	3585	tests::test_invalid_empty	test
+arrow-row-60.2.0	src/lib.rs	3597	tests::test_invalid_empty_array	test
+arrow-row-60.2.0	src/lib.rs	3609	tests::test_invalid_truncated	test
+arrow-row-60.2.0	src/lib.rs	3621	tests::test_invalid_truncated_array	test
+arrow-row-60.2.0	src/lib.rs	3633	tests::test_different_converter	test
+arrow-row-60.2.0	src/lib.rs	3642	tests::test_single_list	test
+arrow-row-60.2.0	src/lib.rs	3756	tests::test_nested_list	test
+arrow-row-60.2.0	src/lib.rs	3861	tests::test_list	test
+arrow-row-60.2.0	src/lib.rs	3867	tests::test_large_list	test
+arrow-row-60.2.0	src/lib.rs	3872	tests::test_single_list_view	test
+arrow-row-60.2.0	src/lib.rs	3999	tests::test_nested_list_view	test
+arrow-row-60.2.0	src/lib.rs	4153	tests::test_list_view	test
+arrow-row-60.2.0	src/lib.rs	4159	tests::test_large_list_view	test
+arrow-row-60.2.0	src/lib.rs	4164	tests::test_list_view_with_shared_values	test
+arrow-row-60.2.0	src/lib.rs	4260	tests::test_list_view_shared_values	test
+arrow-row-60.2.0	src/lib.rs	4265	tests::test_large_list_view_shared_values	test
+arrow-row-60.2.0	src/lib.rs	4270	tests::test_fixed_size_list	test
+arrow-row-60.2.0	src/lib.rs	4393	tests::test_two_fixed_size_lists	test
+arrow-row-60.2.0	src/lib.rs	4451	tests::test_fixed_size_list_with_variable_width_content	test
+arrow-row-60.2.0	src/lib.rs	4569	tests::test_single_map	test
+arrow-row-60.2.0	src/lib.rs	4641	tests::two_maps_with_different_keys_order_should_sort_by_entry_order	test
+arrow-row-60.2.0	src/lib.rs	4669	tests::test_nested_map	test
+arrow-row-60.2.0	src/lib.rs	4749	tests::test_single_map_with_non_nullable_values	test
+arrow-row-60.2.0	src/lib.rs	4791	tests::test_single_map_with_non_nullable_map_but_with_nullable_values	test
+arrow-row-60.2.0	src/lib.rs	4834	tests::test_map_all_nulls	test
+arrow-row-60.2.0	src/lib.rs	4867	tests::test_map_all_empty	test
+arrow-row-60.2.0	src/lib.rs	4891	tests::test_map_empty_array	test
+arrow-row-60.2.0	src/lib.rs	4907	tests::generate_primitive_array	test
+arrow-row-60.2.0	src/lib.rs	4921	tests::generate_all_unique_primitive_array	test
+arrow-row-60.2.0	src/lib.rs	4950	tests::generate_boolean_array	test
+arrow-row-60.2.0	src/lib.rs	4956	tests::generate_strings	test
+arrow-row-60.2.0	src/lib.rs	4972	tests::generate_string_view	test
+arrow-row-60.2.0	src/lib.rs	4984	tests::generate_byte_view	test
+arrow-row-60.2.0	src/lib.rs	4996	tests::generate_fixed_stringview_column	test
+arrow-row-60.2.0	src/lib.rs	5024	tests::generate_dictionary	test
+arrow-row-60.2.0	src/lib.rs	5057	tests::generate_fixed_size_binary	test
+arrow-row-60.2.0	src/lib.rs	5079	tests::generate_struct	test
+arrow-row-60.2.0	src/lib.rs	5091	tests::generate_list	test
+arrow-row-60.2.0	src/lib.rs	5103	tests::generate_list_view	test
+arrow-row-60.2.0	src/lib.rs	5140	tests::generate_map	test
+arrow-row-60.2.0	src/lib.rs	5198	tests::assert_valid_map	test
+arrow-row-60.2.0	src/lib.rs	5218	tests::generate_nulls	test
+arrow-row-60.2.0	src/lib.rs	5224	tests::change_underlying_null_values_for_primitive	test
+arrow-row-60.2.0	src/lib.rs	5245	tests::change_underline_null_values_for_byte_array	test
+arrow-row-60.2.0	src/lib.rs	5276	tests::change_underline_null_values_for_list_array	test
+arrow-row-60.2.0	src/lib.rs	5316	tests::change_underline_null_values_for_map_array	test
+arrow-row-60.2.0	src/lib.rs	5365	tests::change_underline_null_values	test
+arrow-row-60.2.0	src/lib.rs	5404	tests::generate_column	test
+arrow-row-60.2.0	src/lib.rs	5481	tests::print_row	test
+arrow-row-60.2.0	src/lib.rs	5496	tests::print_col_types	test
+arrow-row-60.2.0	src/lib.rs	5518	tests::fuzz_test	test
+arrow-row-60.2.0	src/lib.rs	5664	tests::replace_array_nulls	test
+arrow-row-60.2.0	src/lib.rs	5676	tests::assert_same_rows_when_changing_input_underlying_null_values	test
+arrow-row-60.2.0	src/lib.rs	5707	tests::test_clear	test
+arrow-row-60.2.0	src/lib.rs	5736	tests::test_append_codec_dictionary_binary	test
+arrow-row-60.2.0	src/lib.rs	5766	tests::test_list_prefix	test
+arrow-row-60.2.0	src/lib.rs	5778	tests::test_utf8_validation_doesnt_affect_values_buffer_size	test
+arrow-row-60.2.0	src/lib.rs	5779	tests::test_utf8_validation_doesnt_affect_values_buffer_size::assert_values_buffer_lens	test
+arrow-row-60.2.0	src/lib.rs	5835	tests::test_sparse_union	test
+arrow-row-60.2.0	src/lib.rs	5876	tests::test_sparse_union_with_nulls	test
+arrow-row-60.2.0	src/lib.rs	5922	tests::test_dense_union	test
+arrow-row-60.2.0	src/lib.rs	5965	tests::test_dense_union_type_ids_not_below_field_count	test
+arrow-row-60.2.0	src/lib.rs	5998	tests::test_dense_union_with_nulls	test
+arrow-row-60.2.0	src/lib.rs	6045	tests::test_union_ordering	test
+arrow-row-60.2.0	src/lib.rs	6101	tests::test_row_converter_roundtrip_with_many_union_columns	test
+arrow-row-60.2.0	src/lib.rs	6189	tests::test_row_converter_roundtrip_with_one_union_column	test
+arrow-row-60.2.0	src/lib.rs	6239	tests::test_row_converter_roundtrip_with_non_default_union_type_ids	test
+arrow-row-60.2.0	src/lib.rs	6290	tests::rows_size_should_count_for_capacity	test
+arrow-row-60.2.0	src/lib.rs	6333	tests::test_struct_no_child_fields	test
+arrow-row-60.2.0	src/lib.rs	6334	tests::test_struct_no_child_fields::run_test	test
+arrow-row-60.2.0	src/lib.rs	6355	tests::reserve_should_increase_capacity_to_the_requested_size	test
+arrow-row-60.2.0	src/lib.rs	6389	tests::empty_rows_should_return_empty_lengths_iterator	test
+arrow-row-60.2.0	src/lib.rs	6399	tests::row_should_panic_on_overflowing_index	test
+arrow-row-60.2.0	src/lib.rs	6408	tests::row_len_should_panic_on_overflowing_index	test
+arrow-row-60.2.0	src/lib.rs	6416	tests::test_nested_null_list	test
+arrow-row-60.2.0	src/lib.rs	6435	tests::test_double_nested_null_list	test
+arrow-row-60.2.0	src/lib.rs	6462	tests::test_large_list_null	test
+arrow-row-60.2.0	src/lib.rs	6481	tests::test_fixed_size_list_null	test
+arrow-row-60.2.0	src/lib.rs	6500	tests::test_fixed_size_list_of_dictionaries_round_trips	test
+arrow-row-60.2.0	src/lib.rs	6555	tests::test_list_null_variations	test
+arrow-row-60.2.0	src/lib.rs	6612	tests::test_list_null_descending	test
+arrow-row-60.2.0	src/lib.rs	6633	tests::test_struct_with_null_field	test
+arrow-row-60.2.0	src/lib.rs	6660	tests::test_nested_struct_with_null	test
+arrow-row-60.2.0	src/lib.rs	6693	tests::test_map_null_variations	test
+arrow-row-60.2.0	src/lib.rs	6806	tests::test_map_null_descending	test
+arrow-row-60.2.0	src/lib.rs	6845	tests::test_map_null_all_empty	test
+arrow-row-60.2.0	src/lib.rs	6886	tests::test_nested_map_null	test
+arrow-row-60.2.0	src/lib.rs	6969	tests::test_list_of_map_null	test
+arrow-row-60.2.0	src/lib.rs	7019	tests::test_map_of_list_null	test
+arrow-row-60.2.0	src/lib.rs	7070	tests::empty_row_iter_next_back	test
+arrow-row-60.2.0	src/lib.rs	7082	tests::test_row_parser_skip_utf8_validation_roundtrip	test
+arrow-row-60.2.0	src/lib.rs	7099	tests::row_iter_next_back	test
+arrow-row-60.2.0	src/lib.rs	7132	tests::get_rows_iterator_cases	test
+arrow-row-60.2.0	src/lib.rs	7146	tests::setup_and_assert	test
+arrow-row-60.2.0	src/lib.rs	7176	tests::RowsIteratorOp::get_value	test
+arrow-row-60.2.0	src/lib.rs	7183	tests::assert_rows_iterator_cases	test
+arrow-row-60.2.0	src/lib.rs	7316	tests::assert_rows_iterator_count	test
+arrow-row-60.2.0	src/lib.rs	7323	tests::assert_rows_iterator_count::<CountOp as RowsIteratorOp>::get_value	test
+arrow-row-60.2.0	src/lib.rs	7334	tests::assert_rows_iterator_last	test
+arrow-row-60.2.0	src/lib.rs	7341	tests::assert_rows_iterator_last::<LastOp as RowsIteratorOp>::get_value	test
+arrow-row-60.2.0	src/lib.rs	7352	tests::assert_rows_iterator_nth_0	test
+arrow-row-60.2.0	src/lib.rs	7359	tests::assert_rows_iterator_nth_0::<NthOp<BACK> as RowsIteratorOp>::get_value	test
+arrow-row-60.2.0	src/lib.rs	7371	tests::assert_rows_iterator_nth_1	test
+arrow-row-60.2.0	src/lib.rs	7378	tests::assert_rows_iterator_nth_1::<NthOp<BACK> as RowsIteratorOp>::get_value	test
+arrow-row-60.2.0	src/lib.rs	7390	tests::assert_rows_iterator_nth_after_end	test
+arrow-row-60.2.0	src/lib.rs	7401	tests::assert_rows_iterator_nth_after_end::<NthOp<BACK> as RowsIteratorOp>::get_value	test
+arrow-row-60.2.0	src/lib.rs	7417	tests::assert_rows_iterator_nth_len	test
+arrow-row-60.2.0	src/lib.rs	7428	tests::assert_rows_iterator_nth_len::<NthOp<BACK> as RowsIteratorOp>::get_value	test
+arrow-row-60.2.0	src/lib.rs	7444	tests::assert_rows_iterator_nth_last	test
+arrow-row-60.2.0	src/lib.rs	7455	tests::assert_rows_iterator_nth_last::<NthOp<BACK> as RowsIteratorOp>::get_value	test
+arrow-row-60.2.0	src/lib.rs	7471	tests::assert_rows_iterator_nth_and_reuse	test
+arrow-row-60.2.0	src/lib.rs	7511	tests::assert_rows_iterator_nth_back_and_reuse	test
+arrow-row-60.2.0	src/list.rs	19	GenericListArrayOrMap::offsets	trait
+arrow-row-60.2.0	src/list.rs	21	GenericListArrayOrMap::from_parts_unchecked	trait
+arrow-row-60.2.0	src/list.rs	34	<GenericListArray<O> as GenericListArrayOrMap>::offsets	body
+arrow-row-60.2.0	src/list.rs	38	<GenericListArray<O> as GenericListArrayOrMap>::from_parts_unchecked	body
+arrow-row-60.2.0	src/list.rs	66	<MapArray as GenericListArrayOrMap>::offsets	body
+arrow-row-60.2.0	src/list.rs	70	<MapArray as GenericListArrayOrMap>::from_parts_unchecked	body
+arrow-row-60.2.0	src/list.rs	108	compute_lengths	body
+arrow-row-60.2.0	src/list.rs	130	encode	body
+arrow-row-60.2.0	src/list.rs	154	encode_one	body
+arrow-row-60.2.0	src/list.rs	180	decode	body
+arrow-row-60.2.0	src/list.rs	305	compute_lengths_fixed_size_list	body
+arrow-row-60.2.0	src/list.rs	326	encode_fixed_size_list	body
+arrow-row-60.2.0	src/list.rs	364	decode_fixed_size_list	body
+arrow-row-60.2.0	src/list.rs	434	list_like_element_encoded_len	body
+arrow-row-60.2.0	src/list.rs	448	compute_lengths_list_view	body
+arrow-row-60.2.0	src/list.rs	476	encode_list_view	body
+arrow-row-60.2.0	src/list.rs	513	decode_list_view	body
+arrow-row-60.2.0	src/run.rs	12	compute_lengths	body
+arrow-row-60.2.0	src/run.rs	38	encode	body
+arrow-row-60.2.0	src/run.rs	74	decode	body
+arrow-row-60.2.0	src/run.rs	152	tests::assert_roundtrip	test
+arrow-row-60.2.0	src/run.rs	202	tests::test_run_end_encoded_supports_datatype	test
+arrow-row-60.2.0	src/run.rs	219	tests::test_run_end_encoded_round_trip_int16_int64s	test
+arrow-row-60.2.0	src/run.rs	232	tests::test_run_end_encoded_round_trip_int32_int64s	test
+arrow-row-60.2.0	src/run.rs	245	tests::test_run_end_encoded_round_trip_int64_int64s	test
+arrow-row-60.2.0	src/run.rs	258	tests::test_run_end_encoded_round_trip_strings	test
+arrow-row-60.2.0	src/run.rs	267	tests::test_run_end_encoded_round_trip_strings_with_nulls	test
+arrow-row-60.2.0	src/run.rs	278	tests::test_run_end_encoded_ascending_descending_round_trip	test
+arrow-row-60.2.0	src/run.rs	314	tests::test_run_end_encoded_sort_configurations_basic	test
+arrow-row-60.2.0	src/run.rs	343	tests::test_run_end_encoded_nulls_first_last_configurations	test
+arrow-row-60.2.0	src/run.rs	415	tests::test_run_end_encoded_row_consumption	test
+arrow-row-60.2.0	src/run.rs	463	tests::test_run_end_encoded_sorting_behavior	test
+arrow-row-60.2.0	src/run.rs	559	tests::test_run_end_encoded_null_sorting	test
+arrow-row-60.2.0	src/run.rs	635	tests::test_run_end_encoded_mixed_sorting	test
+arrow-row-60.2.0	src/run.rs	690	tests::test_run_end_encoded_empty	test
+arrow-row-60.2.0	src/run.rs	721	tests::test_run_end_encoded_round_trip_sliced	test
+arrow-row-60.2.0	src/variable.rs	41	padded_length	body
+arrow-row-60.2.0	src/variable.rs	50	non_null_padded_length	body
+arrow-row-60.2.0	src/variable.rs	62	decode_nulls_sentinel	body
+arrow-row-60.2.0	src/variable.rs	85	encode	body
+arrow-row-60.2.0	src/variable.rs	97	encode_generic_byte_array	body
+arrow-row-60.2.0	src/variable.rs	138	encode_null	body
+arrow-row-60.2.0	src/variable.rs	143	encode_empty	body
+arrow-row-60.2.0	src/variable.rs	152	encode_null_value	body
+arrow-row-60.2.0	src/variable.rs	165	encode_one	body
+arrow-row-60.2.0	src/variable.rs	193	encode_blocks	body
+arrow-row-60.2.0	src/variable.rs	222	decode_blocks	body
+arrow-row-60.2.0	src/variable.rs	262	decoded_len	body
+arrow-row-60.2.0	src/variable.rs	269	decode_binary	body
+arrow-row-60.2.0	src/variable.rs	304	decode_binary_view_inner	body
+arrow-row-60.2.0	src/variable.rs	387	decode_binary_view	body
+arrow-row-60.2.0	src/variable.rs	399	decode_string	body
+arrow-row-60.2.0	src/variable.rs	425	decode_string_view	body
+arrow-row-60.2.0	src/variable.rs	438	decode_null_value	body

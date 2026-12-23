@@ -1,0 +1,1217 @@
+crate	path	line	function	kind
+arrow-ipc-60.2.0	src/compression.rs	34	IpcWriteContext::mut_fbb	body
+arrow-ipc-60.2.0	src/compression.rs	41	IpcWriteContext::set_reserve_scratch	body
+arrow-ipc-60.2.0	src/compression.rs	46	IpcWriteContext::reserve_scratch_with_capacity	body
+arrow-ipc-60.2.0	src/compression.rs	51	IpcWriteContext::scratch	body
+arrow-ipc-60.2.0	src/compression.rs	56	IpcWriteContext::zstd_compressor	body
+arrow-ipc-60.2.0	src/compression.rs	63	IpcWriteContext::lz4_compressor	body
+arrow-ipc-60.2.0	src/compression.rs	69	<IpcWriteContext as std::fmt::Debug>::fmt	body
+arrow-ipc-60.2.0	src/compression.rs	103	DecompressionContext::new	body
+arrow-ipc-60.2.0	src/compression.rs	108	DecompressionContext::zstd_decompressor	body
+arrow-ipc-60.2.0	src/compression.rs	117	<DecompressionContext as Default>::default	body
+arrow-ipc-60.2.0	src/compression.rs	126	<DecompressionContext as std::fmt::Debug>::fmt	body
+arrow-ipc-60.2.0	src/compression.rs	152	<CompressionCodec as TryFrom<CompressionType>>::try_from	body
+arrow-ipc-60.2.0	src/compression.rs	170	CompressionCodec::try_new_with_compression_level	body
+arrow-ipc-60.2.0	src/compression.rs	193	CompressionCodec::compress_to_vec	body
+arrow-ipc-60.2.0	src/compression.rs	230	CompressionCodec::decompress_to_buffer	body
+arrow-ipc-60.2.0	src/compression.rs	259	CompressionCodec::compress	body
+arrow-ipc-60.2.0	src/compression.rs	273	CompressionCodec::decompress	body
+arrow-ipc-60.2.0	src/compression.rs	304	Lz4Compressor::new	body
+arrow-ipc-60.2.0	src/compression.rs	316	Lz4Compressor::compress_to_buffer	body
+arrow-ipc-60.2.0	src/compression.rs	341	compress_lz4	body
+arrow-ipc-60.2.0	src/compression.rs	350	compress_lz4	body
+arrow-ipc-60.2.0	src/compression.rs	361	decompress_lz4	body
+arrow-ipc-60.2.0	src/compression.rs	380	decompress_lz4	body
+arrow-ipc-60.2.0	src/compression.rs	387	compress_zstd	body
+arrow-ipc-60.2.0	src/compression.rs	406	compress_zstd	body
+arrow-ipc-60.2.0	src/compression.rs	418	decompress_zstd	body
+arrow-ipc-60.2.0	src/compression.rs	449	decompress_zstd	body
+arrow-ipc-60.2.0	src/compression.rs	466	read_uncompressed_size	body
+arrow-ipc-60.2.0	src/compression.rs	480	tests::test_lz4_compression	test
+arrow-ipc-60.2.0	src/compression.rs	499	tests::test_lz4_decompression_rejects_output_exceeding_advertised_size	test
+arrow-ipc-60.2.0	src/compression.rs	519	tests::test_lz4_compression_multiple_frames	test
+arrow-ipc-60.2.0	src/compression.rs	540	tests::test_zstd_compression	test
+arrow-ipc-60.2.0	src/compression.rs	560	tests::test_decompression_beyond_prealloc	test
+arrow-ipc-60.2.0	src/compression.rs	580	tests::test_read_uncompressed_size_rejects_short_prefix	test
+arrow-ipc-60.2.0	src/compression.rs	593	tests::test_compress_to_vec_writes_8_byte_length_prefix	test
+arrow-ipc-60.2.0	src/convert.rs	58	<IpcSchemaEncoder<'_> as Default>::default	body
+arrow-ipc-60.2.0	src/convert.rs	65	IpcSchemaEncoder<'a>::new	body
+arrow-ipc-60.2.0	src/convert.rs	72	IpcSchemaEncoder<'a>::with_dictionary_tracker	body
+arrow-ipc-60.2.0	src/convert.rs	83	IpcSchemaEncoder<'a>::schema_to_fb	body
+arrow-ipc-60.2.0	src/convert.rs	94	IpcSchemaEncoder<'a>::schema_to_fb_offset	body
+arrow-ipc-60.2.0	src/convert.rs	119	metadata_to_fb	body
+arrow-ipc-60.2.0	src/convert.rs	140	schema_to_fb_offset	body
+arrow-ipc-60.2.0	src/convert.rs	152	<Field as From<crate::Field<'_>>>::from	body
+arrow-ipc-60.2.0	src/convert.rs	158	try_field_from	body
+arrow-ipc-60.2.0	src/convert.rs	190	fb_to_schema	body
+arrow-ipc-60.2.0	src/convert.rs	198	try_fb_to_schema	body
+arrow-ipc-60.2.0	src/convert.rs	235	try_schema_from_flatbuffer_bytes	body
+arrow-ipc-60.2.0	src/convert.rs	252	try_schema_from_ipc_buffer	body
+arrow-ipc-60.2.0	src/convert.rs	302	get_data_type	body
+arrow-ipc-60.2.0	src/convert.rs	309	get_data_type::type_err	body
+arrow-ipc-60.2.0	src/convert.rs	586	single_child	body
+arrow-ipc-60.2.0	src/convert.rs	605	build_field	body
+arrow-ipc-60.2.0	src/convert.rs	657	get_fb_field_type	body
+arrow-ipc-60.2.0	src/convert.rs	1014	get_fb_dictionary	body
+arrow-ipc-60.2.0	src/convert.rs	1063	<MessageBuffer as Debug>::fmt	body
+arrow-ipc-60.2.0	src/convert.rs	1070	MessageBuffer::try_new	body
+arrow-ipc-60.2.0	src/convert.rs	1081	MessageBuffer::as_ref	body
+arrow-ipc-60.2.0	src/convert.rs	1094	tests::schema_bytes_without_fields	test
+arrow-ipc-60.2.0	src/convert.rs	1104	tests::assert_single_field_schema_is_err	test
+arrow-ipc-60.2.0	src/convert.rs	1120	tests::try_fb_to_schema_missing_fields_is_err	test
+arrow-ipc-60.2.0	src/convert.rs	1129	tests::try_fb_to_schema_unknown_float_precision_is_err	test
+arrow-ipc-60.2.0	src/convert.rs	1149	tests::try_fb_to_schema_negative_fixed_size_binary_width_is_err	test
+arrow-ipc-60.2.0	src/convert.rs	1165	tests::try_fb_to_schema_type_none_is_err	test
+arrow-ipc-60.2.0	src/convert.rs	1178	tests::try_fb_to_schema_union_without_type_ids_too_many_fields_is_err	test
+arrow-ipc-60.2.0	src/convert.rs	1204	tests::convert_schema_round_trip	test
+arrow-ipc-60.2.0	src/convert.rs	1418	tests::schema_from_bytes	test
+arrow-ipc-60.2.0	src/gen/File.rs	20	<Block as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/File.rs	25	<Block as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/File.rs	38	<Block as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/File.rs	45	<&'a Block as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/File.rs	52	<Block as flatbuffers::Push>::push	generated
+arrow-ipc-60.2.0	src/gen/File.rs	62	<Block as flatbuffers::Push>::alignment	generated
+arrow-ipc-60.2.0	src/gen/File.rs	69	<Block as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/File.rs	80	Block::new	generated
+arrow-ipc-60.2.0	src/gen/File.rs	89	Block::offset	generated
+arrow-ipc-60.2.0	src/gen/File.rs	104	Block::set_offset	generated
+arrow-ipc-60.2.0	src/gen/File.rs	119	Block::metaDataLength	generated
+arrow-ipc-60.2.0	src/gen/File.rs	134	Block::set_metaDataLength	generated
+arrow-ipc-60.2.0	src/gen/File.rs	150	Block::bodyLength	generated
+arrow-ipc-60.2.0	src/gen/File.rs	165	Block::set_bodyLength	generated
+arrow-ipc-60.2.0	src/gen/File.rs	193	<Footer<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/File.rs	208	Footer<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/File.rs	212	Footer<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/File.rs	234	Footer<'a>::version	generated
+arrow-ipc-60.2.0	src/gen/File.rs	245	Footer<'a>::schema	generated
+arrow-ipc-60.2.0	src/gen/File.rs	255	Footer<'a>::dictionaries	generated
+arrow-ipc-60.2.0	src/gen/File.rs	268	Footer<'a>::recordBatches	generated
+arrow-ipc-60.2.0	src/gen/File.rs	282	Footer<'a>::custom_metadata	generated
+arrow-ipc-60.2.0	src/gen/File.rs	298	<Footer<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/File.rs	334	<FooterArgs<'a> as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/File.rs	351	FooterBuilder<'a, 'b, A>::add_version	generated
+arrow-ipc-60.2.0	src/gen/File.rs	356	FooterBuilder<'a, 'b, A>::add_schema	generated
+arrow-ipc-60.2.0	src/gen/File.rs	361	FooterBuilder<'a, 'b, A>::add_dictionaries	generated
+arrow-ipc-60.2.0	src/gen/File.rs	369	FooterBuilder<'a, 'b, A>::add_recordBatches	generated
+arrow-ipc-60.2.0	src/gen/File.rs	377	FooterBuilder<'a, 'b, A>::add_custom_metadata	generated
+arrow-ipc-60.2.0	src/gen/File.rs	389	FooterBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/File.rs	397	FooterBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/File.rs	404	<Footer<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/File.rs	421	root_as_footer	generated
+arrow-ipc-60.2.0	src/gen/File.rs	431	size_prefixed_root_as_footer	generated
+arrow-ipc-60.2.0	src/gen/File.rs	441	root_as_footer_with_opts	generated
+arrow-ipc-60.2.0	src/gen/File.rs	454	size_prefixed_root_as_footer_with_opts	generated
+arrow-ipc-60.2.0	src/gen/File.rs	464	root_as_footer_unchecked	generated
+arrow-ipc-60.2.0	src/gen/File.rs	471	size_prefixed_root_as_footer_unchecked	generated
+arrow-ipc-60.2.0	src/gen/File.rs	475	finish_footer_buffer	generated
+arrow-ipc-60.2.0	src/gen/File.rs	483	finish_size_prefixed_footer_buffer	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	51	CompressionType::variant_name	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	60	<CompressionType as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	71	<CompressionType as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	80	<CompressionType as flatbuffers::Push>::push	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	90	<CompressionType as flatbuffers::EndianScalar>::to_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	95	<CompressionType as flatbuffers::EndianScalar>::from_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	103	<CompressionType as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	154	BodyCompressionMethod::variant_name	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	162	<BodyCompressionMethod as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	173	<BodyCompressionMethod as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	182	<BodyCompressionMethod as flatbuffers::Push>::push	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	192	<BodyCompressionMethod as flatbuffers::EndianScalar>::to_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	197	<BodyCompressionMethod as flatbuffers::EndianScalar>::from_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	205	<BodyCompressionMethod as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	274	MessageHeader::variant_name	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	287	<MessageHeader as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	298	<MessageHeader as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	307	<MessageHeader as flatbuffers::Push>::push	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	317	<MessageHeader as flatbuffers::EndianScalar>::to_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	322	<MessageHeader as flatbuffers::EndianScalar>::from_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	330	<MessageHeader as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	356	<FieldNode as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	361	<FieldNode as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	373	<FieldNode as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	380	<&'a FieldNode as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	387	<FieldNode as flatbuffers::Push>::push	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	397	<FieldNode as flatbuffers::Push>::alignment	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	404	<FieldNode as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	415	FieldNode::new	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	424	FieldNode::length	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	439	FieldNode::set_length	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	456	FieldNode::null_count	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	471	FieldNode::set_null_count	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	499	<BodyCompression<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	511	BodyCompression<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	515	BodyCompression<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	528	BodyCompression<'a>::codec	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	540	BodyCompression<'a>::method	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	557	<BodyCompression<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	575	<BodyCompressionArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	589	BodyCompressionBuilder<'a, 'b, A>::add_codec	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	597	BodyCompressionBuilder<'a, 'b, A>::add_method	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	605	BodyCompressionBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	615	BodyCompressionBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	622	<BodyCompression<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	642	<RecordBatch<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	657	RecordBatch<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	661	RecordBatch<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	685	RecordBatch<'a>::length	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	697	RecordBatch<'a>::nodes	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	716	RecordBatch<'a>::buffers	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	730	RecordBatch<'a>::compression	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	757	RecordBatch<'a>::variadicBufferCounts	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	773	<RecordBatch<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	813	<RecordBatchArgs<'a> as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	830	RecordBatchBuilder<'a, 'b, A>::add_length	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	835	RecordBatchBuilder<'a, 'b, A>::add_nodes	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	840	RecordBatchBuilder<'a, 'b, A>::add_buffers	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	848	RecordBatchBuilder<'a, 'b, A>::add_compression	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	856	RecordBatchBuilder<'a, 'b, A>::add_variadicBufferCounts	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	866	RecordBatchBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	876	RecordBatchBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	883	<RecordBatch<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	909	<DictionaryBatch<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	922	DictionaryBatch<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	926	DictionaryBatch<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	940	DictionaryBatch<'a>::id	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	951	DictionaryBatch<'a>::data	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	964	DictionaryBatch<'a>::isDelta	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	978	<DictionaryBatch<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	998	<DictionaryBatchArgs<'a> as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1013	DictionaryBatchBuilder<'a, 'b, A>::add_id	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1017	DictionaryBatchBuilder<'a, 'b, A>::add_data	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1025	DictionaryBatchBuilder<'a, 'b, A>::add_isDelta	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1030	DictionaryBatchBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1040	DictionaryBatchBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1047	<DictionaryBatch<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1065	<Message<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1080	Message<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1084	Message<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1102	Message<'a>::version	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1113	Message<'a>::header_type	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1124	Message<'a>::header	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1137	Message<'a>::bodyLength	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1148	Message<'a>::custom_metadata	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1162	Message<'a>::header_as_schema	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1177	Message<'a>::header_as_dictionary_batch	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1192	Message<'a>::header_as_record_batch	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1207	Message<'a>::header_as_tensor	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1222	Message<'a>::header_as_sparse_tensor	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1238	<Message<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1299	<MessageArgs<'a> as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1316	MessageBuilder<'a, 'b, A>::add_version	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1321	MessageBuilder<'a, 'b, A>::add_header_type	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1329	MessageBuilder<'a, 'b, A>::add_header	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1334	MessageBuilder<'a, 'b, A>::add_bodyLength	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1339	MessageBuilder<'a, 'b, A>::add_custom_metadata	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1351	MessageBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1359	MessageBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1366	<Message<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1438	root_as_message	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1448	size_prefixed_root_as_message	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1460	root_as_message_with_opts	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1473	size_prefixed_root_as_message_with_opts	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1483	root_as_message_unchecked	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1490	size_prefixed_root_as_message_unchecked	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1494	finish_message_buffer	generated
+arrow-ipc-60.2.0	src/gen/Message.rs	1502	finish_size_prefixed_message_buffer	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	63	MetadataVersion::variant_name	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	75	<MetadataVersion as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	86	<MetadataVersion as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	95	<MetadataVersion as flatbuffers::Push>::push	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	105	<MetadataVersion as flatbuffers::EndianScalar>::to_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	110	<MetadataVersion as flatbuffers::EndianScalar>::from_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	118	<MetadataVersion as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	189	Feature::variant_name	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	199	<Feature as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	210	<Feature as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	219	<Feature as flatbuffers::Push>::push	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	229	<Feature as flatbuffers::EndianScalar>::to_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	234	<Feature as flatbuffers::EndianScalar>::from_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	242	<Feature as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	281	UnionMode::variant_name	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	290	<UnionMode as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	301	<UnionMode as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	310	<UnionMode as flatbuffers::Push>::push	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	320	<UnionMode as flatbuffers::EndianScalar>::to_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	325	<UnionMode as flatbuffers::EndianScalar>::from_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	333	<UnionMode as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	374	Precision::variant_name	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	384	<Precision as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	395	<Precision as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	404	<Precision as flatbuffers::Push>::push	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	414	<Precision as flatbuffers::EndianScalar>::to_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	419	<Precision as flatbuffers::EndianScalar>::from_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	427	<Precision as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	466	DateUnit::variant_name	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	475	<DateUnit as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	486	<DateUnit as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	495	<DateUnit as flatbuffers::Push>::push	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	505	<DateUnit as flatbuffers::EndianScalar>::to_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	510	<DateUnit as flatbuffers::EndianScalar>::from_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	518	<DateUnit as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	569	TimeUnit::variant_name	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	580	<TimeUnit as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	591	<TimeUnit as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	600	<TimeUnit as flatbuffers::Push>::push	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	610	<TimeUnit as flatbuffers::EndianScalar>::to_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	615	<TimeUnit as flatbuffers::EndianScalar>::from_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	623	<TimeUnit as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	684	IntervalUnit::variant_name	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	694	<IntervalUnit as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	705	<IntervalUnit as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	714	<IntervalUnit as flatbuffers::Push>::push	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	724	<IntervalUnit as flatbuffers::EndianScalar>::to_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	729	<IntervalUnit as flatbuffers::EndianScalar>::from_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	737	<IntervalUnit as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	860	Type::variant_name	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	894	<Type as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	905	<Type as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	914	<Type as flatbuffers::Push>::push	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	924	<Type as flatbuffers::EndianScalar>::to_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	929	<Type as flatbuffers::EndianScalar>::from_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	937	<Type as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	982	DictionaryKind::variant_name	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	990	<DictionaryKind as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1001	<DictionaryKind as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1010	<DictionaryKind as flatbuffers::Push>::push	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1020	<DictionaryKind as flatbuffers::EndianScalar>::to_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1025	<DictionaryKind as flatbuffers::EndianScalar>::from_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1033	<DictionaryKind as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1074	Endianness::variant_name	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1083	<Endianness as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1094	<Endianness as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1103	<Endianness as flatbuffers::Push>::push	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1113	<Endianness as flatbuffers::EndianScalar>::to_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1118	<Endianness as flatbuffers::EndianScalar>::from_little_endian	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1126	<Endianness as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1143	<Buffer as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1148	<Buffer as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1160	<Buffer as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1167	<&'a Buffer as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1174	<Buffer as flatbuffers::Push>::push	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1184	<Buffer as flatbuffers::Push>::alignment	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1191	<Buffer as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1202	Buffer::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1211	Buffer::offset	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1226	Buffer::set_offset	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1245	Buffer::length	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1260	Buffer::set_length	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1286	<Null<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1295	Null<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1299	Null<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1310	<Null<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1322	<NullArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1333	NullBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1341	NullBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1348	<Null<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1366	<Struct_<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1375	Struct_<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1379	Struct_<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1390	<Struct_<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1402	<Struct_Args as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1413	Struct_Builder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1421	Struct_Builder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1428	<Struct_<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1443	<List<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1452	List<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1456	List<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1467	<List<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1479	<ListArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1490	ListBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1498	ListBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1505	<List<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1522	<LargeList<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1531	LargeList<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1535	LargeList<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1546	<LargeList<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1558	<LargeListArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1569	LargeListBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1577	LargeListBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1584	<LargeList<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1602	<ListView<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1611	ListView<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1615	ListView<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1626	<ListView<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1638	<ListViewArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1649	ListViewBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1657	ListViewBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1664	<ListView<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1681	<LargeListView<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1690	LargeListView<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1694	LargeListView<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1705	<LargeListView<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1717	<LargeListViewArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1728	LargeListViewBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1738	LargeListViewBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1745	<LargeListView<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1760	<FixedSizeList<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1771	FixedSizeList<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1775	FixedSizeList<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1786	FixedSizeList<'a>::listSize	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1800	<FixedSizeList<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1816	<FixedSizeListArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1827	FixedSizeListBuilder<'a, 'b, A>::add_listSize	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1832	FixedSizeListBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1842	FixedSizeListBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1849	<FixedSizeList<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1890	<Map<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1901	Map<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1905	Map<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1916	Map<'a>::keysSorted	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1930	<Map<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1946	<MapArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1957	MapBuilder<'a, 'b, A>::add_keysSorted	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1962	MapBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1970	MapBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1977	<Map<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	1997	<Union<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2009	Union<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2013	Union<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2026	Union<'a>::mode	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2037	Union<'a>::typeIds	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2053	<Union<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2075	<UnionArgs<'a> as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2089	UnionBuilder<'a, 'b, A>::add_mode	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2094	UnionBuilder<'a, 'b, A>::add_typeIds	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2099	UnionBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2107	UnionBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2114	<Union<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2131	<Int<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2143	Int<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2147	Int<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2158	Int<'a>::bitWidth	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2165	Int<'a>::is_signed	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2179	<Int<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2197	<IntArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2211	IntBuilder<'a, 'b, A>::add_bitWidth	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2215	IntBuilder<'a, 'b, A>::add_is_signed	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2220	IntBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2228	IntBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2235	<Int<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2252	<FloatingPoint<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2263	FloatingPoint<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2267	FloatingPoint<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2277	FloatingPoint<'a>::precision	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2291	<FloatingPoint<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2307	<FloatingPointArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2320	FloatingPointBuilder<'a, 'b, A>::add_precision	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2325	FloatingPointBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2335	FloatingPointBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2342	<FloatingPoint<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2359	<Utf8<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2368	Utf8<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2372	Utf8<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2383	<Utf8<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2395	<Utf8Args as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2406	Utf8Builder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2414	Utf8Builder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2421	<Utf8<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2437	<Binary<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2446	Binary<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2450	Binary<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2461	<Binary<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2473	<BinaryArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2484	BinaryBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2492	BinaryBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2499	<Binary<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2516	<LargeUtf8<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2525	LargeUtf8<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2529	LargeUtf8<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2540	<LargeUtf8<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2552	<LargeUtf8Args as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2563	LargeUtf8Builder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2571	LargeUtf8Builder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2578	<LargeUtf8<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2595	<LargeBinary<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2604	LargeBinary<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2608	LargeBinary<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2619	<LargeBinary<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2631	<LargeBinaryArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2642	LargeBinaryBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2652	LargeBinaryBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2659	<LargeBinary<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2681	<Utf8View<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2690	Utf8View<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2694	Utf8View<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2705	<Utf8View<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2717	<Utf8ViewArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2728	Utf8ViewBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2736	Utf8ViewBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2743	<Utf8View<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2765	<BinaryView<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2774	BinaryView<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2778	BinaryView<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2789	<BinaryView<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2801	<BinaryViewArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2812	BinaryViewBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2822	BinaryViewBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2829	<BinaryView<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2844	<FixedSizeBinary<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2855	FixedSizeBinary<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2859	FixedSizeBinary<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2870	FixedSizeBinary<'a>::byteWidth	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2884	<FixedSizeBinary<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2900	<FixedSizeBinaryArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2911	FixedSizeBinaryBuilder<'a, 'b, A>::add_byteWidth	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2916	FixedSizeBinaryBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2926	FixedSizeBinaryBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2933	<FixedSizeBinary<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2949	<Bool<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2958	Bool<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2962	Bool<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2973	<Bool<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2985	<BoolArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	2996	BoolBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3004	BoolBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3011	<Bool<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3031	<RunEndEncoded<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3040	RunEndEncoded<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3044	RunEndEncoded<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3055	<RunEndEncoded<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3067	<RunEndEncodedArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3078	RunEndEncodedBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3088	RunEndEncodedBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3095	<RunEndEncoded<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3114	<Decimal<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3127	Decimal<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3131	Decimal<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3144	Decimal<'a>::precision	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3156	Decimal<'a>::scale	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3165	Decimal<'a>::bitWidth	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3179	<Decimal<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3199	<DecimalArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3214	DecimalBuilder<'a, 'b, A>::add_precision	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3219	DecimalBuilder<'a, 'b, A>::add_scale	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3223	DecimalBuilder<'a, 'b, A>::add_bitWidth	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3228	DecimalBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3236	DecimalBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3243	<Decimal<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3267	<Date<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3278	Date<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3282	Date<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3292	Date<'a>::unit	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3306	<Date<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3322	<DateArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3335	DateBuilder<'a, 'b, A>::add_unit	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3340	DateBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3348	DateBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3355	<Date<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3385	<Time<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3397	Time<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3401	Time<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3412	Time<'a>::unit	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3423	Time<'a>::bitWidth	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3433	<Time<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3451	<TimeArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3465	TimeBuilder<'a, 'b, A>::add_unit	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3470	TimeBuilder<'a, 'b, A>::add_bitWidth	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3474	TimeBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3482	TimeBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3489	<Time<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3611	<Timestamp<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3623	Timestamp<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3627	Timestamp<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3640	Timestamp<'a>::unit	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3661	Timestamp<'a>::timezone	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3674	<Timestamp<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3696	<TimestampArgs<'a> as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3710	TimestampBuilder<'a, 'b, A>::add_unit	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3715	TimestampBuilder<'a, 'b, A>::add_timezone	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3720	TimestampBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3728	TimestampBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3735	<Timestamp<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3755	<Interval<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3766	Interval<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3770	Interval<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3780	Interval<'a>::unit	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3794	<Interval<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3810	<IntervalArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3823	IntervalBuilder<'a, 'b, A>::add_unit	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3828	IntervalBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3836	IntervalBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3843	<Interval<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3872	<Duration<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3883	Duration<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3887	Duration<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3897	Duration<'a>::unit	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3911	<Duration<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3927	<DurationArgs as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3940	DurationBuilder<'a, 'b, A>::add_unit	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3945	DurationBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3953	DurationBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3960	<Duration<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3979	<KeyValue<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3991	KeyValue<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	3995	KeyValue<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4010	KeyValue<'a>::key	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4020	KeyValue<'a>::value	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4033	<KeyValue<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4051	<KeyValueArgs<'a> as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4065	KeyValueBuilder<'a, 'b, A>::add_key	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4070	KeyValueBuilder<'a, 'b, A>::add_value	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4075	KeyValueBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4083	KeyValueBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4090	<KeyValue<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4107	<DictionaryEncoding<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4121	DictionaryEncoding<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4125	DictionaryEncoding<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4143	DictionaryEncoding<'a>::id	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4159	DictionaryEncoding<'a>::indexType	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4173	DictionaryEncoding<'a>::isOrdered	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4184	DictionaryEncoding<'a>::dictionaryKind	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4201	<DictionaryEncoding<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4227	<DictionaryEncodingArgs<'a> as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4243	DictionaryEncodingBuilder<'a, 'b, A>::add_id	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4247	DictionaryEncodingBuilder<'a, 'b, A>::add_indexType	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4254	DictionaryEncodingBuilder<'a, 'b, A>::add_isOrdered	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4259	DictionaryEncodingBuilder<'a, 'b, A>::add_dictionaryKind	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4267	DictionaryEncodingBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4277	DictionaryEncodingBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4284	<DictionaryEncoding<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4306	<Field<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4323	Field<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4327	Field<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4354	Field<'a>::name	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4365	Field<'a>::nullable	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4376	Field<'a>::type_type	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4388	Field<'a>::type_	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4399	Field<'a>::dictionary	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4411	Field<'a>::children	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4425	Field<'a>::custom_metadata	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4439	Field<'a>::type_as_null	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4454	Field<'a>::type_as_int	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4469	Field<'a>::type_as_floating_point	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4484	Field<'a>::type_as_binary	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4499	Field<'a>::type_as_utf_8	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4514	Field<'a>::type_as_bool	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4529	Field<'a>::type_as_decimal	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4544	Field<'a>::type_as_date	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4559	Field<'a>::type_as_time	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4574	Field<'a>::type_as_timestamp	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4589	Field<'a>::type_as_interval	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4604	Field<'a>::type_as_list	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4619	Field<'a>::type_as_struct_	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4634	Field<'a>::type_as_union	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4649	Field<'a>::type_as_fixed_size_binary	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4664	Field<'a>::type_as_fixed_size_list	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4679	Field<'a>::type_as_map	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4694	Field<'a>::type_as_duration	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4709	Field<'a>::type_as_large_binary	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4724	Field<'a>::type_as_large_utf_8	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4739	Field<'a>::type_as_large_list	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4754	Field<'a>::type_as_run_end_encoded	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4769	Field<'a>::type_as_binary_view	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4784	Field<'a>::type_as_utf_8_view	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4799	Field<'a>::type_as_list_view	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4814	Field<'a>::type_as_large_list_view	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4830	<Field<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	4998	<FieldArgs<'a> as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5017	FieldBuilder<'a, 'b, A>::add_name	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5022	FieldBuilder<'a, 'b, A>::add_nullable	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5027	FieldBuilder<'a, 'b, A>::add_type_type	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5032	FieldBuilder<'a, 'b, A>::add_type_	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5037	FieldBuilder<'a, 'b, A>::add_dictionary	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5045	FieldBuilder<'a, 'b, A>::add_children	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5055	FieldBuilder<'a, 'b, A>::add_custom_metadata	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5067	FieldBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5075	FieldBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5082	<Field<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5371	<Schema<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5385	Schema<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5389	Schema<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5411	Schema<'a>::endianness	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5422	Schema<'a>::fields	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5436	Schema<'a>::custom_metadata	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5450	Schema<'a>::features	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5466	<Schema<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5500	<SchemaArgs<'a> as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5516	SchemaBuilder<'a, 'b, A>::add_endianness	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5521	SchemaBuilder<'a, 'b, A>::add_fields	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5531	SchemaBuilder<'a, 'b, A>::add_custom_metadata	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5543	SchemaBuilder<'a, 'b, A>::add_features	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5551	SchemaBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5559	SchemaBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5566	<Schema<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5582	root_as_schema	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5592	size_prefixed_root_as_schema	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5602	root_as_schema_with_opts	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5615	size_prefixed_root_as_schema_with_opts	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5625	root_as_schema_unchecked	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5632	size_prefixed_root_as_schema_unchecked	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5636	finish_schema_buffer	generated
+arrow-ipc-60.2.0	src/gen/Schema.rs	5644	finish_size_prefixed_schema_buffer	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	48	SparseMatrixCompressedAxis::variant_name	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	57	<SparseMatrixCompressedAxis as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	68	<SparseMatrixCompressedAxis as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	77	<SparseMatrixCompressedAxis as flatbuffers::Push>::push	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	87	<SparseMatrixCompressedAxis as flatbuffers::EndianScalar>::to_little_endian	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	92	<SparseMatrixCompressedAxis as flatbuffers::EndianScalar>::from_little_endian	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	100	<SparseMatrixCompressedAxis as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	151	SparseTensorIndex::variant_name	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	162	<SparseTensorIndex as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	173	<SparseTensorIndex as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	182	<SparseTensorIndex as flatbuffers::Push>::push	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	192	<SparseTensorIndex as flatbuffers::EndianScalar>::to_little_endian	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	197	<SparseTensorIndex as flatbuffers::EndianScalar>::from_little_endian	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	205	<SparseTensorIndex as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	259	<SparseTensorIndexCOO<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	273	SparseTensorIndexCOO<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	277	SparseTensorIndexCOO<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	297	SparseTensorIndexCOO<'a>::indicesType	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	313	SparseTensorIndexCOO<'a>::indicesStrides	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	327	SparseTensorIndexCOO<'a>::indicesBuffer	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	343	SparseTensorIndexCOO<'a>::isCanonical	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	357	<SparseTensorIndexCOO<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	387	<SparseTensorIndexCOOArgs<'a> as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	403	SparseTensorIndexCOOBuilder<'a, 'b, A>::add_indicesType	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	410	SparseTensorIndexCOOBuilder<'a, 'b, A>::add_indicesStrides	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	420	SparseTensorIndexCOOBuilder<'a, 'b, A>::add_indicesBuffer	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	425	SparseTensorIndexCOOBuilder<'a, 'b, A>::add_isCanonical	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	430	SparseTensorIndexCOOBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	440	SparseTensorIndexCOOBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	451	<SparseTensorIndexCOO<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	471	<SparseMatrixIndexCSX<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	486	SparseMatrixIndexCSX<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	490	SparseMatrixIndexCSX<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	513	SparseMatrixIndexCSX<'a>::compressedAxis	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	528	SparseMatrixIndexCSX<'a>::indptrType	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	562	SparseMatrixIndexCSX<'a>::indptrBuffer	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	574	SparseMatrixIndexCSX<'a>::indicesType	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	597	SparseMatrixIndexCSX<'a>::indicesBuffer	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	611	<SparseMatrixIndexCSX<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	647	<SparseMatrixIndexCSXArgs<'a> as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	664	SparseMatrixIndexCSXBuilder<'a, 'b, A>::add_compressedAxis	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	672	SparseMatrixIndexCSXBuilder<'a, 'b, A>::add_indptrType	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	679	SparseMatrixIndexCSXBuilder<'a, 'b, A>::add_indptrBuffer	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	684	SparseMatrixIndexCSXBuilder<'a, 'b, A>::add_indicesType	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	691	SparseMatrixIndexCSXBuilder<'a, 'b, A>::add_indicesBuffer	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	696	SparseMatrixIndexCSXBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	706	SparseMatrixIndexCSXBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	721	<SparseMatrixIndexCSX<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	742	<SparseTensorIndexCSF<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	757	SparseTensorIndexCSF<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	761	SparseTensorIndexCSF<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	816	SparseTensorIndexCSF<'a>::indptrType	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	841	SparseTensorIndexCSF<'a>::indptrBuffers	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	856	SparseTensorIndexCSF<'a>::indicesType	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	881	SparseTensorIndexCSF<'a>::indicesBuffers	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	901	SparseTensorIndexCSF<'a>::axisOrder	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	918	<SparseTensorIndexCSF<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	962	<SparseTensorIndexCSFArgs<'a> as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	979	SparseTensorIndexCSFBuilder<'a, 'b, A>::add_indptrType	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	986	SparseTensorIndexCSFBuilder<'a, 'b, A>::add_indptrBuffers	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	996	SparseTensorIndexCSFBuilder<'a, 'b, A>::add_indicesType	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1003	SparseTensorIndexCSFBuilder<'a, 'b, A>::add_indicesBuffers	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1013	SparseTensorIndexCSFBuilder<'a, 'b, A>::add_axisOrder	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1023	SparseTensorIndexCSFBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1033	SparseTensorIndexCSFBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1050	<SparseTensorIndexCSF<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1075	<SparseTensor<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1092	SparseTensor<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1096	SparseTensor<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1120	SparseTensor<'a>::type_type	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1134	SparseTensor<'a>::type_	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1149	SparseTensor<'a>::shape	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1163	SparseTensor<'a>::non_zero_length	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1174	SparseTensor<'a>::sparseIndex_type	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1189	SparseTensor<'a>::sparseIndex	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1204	SparseTensor<'a>::data	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1216	SparseTensor<'a>::type_as_null	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1230	SparseTensor<'a>::type_as_int	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1244	SparseTensor<'a>::type_as_floating_point	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1258	SparseTensor<'a>::type_as_binary	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1272	SparseTensor<'a>::type_as_utf_8	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1286	SparseTensor<'a>::type_as_bool	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1300	SparseTensor<'a>::type_as_decimal	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1314	SparseTensor<'a>::type_as_date	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1328	SparseTensor<'a>::type_as_time	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1342	SparseTensor<'a>::type_as_timestamp	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1356	SparseTensor<'a>::type_as_interval	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1370	SparseTensor<'a>::type_as_list	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1384	SparseTensor<'a>::type_as_struct_	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1398	SparseTensor<'a>::type_as_union	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1412	SparseTensor<'a>::type_as_fixed_size_binary	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1426	SparseTensor<'a>::type_as_fixed_size_list	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1440	SparseTensor<'a>::type_as_map	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1454	SparseTensor<'a>::type_as_duration	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1468	SparseTensor<'a>::type_as_large_binary	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1482	SparseTensor<'a>::type_as_large_utf_8	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1496	SparseTensor<'a>::type_as_large_list	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1510	SparseTensor<'a>::type_as_run_end_encoded	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1524	SparseTensor<'a>::type_as_binary_view	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1538	SparseTensor<'a>::type_as_utf_8_view	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1552	SparseTensor<'a>::type_as_list_view	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1566	SparseTensor<'a>::type_as_large_list_view	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1580	SparseTensor<'a>::sparseIndex_as_sparse_tensor_index_coo	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1594	SparseTensor<'a>::sparseIndex_as_sparse_matrix_index_csx	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1608	SparseTensor<'a>::sparseIndex_as_sparse_tensor_index_csf	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1623	<SparseTensor<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1808	<SparseTensorArgs<'a> as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1827	SparseTensorBuilder<'a, 'b, A>::add_type_type	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1832	SparseTensorBuilder<'a, 'b, A>::add_type_	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1837	SparseTensorBuilder<'a, 'b, A>::add_shape	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1847	SparseTensorBuilder<'a, 'b, A>::add_non_zero_length	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1852	SparseTensorBuilder<'a, 'b, A>::add_sparseIndex_type	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1860	SparseTensorBuilder<'a, 'b, A>::add_sparseIndex	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1870	SparseTensorBuilder<'a, 'b, A>::add_data	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1875	SparseTensorBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1885	SparseTensorBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	1897	<SparseTensor<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	2216	root_as_sparse_tensor	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	2226	size_prefixed_root_as_sparse_tensor	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	2238	root_as_sparse_tensor_with_opts	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	2251	size_prefixed_root_as_sparse_tensor_with_opts	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	2261	root_as_sparse_tensor_unchecked	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	2268	size_prefixed_root_as_sparse_tensor_unchecked	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	2272	finish_sparse_tensor_buffer	generated
+arrow-ipc-60.2.0	src/gen/SparseTensor.rs	2280	finish_size_prefixed_sparse_tensor_buffer	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	28	<TensorDim<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	40	TensorDim<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	44	TensorDim<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	58	TensorDim<'a>::size	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	66	TensorDim<'a>::name	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	79	<TensorDim<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	97	<TensorDimArgs<'a> as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	111	TensorDimBuilder<'a, 'b, A>::add_size	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	115	TensorDimBuilder<'a, 'b, A>::add_name	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	120	TensorDimBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	128	TensorDimBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	135	<TensorDim<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	154	<Tensor<'a> as flatbuffers::Follow<'a>>::follow	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	169	Tensor<'a>::init_from_table	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	173	Tensor<'a>::create	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	195	Tensor<'a>::type_type	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	208	Tensor<'a>::type_	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	220	Tensor<'a>::shape	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	235	Tensor<'a>::strides	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	249	Tensor<'a>::data	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	257	Tensor<'a>::type_as_null	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	271	Tensor<'a>::type_as_int	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	285	Tensor<'a>::type_as_floating_point	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	299	Tensor<'a>::type_as_binary	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	313	Tensor<'a>::type_as_utf_8	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	327	Tensor<'a>::type_as_bool	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	341	Tensor<'a>::type_as_decimal	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	355	Tensor<'a>::type_as_date	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	369	Tensor<'a>::type_as_time	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	383	Tensor<'a>::type_as_timestamp	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	397	Tensor<'a>::type_as_interval	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	411	Tensor<'a>::type_as_list	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	425	Tensor<'a>::type_as_struct_	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	439	Tensor<'a>::type_as_union	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	453	Tensor<'a>::type_as_fixed_size_binary	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	467	Tensor<'a>::type_as_fixed_size_list	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	481	Tensor<'a>::type_as_map	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	495	Tensor<'a>::type_as_duration	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	509	Tensor<'a>::type_as_large_binary	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	523	Tensor<'a>::type_as_large_utf_8	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	537	Tensor<'a>::type_as_large_list	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	551	Tensor<'a>::type_as_run_end_encoded	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	565	Tensor<'a>::type_as_binary_view	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	579	Tensor<'a>::type_as_utf_8_view	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	593	Tensor<'a>::type_as_list_view	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	607	Tensor<'a>::type_as_large_list_view	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	622	<Tensor<'_> as flatbuffers::Verifiable>::run_verifier	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	784	<TensorArgs<'a> as Default>::default	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	801	TensorBuilder<'a, 'b, A>::add_type_type	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	806	TensorBuilder<'a, 'b, A>::add_type_	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	811	TensorBuilder<'a, 'b, A>::add_shape	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	821	TensorBuilder<'a, 'b, A>::add_strides	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	826	TensorBuilder<'a, 'b, A>::add_data	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	830	TensorBuilder<'a, 'b, A>::new	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	838	TensorBuilder<'a, 'b, A>::finish	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	848	<Tensor<'_> as core::fmt::Debug>::fmt	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	1130	root_as_tensor	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	1140	size_prefixed_root_as_tensor	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	1150	root_as_tensor_with_opts	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	1163	size_prefixed_root_as_tensor_with_opts	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	1173	root_as_tensor_unchecked	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	1180	size_prefixed_root_as_tensor_unchecked	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	1184	finish_tensor_buffer	generated
+arrow-ipc-60.2.0	src/gen/Tensor.rs	1192	finish_size_prefixed_tensor_buffer	generated
+arrow-ipc-60.2.0	src/lib.rs	73	Endianness::equals_to_target_endianness	body
+arrow-ipc-60.2.0	src/reader.rs	46	read_buffer	body
+arrow-ipc-60.2.0	src/reader.rs	78	RecordBatchDecoder<'_>::create_array	body
+arrow-ipc-60.2.0	src/reader.rs	255	RecordBatchDecoder<'_>::create_primitive_array	body
+arrow-ipc-60.2.0	src/reader.rs	291	RecordBatchDecoder<'_>::create_array_from_builder	body
+arrow-ipc-60.2.0	src/reader.rs	302	RecordBatchDecoder<'_>::create_list_array	body
+arrow-ipc-60.2.0	src/reader.rs	332	RecordBatchDecoder<'_>::create_list_view_array	body
+arrow-ipc-60.2.0	src/reader.rs	356	RecordBatchDecoder<'_>::create_struct_array	body
+arrow-ipc-60.2.0	src/reader.rs	419	RecordBatchDecoder<'_>::create_dictionary_array	body
+arrow-ipc-60.2.0	src/reader.rs	479	RecordBatchDecoder<'a>::try_new	body
+arrow-ipc-60.2.0	src/reader.rs	518	RecordBatchDecoder<'a>::with_projection	body
+arrow-ipc-60.2.0	src/reader.rs	528	RecordBatchDecoder<'a>::with_require_alignment	body
+arrow-ipc-60.2.0	src/reader.rs	545	RecordBatchDecoder<'a>::with_skip_validation	body
+arrow-ipc-60.2.0	src/reader.rs	556	RecordBatchDecoder<'a>::read_record_batch	body
+arrow-ipc-60.2.0	src/reader.rs	635	RecordBatchDecoder<'a>::next_buffer	body
+arrow-ipc-60.2.0	src/reader.rs	647	RecordBatchDecoder<'a>::skip_buffer	body
+arrow-ipc-60.2.0	src/reader.rs	654	RecordBatchDecoder<'a>::next_node	body
+arrow-ipc-60.2.0	src/reader.rs	662	RecordBatchDecoder<'a>::skip_field	body
+arrow-ipc-60.2.0	src/reader.rs	772	RecordBatchDecoder<'_>::next_variadic_buffer_count	body
+arrow-ipc-60.2.0	src/reader.rs	807	read_record_batch	body
+arrow-ipc-60.2.0	src/reader.rs	823	read_dictionary	body
+arrow-ipc-60.2.0	src/reader.rs	842	read_dictionary_impl	body
+arrow-ipc-60.2.0	src/reader.rs	876	update_dictionaries	body
+arrow-ipc-60.2.0	src/reader.rs	909	first_field_with_dict_id	body
+arrow-ipc-60.2.0	src/reader.rs	915	field_with_dict_id	body
+arrow-ipc-60.2.0	src/reader.rs	924	child_field_with_dict_id	body
+arrow-ipc-60.2.0	src/reader.rs	943	get_dictionary_values	body
+arrow-ipc-60.2.0	src/reader.rs	994	read_block	body
+arrow-ipc-60.2.0	src/reader.rs	1010	check_variadic_counts_consumed	body
+arrow-ipc-60.2.0	src/reader.rs	1025	parse_message	body
+arrow-ipc-60.2.0	src/reader.rs	1037	read_footer_length	body
+arrow-ipc-60.2.0	src/reader.rs	1127	FileDecoder::new	body
+arrow-ipc-60.2.0	src/reader.rs	1139	FileDecoder::with_projection	body
+arrow-ipc-60.2.0	src/reader.rs	1156	FileDecoder::with_require_alignment	body
+arrow-ipc-60.2.0	src/reader.rs	1171	FileDecoder::with_skip_validation	body
+arrow-ipc-60.2.0	src/reader.rs	1176	FileDecoder::read_message	body
+arrow-ipc-60.2.0	src/reader.rs	1189	FileDecoder::read_dictionary	body
+arrow-ipc-60.2.0	src/reader.rs	1211	FileDecoder::read_record_batch	body
+arrow-ipc-60.2.0	src/reader.rs	1259	<FileReaderBuilder as Default>::default	body
+arrow-ipc-60.2.0	src/reader.rs	1273	FileReaderBuilder::new	body
+arrow-ipc-60.2.0	src/reader.rs	1278	FileReaderBuilder::with_projection	body
+arrow-ipc-60.2.0	src/reader.rs	1295	FileReaderBuilder::with_max_footer_fb_tables	body
+arrow-ipc-60.2.0	src/reader.rs	1312	FileReaderBuilder::with_max_footer_fb_depth	body
+arrow-ipc-60.2.0	src/reader.rs	1318	FileReaderBuilder::build	body
+arrow-ipc-60.2.0	src/reader.rs	1469	<FileReader<R> as fmt::Debug>::fmt	body
+arrow-ipc-60.2.0	src/reader.rs	1483	FileReader<BufReader<R>>::try_new_buffered	body
+arrow-ipc-60.2.0	src/reader.rs	1500	FileReader<R>::try_new	body
+arrow-ipc-60.2.0	src/reader.rs	1509	FileReader<R>::custom_metadata	body
+arrow-ipc-60.2.0	src/reader.rs	1514	FileReader<R>::num_batches	body
+arrow-ipc-60.2.0	src/reader.rs	1519	FileReader<R>::schema	body
+arrow-ipc-60.2.0	src/reader.rs	1526	FileReader<R>::set_index	body
+arrow-ipc-60.2.0	src/reader.rs	1538	FileReader<R>::maybe_next	body
+arrow-ipc-60.2.0	src/reader.rs	1550	FileReader<R>::get_ref	body
+arrow-ipc-60.2.0	src/reader.rs	1557	FileReader<R>::get_mut	body
+arrow-ipc-60.2.0	src/reader.rs	1566	FileReader<R>::with_skip_validation	body
+arrow-ipc-60.2.0	src/reader.rs	1575	<FileReader<R> as Iterator>::next	body
+arrow-ipc-60.2.0	src/reader.rs	1586	<FileReader<R> as RecordBatchReader>::schema	body
+arrow-ipc-60.2.0	src/reader.rs	1651	<StreamReader<R> as fmt::Debug>::fmt	body
+arrow-ipc-60.2.0	src/reader.rs	1666	StreamReader<BufReader<R>>::try_new_buffered	body
+arrow-ipc-60.2.0	src/reader.rs	1683	StreamReader<R>::try_new	body
+arrow-ipc-60.2.0	src/reader.rs	1729	StreamReader<R>::schema	body
+arrow-ipc-60.2.0	src/reader.rs	1737	StreamReader<R>::is_finished	body
+arrow-ipc-60.2.0	src/reader.rs	1741	StreamReader<R>::maybe_next	body
+arrow-ipc-60.2.0	src/reader.rs	1776	StreamReader<R>::next_ipc_message	body
+arrow-ipc-60.2.0	src/reader.rs	1855	StreamReader<R>::get_ref	body
+arrow-ipc-60.2.0	src/reader.rs	1862	StreamReader<R>::get_mut	body
+arrow-ipc-60.2.0	src/reader.rs	1871	StreamReader<R>::with_skip_validation	body
+arrow-ipc-60.2.0	src/reader.rs	1880	<StreamReader<R> as Iterator>::next	body
+arrow-ipc-60.2.0	src/reader.rs	1886	<StreamReader<R> as RecordBatchReader>::schema	body
+arrow-ipc-60.2.0	src/reader.rs	1926	read_body_bounded	body
+arrow-ipc-60.2.0	src/reader.rs	1950	MessageReader<R>::new	body
+arrow-ipc-60.2.0	src/reader.rs	1967	MessageReader<R>::maybe_next	body
+arrow-ipc-60.2.0	src/reader.rs	2001	MessageReader<R>::inner_mut	body
+arrow-ipc-60.2.0	src/reader.rs	2006	MessageReader<R>::inner	body
+arrow-ipc-60.2.0	src/reader.rs	2018	MessageReader<R>::read_meta_len	body
+arrow-ipc-60.2.0	src/reader.rs	2072	tests::create_test_projection_schema	test
+arrow-ipc-60.2.0	src/reader.rs	2124	tests::create_test_projection_batch_data	test
+arrow-ipc-60.2.0	src/reader.rs	2211	tests::test_negative_meta_len_start_stream	test
+arrow-ipc-60.2.0	src/reader.rs	2226	tests::test_negative_meta_len_mid_stream	test
+arrow-ipc-60.2.0	src/reader.rs	2254	tests::test_invalid_dictionary_batch_without_data	test
+arrow-ipc-60.2.0	src/reader.rs	2298	tests::test_missing_buffer_metadata_error	test
+arrow-ipc-60.2.0	src/reader.rs	2347	tests::test_read_record_batch_buffer_out_of_bounds	test
+arrow-ipc-60.2.0	src/reader.rs	2381	tests::test_union_short_buffers	test
+arrow-ipc-60.2.0	src/reader.rs	2429	tests::test_offsets_buffer_with_trailing_bytes	test
+arrow-ipc-60.2.0	src/reader.rs	2476	tests::read_batch_with_variadic_count	test
+arrow-ipc-60.2.0	src/reader.rs	2523	tests::test_invalid_variadic_buffer_count_error	test
+arrow-ipc-60.2.0	src/reader.rs	2543	tests::test_valid_variadic_buffer_count_is_accepted	test
+arrow-ipc-60.2.0	src/reader.rs	2549	tests::test_missing_footer_schema_error	test
+arrow-ipc-60.2.0	src/reader.rs	2587	tests::test_read_legacy_empty_list_without_offsets_buffer	test
+arrow-ipc-60.2.0	src/reader.rs	2646	tests::test_read_legacy_empty_utf8_and_binary_without_offsets_buffer	test
+arrow-ipc-60.2.0	src/reader.rs	2713	tests::test_projection_array_values	test
+arrow-ipc-60.2.0	src/reader.rs	2751	tests::test_file_reader_projected_schema_matches_batch_schema	test
+arrow-ipc-60.2.0	src/reader.rs	2771	tests::test_stream_reader_projected_schema_matches_batch_schema	test
+arrow-ipc-60.2.0	src/reader.rs	2791	tests::test_file_reader_rejects_invalid_projection	test
+arrow-ipc-60.2.0	src/reader.rs	2808	tests::test_projection_duplicate_indices	test
+arrow-ipc-60.2.0	src/reader.rs	2832	tests::test_arrow_single_float_row	test
+arrow-ipc-60.2.0	src/reader.rs	2895	tests::write_ipc	test
+arrow-ipc-60.2.0	src/reader.rs	2904	tests::read_ipc	test
+arrow-ipc-60.2.0	src/reader.rs	2911	tests::read_ipc_skip_validation	test
+arrow-ipc-60.2.0	src/reader.rs	2918	tests::roundtrip_ipc	test
+arrow-ipc-60.2.0	src/reader.rs	2925	tests::read_ipc_with_decoder	test
+arrow-ipc-60.2.0	src/reader.rs	2931	tests::read_ipc_with_decoder_skip_validation	test
+arrow-ipc-60.2.0	src/reader.rs	2935	tests::read_ipc_with_decoder_inner	test
+arrow-ipc-60.2.0	src/reader.rs	2969	tests::write_stream	test
+arrow-ipc-60.2.0	src/reader.rs	2978	tests::read_stream	test
+arrow-ipc-60.2.0	src/reader.rs	2985	tests::read_stream_skip_validation	test
+arrow-ipc-60.2.0	src/reader.rs	2994	tests::read_stream_with_decoder	test
+arrow-ipc-60.2.0	src/reader.rs	3002	tests::roundtrip_ipc_stream	test
+arrow-ipc-60.2.0	src/reader.rs	3008	tests::test_roundtrip_with_custom_metadata	test
+arrow-ipc-60.2.0	src/reader.rs	3026	tests::test_roundtrip_nested_dict	test
+arrow-ipc-60.2.0	src/reader.rs	3048	tests::test_roundtrip_nested_dict_no_preserve_dict_id	test
+arrow-ipc-60.2.0	src/reader.rs	3082	tests::check_union_with_builder	test
+arrow-ipc-60.2.0	src/reader.rs	3112	tests::test_roundtrip_dense_union	test
+arrow-ipc-60.2.0	src/reader.rs	3117	tests::test_roundtrip_sparse_union	test
+arrow-ipc-60.2.0	src/reader.rs	3122	tests::test_roundtrip_struct_empty_fields	test
+arrow-ipc-60.2.0	src/reader.rs	3134	tests::test_roundtrip_stream_run_array_sliced	test
+arrow-ipc-60.2.0	src/reader.rs	3174	tests::test_roundtrip_stream_run_array_v4	test
+arrow-ipc-60.2.0	src/reader.rs	3203	tests::test_roundtrip_stream_nested_dict	test
+arrow-ipc-60.2.0	src/reader.rs	3238	tests::test_ipc_writers_reject_dictionary_of_dictionary_schema	test
+arrow-ipc-60.2.0	src/reader.rs	3280	tests::test_roundtrip_stream_nested_dict_of_map_of_dict	test
+arrow-ipc-60.2.0	src/reader.rs	3340	tests::test_roundtrip_stream_dict_of_list_of_dict_impl	test
+arrow-ipc-60.2.0	src/reader.rs	3376	tests::test_roundtrip_stream_dict_of_list_of_dict	test
+arrow-ipc-60.2.0	src/reader.rs	3403	tests::test_roundtrip_stream_dict_of_fixed_size_list_of_dict	test
+arrow-ipc-60.2.0	src/reader.rs	3444	tests::test_roundtrip_view_types	test
+arrow-ipc-60.2.0	src/reader.rs	3480	tests::test_roundtrip_view_types_nested_dict	test
+arrow-ipc-60.2.0	src/reader.rs	3558	tests::test_no_columns_batch	test
+arrow-ipc-60.2.0	src/reader.rs	3569	tests::test_unaligned	test
+arrow-ipc-60.2.0	src/reader.rs	3612	tests::test_unaligned_throws_error_with_require_alignment	test
+arrow-ipc-60.2.0	src/reader.rs	3668	tests::test_misaligned_buffers_error	test
+arrow-ipc-60.2.0	src/reader.rs	3756	tests::test_file_with_massive_column_count	test
+arrow-ipc-60.2.0	src/reader.rs	3782	tests::test_file_with_deeply_nested_columns	test
+arrow-ipc-60.2.0	src/reader.rs	3809	tests::test_stream_reader_rejects_short_validity_buffer	test
+arrow-ipc-60.2.0	src/reader.rs	3833	tests::test_stream_reader_rejects_short_struct_validity_buffer	test
+arrow-ipc-60.2.0	src/reader.rs	3857	tests::test_invalid_struct_array_ipc_read_errors	test
+arrow-ipc-60.2.0	src/reader.rs	3888	tests::test_invalid_nested_array_ipc_read_errors	test
+arrow-ipc-60.2.0	src/reader.rs	3940	tests::test_first_field_with_dict_id_matches_fields_with_dict_id	test
+arrow-ipc-60.2.0	src/reader.rs	3998	tests::test_same_dict_id_without_preserve	test
+arrow-ipc-60.2.0	src/reader.rs	4054	tests::test_validation_of_invalid_list_array	test
+arrow-ipc-60.2.0	src/reader.rs	4072	tests::test_validation_of_invalid_string_array	test
+arrow-ipc-60.2.0	src/reader.rs	4094	tests::test_validation_of_invalid_string_view_array	test
+arrow-ipc-60.2.0	src/reader.rs	4119	tests::test_validation_of_invalid_dictionary_array	test
+arrow-ipc-60.2.0	src/reader.rs	4133	tests::test_validation_of_invalid_union_array	test
+arrow-ipc-60.2.0	src/reader.rs	4164	tests::expect_ipc_validation_error	test
+arrow-ipc-60.2.0	src/reader.rs	4191	tests::test_roundtrip_schema	test
+arrow-ipc-60.2.0	src/reader.rs	4230	tests::test_negative_meta_len	test
+arrow-ipc-60.2.0	src/reader.rs	4246	tests::test_read_null_dict_without_dictionary_batch	test
+arrow-ipc-60.2.0	src/reader.rs	4318	tests::test_projection_skip_list_view	test
+arrow-ipc-60.2.0	src/reader.rs	4376	tests::test_projection_skip_union_v4	test
+arrow-ipc-60.2.0	src/reader.rs	4431	tests::test_projection_skip_fixed_width_types	test
+arrow-ipc-60.2.0	src/reader.rs	4443	tests::test_projection_skip_fixed_width_types::make_array_for_type	test
+arrow-ipc-60.2.0	src/reader.rs	4526	tests::stream_with_declared_body	test
+arrow-ipc-60.2.0	src/reader.rs	4549	tests::test_stream_reader_rejects_implausible_body_length	test
+arrow-ipc-60.2.0	src/reader.rs	4570	tests::test_stream_reader_rejects_truncated_body	test
+arrow-ipc-60.2.0	src/reader.rs	4585	tests::test_stream_reader_rejects_unbacked_metadata_length	test
+arrow-ipc-60.2.0	src/reader/stream.rs	66	<DecoderState as Default>::default	body
+arrow-ipc-60.2.0	src/reader/stream.rs	77	StreamDecoder::new	body
+arrow-ipc-60.2.0	src/reader/stream.rs	93	StreamDecoder::with_require_alignment	body
+arrow-ipc-60.2.0	src/reader/stream.rs	99	StreamDecoder::schema	body
+arrow-ipc-60.2.0	src/reader/stream.rs	112	StreamDecoder::with_skip_validation	body
+arrow-ipc-60.2.0	src/reader/stream.rs	146	StreamDecoder::decode	body
+arrow-ipc-60.2.0	src/reader/stream.rs	294	StreamDecoder::finish	body
+arrow-ipc-60.2.0	src/reader/stream.rs	310	reserve_declared	body
+arrow-ipc-60.2.0	src/reader/stream.rs	331	tests::test_eos	test
+arrow-ipc-60.2.0	src/reader/stream.rs	366	tests::test_schema	test
+arrow-ipc-60.2.0	src/reader/stream.rs	391	tests::test_schema_without_eos	test
+arrow-ipc-60.2.0	src/reader/stream.rs	410	tests::test_read_ree_dict_record_batches_from_buffer	test
+arrow-ipc-60.2.0	src/reader/stream.rs	474	tests::test_split_body_is_buffered_at_its_declared_size	test
+arrow-ipc-60.2.0	src/reader/stream.rs	512	tests::test_implausible_body_length_reserves_a_bounded_buffer	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	24	test_zero_row_dict	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	54	test_mixed_delta	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	95	test_disjoint_delta	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	123	test_increasing_delta	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	151	test_single_delta	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	175	test_single_same_value_sequence	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	200	str_vec	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	205	test_multi_same_value_sequence	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	224	run_resend_sequence_test	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	229	run_delta_sequence_test	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	234	run_sequence_test	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	281	get_ipc_message_stream	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	297	test_replace_same_length	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	306	test_sparse_deltas	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	319	test_deltas_with_reset	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	328	test_deltas_with_file	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	334	test_deltas_with_in_struct	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	340	test_deltas_with_in_list	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	352	run_parity_test	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	394	dict_to_vec	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	402	get_stream_batches	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	412	get_file_batches	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	422	extract_dictionary	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	442	write_all_to_file	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	453	write_all_to_stream	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	466	build_batches	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	471	build_batch	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	492	build_struct_batches	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	508	build_struct_batch	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	529	build_list_batches	test
+arrow-ipc-60.2.0	src/tests/delta_dictionary.rs	537	build_list_batch	test
+arrow-ipc-60.2.0	src/writer.rs	74	EncodedBuffer::as_slice	body
+arrow-ipc-60.2.0	src/writer.rs	81	EncodedBuffer::len	body
+arrow-ipc-60.2.0	src/writer.rs	110	IpcBodySink<'_>::write	body
+arrow-ipc-60.2.0	src/writer.rs	130	MetadataLayout::new	body
+arrow-ipc-60.2.0	src/writer.rs	155	IpcMessageSink::write_slice	trait
+arrow-ipc-60.2.0	src/writer.rs	157	IpcMessageSink::write_vec	body
+arrow-ipc-60.2.0	src/writer.rs	161	IpcMessageSink::write_encoded_buffer	body
+arrow-ipc-60.2.0	src/writer.rs	168	IpcMessageSinkExt::write_padding	body
+arrow-ipc-60.2.0	src/writer.rs	173	IpcMessageSinkExt::write_continuation	body
+arrow-ipc-60.2.0	src/writer.rs	207	IpcMessageSinkExt::write_body_data	body
+arrow-ipc-60.2.0	src/writer.rs	219	IpcMessageSinkExt::write_encoded_data	body
+arrow-ipc-60.2.0	src/writer.rs	249	IpcMessageSinkExt::write_eos	body
+arrow-ipc-60.2.0	src/writer.rs	272	IpcRecordBatchSink::write_record_batch	body
+arrow-ipc-60.2.0	src/writer.rs	299	<W as IpcMessageSink>::write_slice	body
+arrow-ipc-60.2.0	src/writer.rs	311	<W as IpcRecordBatchSink>::write_record_batch	body
+arrow-ipc-60.2.0	src/writer.rs	345	<Buffers<'_> as IpcMessageSink>::write_slice	body
+arrow-ipc-60.2.0	src/writer.rs	352	<Buffers<'_> as IpcMessageSink>::write_vec	body
+arrow-ipc-60.2.0	src/writer.rs	359	<Buffers<'_> as IpcMessageSink>::write_encoded_buffer	body
+arrow-ipc-60.2.0	src/writer.rs	389	IpcWriteOptions::try_with_compression	body
+arrow-ipc-60.2.0	src/writer.rs	409	IpcWriteOptions::try_with_compression_level	body
+arrow-ipc-60.2.0	src/writer.rs	440	IpcWriteOptions::check_zstd_level	body
+arrow-ipc-60.2.0	src/writer.rs	447	IpcWriteOptions::check_zstd_level	body
+arrow-ipc-60.2.0	src/writer.rs	462	IpcWriteOptions::try_new	body
+arrow-ipc-60.2.0	src/writer.rs	515	IpcWriteOptions::with_dictionary_handling	body
+arrow-ipc-60.2.0	src/writer.rs	522	<IpcWriteOptions as Default>::default	body
+arrow-ipc-60.2.0	src/writer.rs	594	IpcDataGenerator::schema_to_bytes_with_dictionary_tracker	body
+arrow-ipc-60.2.0	src/writer.rs	624	IpcDataGenerator::_collect_dict_updates	body
+arrow-ipc-60.2.0	src/writer.rs	775	IpcDataGenerator::collect_dict_updates	body
+arrow-ipc-60.2.0	src/writer.rs	855	IpcDataGenerator::encode	body
+arrow-ipc-60.2.0	src/writer.rs	889	IpcDataGenerator::collect_all_dicts	body
+arrow-ipc-60.2.0	src/writer.rs	914	IpcDataGenerator::write	body
+arrow-ipc-60.2.0	src/writer.rs	933	IpcDataGenerator::encode_to_buffers	body
+arrow-ipc-60.2.0	src/writer.rs	951	IpcDataGenerator::write_to_sink	body
+arrow-ipc-60.2.0	src/writer.rs	1013	IpcDataGenerator::encoded_batch	body
+arrow-ipc-60.2.0	src/writer.rs	1037	IpcDataGenerator::record_batch_to_bytes	body
+arrow-ipc-60.2.0	src/writer.rs	1072	IpcDataGenerator::dictionary_batch_to_bytes	body
+arrow-ipc-60.2.0	src/writer.rs	1098	IpcDataGenerator::dictionary_batch_to_sink	body
+arrow-ipc-60.2.0	src/writer.rs	1158	IpcDataGenerator::encode_record_batch_data	body
+arrow-ipc-60.2.0	src/writer.rs	1236	ensure_supported_ipc_schema	body
+arrow-ipc-60.2.0	src/writer.rs	1243	ensure_supported_ipc_data_type	body
+arrow-ipc-60.2.0	src/writer.rs	1277	append_variadic_buffer_counts	body
+arrow-ipc-60.2.0	src/writer.rs	1296	unslice_run_array	body
+arrow-ipc-60.2.0	src/writer.rs	1318	into_zero_offset_run_array	body
+arrow-ipc-60.2.0	src/writer.rs	1421	DictionaryTracker::new	body
+arrow-ipc-60.2.0	src/writer.rs	1430	DictionaryTracker::next_dict_id	body
+arrow-ipc-60.2.0	src/writer.rs	1444	DictionaryTracker::dict_id	body
+arrow-ipc-60.2.0	src/writer.rs	1458	DictionaryTracker::insert	body
+arrow-ipc-60.2.0	src/writer.rs	1502	DictionaryTracker::insert_column	body
+arrow-ipc-60.2.0	src/writer.rs	1572	DictionaryTracker::clear	body
+arrow-ipc-60.2.0	src/writer.rs	1591	compare_dictionaries	body
+arrow-ipc-60.2.0	src/writer.rs	1670	FileWriter<BufWriter<W>>::try_new_buffered	body
+arrow-ipc-60.2.0	src/writer.rs	1683	FileWriter<W>::try_new	body
+arrow-ipc-60.2.0	src/writer.rs	1695	FileWriter<W>::try_new_with_options	body
+arrow-ipc-60.2.0	src/writer.rs	1732	FileWriter<W>::write_metadata	body
+arrow-ipc-60.2.0	src/writer.rs	1737	FileWriter<W>::write	body
+arrow-ipc-60.2.0	src/writer.rs	1774	FileWriter<W>::finish	body
+arrow-ipc-60.2.0	src/writer.rs	1820	FileWriter<W>::schema	body
+arrow-ipc-60.2.0	src/writer.rs	1825	FileWriter<W>::get_ref	body
+arrow-ipc-60.2.0	src/writer.rs	1832	FileWriter<W>::get_mut	body
+arrow-ipc-60.2.0	src/writer.rs	1839	FileWriter<W>::flush	body
+arrow-ipc-60.2.0	src/writer.rs	1852	FileWriter<W>::into_inner	body
+arrow-ipc-60.2.0	src/writer.rs	1862	<FileWriter<W> as RecordBatchWriter>::write	body
+arrow-ipc-60.2.0	src/writer.rs	1866	<FileWriter<W> as RecordBatchWriter>::close	body
+arrow-ipc-60.2.0	src/writer.rs	1913	StreamEncoder::try_new	body
+arrow-ipc-60.2.0	src/writer.rs	1919	StreamEncoder::try_new_with_options	body
+arrow-ipc-60.2.0	src/writer.rs	1944	StreamEncoder::encode	body
+arrow-ipc-60.2.0	src/writer.rs	1965	StreamEncoder::finish	body
+arrow-ipc-60.2.0	src/writer.rs	1973	StreamEncoder::encode_schema	body
+arrow-ipc-60.2.0	src/writer.rs	2081	StreamWriter<BufWriter<W>>::try_new_buffered	body
+arrow-ipc-60.2.0	src/writer.rs	2094	StreamWriter<W>::try_new	body
+arrow-ipc-60.2.0	src/writer.rs	2104	StreamWriter<W>::try_new_with_options	body
+arrow-ipc-60.2.0	src/writer.rs	2132	StreamWriter<W>::write	body
+arrow-ipc-60.2.0	src/writer.rs	2150	StreamWriter<W>::finish	body
+arrow-ipc-60.2.0	src/writer.rs	2166	StreamWriter<W>::get_ref	body
+arrow-ipc-60.2.0	src/writer.rs	2173	StreamWriter<W>::get_mut	body
+arrow-ipc-60.2.0	src/writer.rs	2180	StreamWriter<W>::flush	body
+arrow-ipc-60.2.0	src/writer.rs	2222	StreamWriter<W>::into_inner	body
+arrow-ipc-60.2.0	src/writer.rs	2232	<StreamWriter<W> as RecordBatchWriter>::write	body
+arrow-ipc-60.2.0	src/writer.rs	2236	<StreamWriter<W> as RecordBatchWriter>::close	body
+arrow-ipc-60.2.0	src/writer.rs	2250	write_message	body
+arrow-ipc-60.2.0	src/writer.rs	2260	has_validity_bitmap	body
+arrow-ipc-60.2.0	src/writer.rs	2273	buffer_need_truncate	body
+arrow-ipc-60.2.0	src/writer.rs	2284	get_buffer_element_width	body
+arrow-ipc-60.2.0	src/writer.rs	2293	reencode_offsets	body
+arrow-ipc-60.2.0	src/writer.rs	2323	get_byte_array_buffers	body
+arrow-ipc-60.2.0	src/writer.rs	2339	get_list_array_buffers	body
+arrow-ipc-60.2.0	src/writer.rs	2358	get_list_view_array_buffers	body
+arrow-ipc-60.2.0	src/writer.rs	2389	get_or_truncate_buffer	body
+arrow-ipc-60.2.0	src/writer.rs	2410	write_array_data	body
+arrow-ipc-60.2.0	src/writer.rs	2729	encode_sink_buffer	body
+arrow-ipc-60.2.0	src/writer.rs	2767	estimate_encoded_buffer_count	body
+arrow-ipc-60.2.0	src/writer.rs	2819	pad_to_alignment	body
+arrow-ipc-60.2.0	src/writer.rs	2851	tests::test_roundtrip_sliced_list_of_union	test
+arrow-ipc-60.2.0	src/writer.rs	2852	tests::test_roundtrip_sliced_list_of_union::decoded	test
+arrow-ipc-60.2.0	src/writer.rs	2921	tests::serialize_file	test
+arrow-ipc-60.2.0	src/writer.rs	2928	tests::deserialize_file	test
+arrow-ipc-60.2.0	src/writer.rs	2933	tests::serialize_stream	test
+arrow-ipc-60.2.0	src/writer.rs	2950	tests::deserialize_stream	test
+arrow-ipc-60.2.0	src/writer.rs	2959	tests::encode_stream	test
+arrow-ipc-60.2.0	src/writer.rs	2977	tests::write_stream	test
+arrow-ipc-60.2.0	src/writer.rs	2990	tests::test_stream_encoder_async_writer_matches_stream_writer	test
+arrow-ipc-60.2.0	src/writer.rs	3026	tests::test_stream_encoder_empty_stream_matches_stream_writer	test
+arrow-ipc-60.2.0	src/writer.rs	3039	tests::test_stream_encoder_dictionary_batches_match_stream_writer	test
+arrow-ipc-60.2.0	src/writer.rs	3066	tests::test_write_empty_record_batch_lz4_compression	test
+arrow-ipc-60.2.0	src/writer.rs	3107	tests::test_write_file_with_lz4_compression	test
+arrow-ipc-60.2.0	src/writer.rs	3147	tests::test_write_file_with_zstd_compression	test
+arrow-ipc-60.2.0	src/writer.rs	3187	tests::test_write_file	test
+arrow-ipc-60.2.0	src/writer.rs	3230	tests::test_empty_utf8_ipc_writes_nonempty_offsets_buffer	test
+arrow-ipc-60.2.0	src/writer.rs	3244	tests::test_empty_large_utf8_ipc_writes_nonempty_offsets_buffer	test
+arrow-ipc-60.2.0	src/writer.rs	3258	tests::test_empty_list_ipc_writes_nonempty_offsets_buffer	test
+arrow-ipc-60.2.0	src/writer.rs	3272	tests::test_empty_large_list_ipc_writes_nonempty_offsets_buffer	test
+arrow-ipc-60.2.0	src/writer.rs	3285	tests::write_null_file	test
+arrow-ipc-60.2.0	src/writer.rs	3333	tests::test_write_null_file_v4	test
+arrow-ipc-60.2.0	src/writer.rs	3341	tests::test_write_null_file_v5	test
+arrow-ipc-60.2.0	src/writer.rs	3347	tests::track_union_nested_dict	test
+arrow-ipc-60.2.0	src/writer.rs	3393	tests::track_struct_nested_dict	test
+arrow-ipc-60.2.0	src/writer.rs	3439	tests::write_union_file	test
+arrow-ipc-60.2.0	src/writer.rs	3488	tests::test_write_union_file_v4_v5	test
+arrow-ipc-60.2.0	src/writer.rs	3494	tests::test_write_view_types	test
+arrow-ipc-60.2.0	src/writer.rs	3546	tests::truncate_ipc_record_batch	test
+arrow-ipc-60.2.0	src/writer.rs	3547	tests::truncate_ipc_record_batch::create_batch	test
+arrow-ipc-60.2.0	src/writer.rs	3581	tests::truncate_ipc_record_batch_with_nulls	test
+arrow-ipc-60.2.0	src/writer.rs	3582	tests::truncate_ipc_record_batch_with_nulls::create_batch	test
+arrow-ipc-60.2.0	src/writer.rs	3611	tests::test_write_empty_validity_buffer_without_nulls	test
+arrow-ipc-60.2.0	src/writer.rs	3642	tests::truncate_ipc_dictionary_array	test
+arrow-ipc-60.2.0	src/writer.rs	3643	tests::truncate_ipc_dictionary_array::create_batch	test
+arrow-ipc-60.2.0	src/writer.rs	3671	tests::truncate_ipc_struct_array	test
+arrow-ipc-60.2.0	src/writer.rs	3672	tests::truncate_ipc_struct_array::create_batch	test
+arrow-ipc-60.2.0	src/writer.rs	3720	tests::truncate_ipc_string_array_with_all_empty_string	test
+arrow-ipc-60.2.0	src/writer.rs	3721	tests::truncate_ipc_string_array_with_all_empty_string::create_batch	test
+arrow-ipc-60.2.0	src/writer.rs	3738	tests::test_stream_writer_writes_array_slice	test
+arrow-ipc-60.2.0	src/writer.rs	3769	tests::test_large_slice_uint32	test
+arrow-ipc-60.2.0	src/writer.rs	3777	tests::test_large_slice_string	test
+arrow-ipc-60.2.0	src/writer.rs	3793	tests::test_large_slice_string_list	test
+arrow-ipc-60.2.0	src/writer.rs	3816	tests::test_large_slice_string_list_of_lists	test
+arrow-ipc-60.2.0	src/writer.rs	3847	tests::ensure_roundtrip	test
+arrow-ipc-60.2.0	src/writer.rs	3888	tests::encode_bools_slice	test
+arrow-ipc-60.2.0	src/writer.rs	3923	tests::assert_bool_roundtrip	test
+arrow-ipc-60.2.0	src/writer.rs	3938	tests::assert_empty_run_array_roundtrip	test
+arrow-ipc-60.2.0	src/writer.rs	3974	tests::test_empty_run_array_roundtrip_i16	test
+arrow-ipc-60.2.0	src/writer.rs	3979	tests::test_empty_run_array_roundtrip_i32	test
+arrow-ipc-60.2.0	src/writer.rs	3984	tests::test_empty_run_array_roundtrip_i64	test
+arrow-ipc-60.2.0	src/writer.rs	3989	tests::test_run_array_unslice	test
+arrow-ipc-60.2.0	src/writer.rs	4042	tests::generate_list_data	test
+arrow-ipc-60.2.0	src/writer.rs	4055	tests::generate_utf8view_list_data	test
+arrow-ipc-60.2.0	src/writer.rs	4072	tests::generate_string_list_data	test
+arrow-ipc-60.2.0	src/writer.rs	4089	tests::generate_nested_list_data	test
+arrow-ipc-60.2.0	src/writer.rs	4106	tests::generate_nested_list_data_starting_at_zero	test
+arrow-ipc-60.2.0	src/writer.rs	4136	tests::generate_map_array_data	test
+arrow-ipc-60.2.0	src/writer.rs	4155	tests::reencode_offsets_when_first_offset_is_not_zero	test
+arrow-ipc-60.2.0	src/writer.rs	4170	tests::reencode_offsets_when_first_offset_is_zero	test
+arrow-ipc-60.2.0	src/writer.rs	4190	tests::roundtrip_ensure_sliced_smaller	test
+arrow-ipc-60.2.0	src/writer.rs	4210	tests::encode_lists	test
+arrow-ipc-60.2.0	src/writer.rs	4223	tests::encode_empty_list	test
+arrow-ipc-60.2.0	src/writer.rs	4239	tests::encode_large_lists	test
+arrow-ipc-60.2.0	src/writer.rs	4254	tests::encode_large_lists_non_zero_offset	test
+arrow-ipc-60.2.0	src/writer.rs	4266	tests::encode_large_lists_string_non_zero_offset	test
+arrow-ipc-60.2.0	src/writer.rs	4278	tests::encode_large_list_string_view_non_zero_offset	test
+arrow-ipc-60.2.0	src/writer.rs	4288	tests::check_sliced_list_array	test
+arrow-ipc-60.2.0	src/writer.rs	4300	tests::encode_nested_lists	test
+arrow-ipc-60.2.0	src/writer.rs	4314	tests::encode_nested_lists_starting_at_zero	test
+arrow-ipc-60.2.0	src/writer.rs	4328	tests::encode_map_array	test
+arrow-ipc-60.2.0	src/writer.rs	4355	tests::generate_list_view_data	test
+arrow-ipc-60.2.0	src/writer.rs	4374	tests::encode_list_view_arrays	test
+arrow-ipc-60.2.0	src/writer.rs	4388	tests::encode_large_list_view_arrays	test
+arrow-ipc-60.2.0	src/writer.rs	4402	tests::check_sliced_list_view_array	test
+arrow-ipc-60.2.0	src/writer.rs	4419	tests::check_sliced_large_list_view_array	test
+arrow-ipc-60.2.0	src/writer.rs	4434	tests::generate_nested_list_view_data	test
+arrow-ipc-60.2.0	src/writer.rs	4459	tests::encode_nested_list_views	test
+arrow-ipc-60.2.0	src/writer.rs	4472	tests::test_roundtrip_list_view_of_dict_impl	test
+arrow-ipc-60.2.0	src/writer.rs	4509	tests::test_roundtrip_list_view_of_dict	test
+arrow-ipc-60.2.0	src/writer.rs	4524	tests::test_roundtrip_large_list_view_of_dict	test
+arrow-ipc-60.2.0	src/writer.rs	4539	tests::test_roundtrip_sliced_list_view_of_dict	test
+arrow-ipc-60.2.0	src/writer.rs	4585	tests::test_roundtrip_dense_union_of_dict	test
+arrow-ipc-60.2.0	src/writer.rs	4629	tests::test_roundtrip_sparse_union_of_dict	test
+arrow-ipc-60.2.0	src/writer.rs	4672	tests::test_roundtrip_map_with_dict_keys	test
+arrow-ipc-60.2.0	src/writer.rs	4744	tests::test_roundtrip_map_with_dict_values	test
+arrow-ipc-60.2.0	src/writer.rs	4816	tests::test_decimal128_alignment16_is_sufficient	test
+arrow-ipc-60.2.0	src/writer.rs	4875	tests::test_decimal128_alignment8_is_unaligned	test
+arrow-ipc-60.2.0	src/writer.rs	4933	tests::test_flush	test
+arrow-ipc-60.2.0	src/writer.rs	4980	tests::test_roundtrip_list_of_fixed_list	test
+arrow-ipc-60.2.0	src/writer.rs	5028	tests::test_roundtrip_list_of_fixed_list_w_nulls	test
+arrow-ipc-60.2.0	src/writer.rs	5087	tests::test_slices	test
+arrow-ipc-60.2.0	src/writer.rs	5111	tests::test_roundtrip_fixed_list	test
+arrow-ipc-60.2.0	src/writer.rs	5146	tests::test_roundtrip_fixed_list_w_nulls	test
+arrow-ipc-60.2.0	src/writer.rs	5188	tests::test_metadata_encoding_ordering	test
+arrow-ipc-60.2.0	src/writer.rs	5189	tests::test_metadata_encoding_ordering::create_hash	test
+arrow-ipc-60.2.0	src/writer.rs	5232	tests::test_dictionary_tracker_reset	test

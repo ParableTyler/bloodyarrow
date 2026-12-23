@@ -1,0 +1,521 @@
+crate	path	line	function	kind
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	135	flight_descriptor::DescriptorType::as_str_name	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	143	flight_descriptor::DescriptorType::from_str_name	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	436	CancelStatus::as_str_name	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	445	CancelStatus::from_str_name	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	482	flight_service_client::FlightServiceClient<T>::new	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	486	flight_service_client::FlightServiceClient<T>::with_origin	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	490	flight_service_client::FlightServiceClient<T>::with_interceptor	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	514	flight_service_client::FlightServiceClient<T>::send_compressed	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	520	flight_service_client::FlightServiceClient<T>::accept_compressed	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	528	flight_service_client::FlightServiceClient<T>::max_decoding_message_size	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	536	flight_service_client::FlightServiceClient<T>::max_encoding_message_size	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	545	flight_service_client::FlightServiceClient<T>::handshake	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	578	flight_service_client::FlightServiceClient<T>::list_flights	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	615	flight_service_client::FlightServiceClient<T>::get_flight_info	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	664	flight_service_client::FlightServiceClient<T>::poll_flight_info	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	695	flight_service_client::FlightServiceClient<T>::get_schema	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	723	flight_service_client::FlightServiceClient<T>::do_get	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	754	flight_service_client::FlightServiceClient<T>::do_put	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	784	flight_service_client::FlightServiceClient<T>::do_exchange	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	817	flight_service_client::FlightServiceClient<T>::do_action	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	847	flight_service_client::FlightServiceClient<T>::list_actions	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	899	flight_service_server::FlightService::handshake	trait
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	916	flight_service_server::FlightService::list_flights	trait
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	934	flight_service_server::FlightService::get_flight_info	trait
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	961	flight_service_server::FlightService::poll_flight_info	trait
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	970	flight_service_server::FlightService::get_schema	trait
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	985	flight_service_server::FlightService::do_get	trait
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1002	flight_service_server::FlightService::do_put	trait
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1018	flight_service_server::FlightService::do_exchange	trait
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1035	flight_service_server::FlightService::do_action	trait
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1049	flight_service_server::FlightService::list_actions	trait
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1071	flight_service_server::FlightServiceServer<T>::new	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1074	flight_service_server::FlightServiceServer<T>::from_arc	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1083	flight_service_server::FlightServiceServer<T>::with_interceptor	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1094	flight_service_server::FlightServiceServer<T>::accept_compressed	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1100	flight_service_server::FlightServiceServer<T>::send_compressed	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1108	flight_service_server::FlightServiceServer<T>::max_decoding_message_size	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1116	flight_service_server::FlightServiceServer<T>::max_encoding_message_size	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1130	flight_service_server::<FlightServiceServer<T> as tonic::codegen::Service<http::Request<B>>>::poll_ready	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1136	flight_service_server::<FlightServiceServer<T> as tonic::codegen::Service<http::Request<B>>>::call	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1151	flight_service_server::<FlightServiceServer<T> as tonic::codegen::Service<http::Request<B>>>::call::<HandshakeSvc<T> as tonic::server::StreamingService<super::HandshakeRequest>>::call	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1199	flight_service_server::<FlightServiceServer<T> as tonic::codegen::Service<http::Request<B>>>::call::<ListFlightsSvc<T> as tonic::server::ServerStreamingService<super::Criteria>>::call	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1244	flight_service_server::<FlightServiceServer<T> as tonic::codegen::Service<http::Request<B>>>::call::<GetFlightInfoSvc<T> as tonic::server::UnaryService<super::FlightDescriptor>>::call	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1289	flight_service_server::<FlightServiceServer<T> as tonic::codegen::Service<http::Request<B>>>::call::<PollFlightInfoSvc<T> as tonic::server::UnaryService<super::FlightDescriptor>>::call	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1335	flight_service_server::<FlightServiceServer<T> as tonic::codegen::Service<http::Request<B>>>::call::<GetSchemaSvc<T> as tonic::server::UnaryService<super::FlightDescriptor>>::call	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1381	flight_service_server::<FlightServiceServer<T> as tonic::codegen::Service<http::Request<B>>>::call::<DoGetSvc<T> as tonic::server::ServerStreamingService<super::Ticket>>::call	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1427	flight_service_server::<FlightServiceServer<T> as tonic::codegen::Service<http::Request<B>>>::call::<DoPutSvc<T> as tonic::server::StreamingService<super::FlightData>>::call	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1473	flight_service_server::<FlightServiceServer<T> as tonic::codegen::Service<http::Request<B>>>::call::<DoExchangeSvc<T> as tonic::server::StreamingService<super::FlightData>>::call	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1519	flight_service_server::<FlightServiceServer<T> as tonic::codegen::Service<http::Request<B>>>::call::<DoActionSvc<T> as tonic::server::ServerStreamingService<super::Action>>::call	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1565	flight_service_server::<FlightServiceServer<T> as tonic::codegen::Service<http::Request<B>>>::call::<ListActionsSvc<T> as tonic::server::ServerStreamingService<super::Empty>>::call	body
+arrow-flight-60.1.0	src/arrow.flight.protocol.rs	1621	flight_service_server::<FlightServiceServer<T> as Clone>::clone	body
+arrow-flight-60.1.0	src/bin/flight_sql_client.rs	68	<tonic::codec::CompressionEncoding as From<CompressionEncoding>>::from	body
+arrow-flight-60.1.0	src/bin/flight_sql_client.rs	251	main	body
+arrow-flight-60.1.0	src/bin/flight_sql_client.rs	330	execute_flight	body
+arrow-flight-60.1.0	src/bin/flight_sql_client.rs	362	construct_record_batch_from_params	body
+arrow-flight-60.1.0	src/bin/flight_sql_client.rs	382	setup_logging	body
+arrow-flight-60.1.0	src/bin/flight_sql_client.rs	401	setup_client	body
+arrow-flight-60.1.0	src/bin/flight_sql_client.rs	469	parse_key_val	body
+arrow-flight-60.1.0	src/bin/flight_sql_client.rs	477	log_metadata	body
+arrow-flight-60.1.0	src/client.rs	87	FlightClient<T>::new	body
+arrow-flight-60.1.0	src/client.rs	92	FlightClient<T>::new_from_inner	body
+arrow-flight-60.1.0	src/client.rs	100	FlightClient<T>::metadata	body
+arrow-flight-60.1.0	src/client.rs	108	FlightClient<T>::metadata_mut	body
+arrow-flight-60.1.0	src/client.rs	114	FlightClient<T>::add_header	body
+arrow-flight-60.1.0	src/client.rs	130	FlightClient<T>::inner	body
+arrow-flight-60.1.0	src/client.rs	136	FlightClient<T>::inner_mut	body
+arrow-flight-60.1.0	src/client.rs	142	FlightClient<T>::into_inner	body
+arrow-flight-60.1.0	src/client.rs	152	FlightClient<T>::handshake	body
+arrow-flight-60.1.0	src/client.rs	213	FlightClient<T>::do_get	body
+arrow-flight-60.1.0	src/client.rs	261	FlightClient<T>::get_flight_info	body
+arrow-flight-60.1.0	src/client.rs	319	FlightClient<T>::poll_flight_info	body
+arrow-flight-60.1.0	src/client.rs	368	FlightClient<T>::do_put	body
+arrow-flight-60.1.0	src/client.rs	422	FlightClient<T>::do_exchange	body
+arrow-flight-60.1.0	src/client.rs	465	FlightClient<T>::list_flights	body
+arrow-flight-60.1.0	src/client.rs	506	FlightClient<T>::get_schema	body
+arrow-flight-60.1.0	src/client.rs	539	FlightClient<T>::list_actions	body
+arrow-flight-60.1.0	src/client.rs	577	FlightClient<T>::do_action	body
+arrow-flight-60.1.0	src/client.rs	622	FlightClient<T>::cancel_flight_info	body
+arrow-flight-60.1.0	src/client.rs	661	FlightClient<T>::renew_flight_endpoint	body
+arrow-flight-60.1.0	src/client.rs	674	FlightClient<T>::make_request	body
+arrow-flight-60.1.0	src/client.rs	720	tests::InterceptorTestServer::save_metadata	test
+arrow-flight-60.1.0	src/client.rs	724	tests::InterceptorTestServer::set_do_get_response	test
+arrow-flight-60.1.0	src/client.rs	728	tests::InterceptorTestServer::take_do_get_request	test
+arrow-flight-60.1.0	src/client.rs	732	tests::InterceptorTestServer::take_last_request_metadata	test
+arrow-flight-60.1.0	src/client.rs	747	tests::<InterceptorTestServer as FlightService>::do_get	test
+arrow-flight-60.1.0	src/client.rs	766	tests::<InterceptorTestServer as FlightService>::handshake	test
+arrow-flight-60.1.0	src/client.rs	772	tests::<InterceptorTestServer as FlightService>::list_flights	test
+arrow-flight-60.1.0	src/client.rs	778	tests::<InterceptorTestServer as FlightService>::get_flight_info	test
+arrow-flight-60.1.0	src/client.rs	784	tests::<InterceptorTestServer as FlightService>::poll_flight_info	test
+arrow-flight-60.1.0	src/client.rs	790	tests::<InterceptorTestServer as FlightService>::get_schema	test
+arrow-flight-60.1.0	src/client.rs	796	tests::<InterceptorTestServer as FlightService>::do_put	test
+arrow-flight-60.1.0	src/client.rs	802	tests::<InterceptorTestServer as FlightService>::do_action	test
+arrow-flight-60.1.0	src/client.rs	808	tests::<InterceptorTestServer as FlightService>::list_actions	test
+arrow-flight-60.1.0	src/client.rs	814	tests::<InterceptorTestServer as FlightService>::do_exchange	test
+arrow-flight-60.1.0	src/client.rs	830	tests::InterceptorTestFixture::new	test
+arrow-flight-60.1.0	src/client.rs	852	tests::InterceptorTestFixture::channel	test
+arrow-flight-60.1.0	src/client.rs	862	tests::InterceptorTestFixture::shutdown_and_wait	test
+arrow-flight-60.1.0	src/client.rs	879	tests::test_flight_client_with_intercepted_channel_passes_custom_header	test
+arrow-flight-60.1.0	src/decode.rs	96	FlightRecordBatchStream::new	body
+arrow-flight-60.1.0	src/decode.rs	105	FlightRecordBatchStream::new_from_flight_data	body
+arrow-flight-60.1.0	src/decode.rs	117	FlightRecordBatchStream::with_headers	body
+arrow-flight-60.1.0	src/decode.rs	122	FlightRecordBatchStream::with_trailers	body
+arrow-flight-60.1.0	src/decode.rs	130	FlightRecordBatchStream::headers	body
+arrow-flight-60.1.0	src/decode.rs	138	FlightRecordBatchStream::trailers	body
+arrow-flight-60.1.0	src/decode.rs	143	FlightRecordBatchStream::schema	body
+arrow-flight-60.1.0	src/decode.rs	148	FlightRecordBatchStream::into_inner	body
+arrow-flight-60.1.0	src/decode.rs	158	<FlightRecordBatchStream as futures::Stream>::poll_next	body
+arrow-flight-60.1.0	src/decode.rs	237	<FlightDataDecoder as Debug>::fmt	body
+arrow-flight-60.1.0	src/decode.rs	249	FlightDataDecoder::new	body
+arrow-flight-60.1.0	src/decode.rs	263	FlightDataDecoder::with_skip_validation	body
+arrow-flight-60.1.0	src/decode.rs	269	FlightDataDecoder::schema	body
+arrow-flight-60.1.0	src/decode.rs	275	FlightDataDecoder::extract_message	body
+arrow-flight-60.1.0	src/decode.rs	375	<FlightDataDecoder as futures::Stream>::poll_next	body
+arrow-flight-60.1.0	src/decode.rs	422	DecodedFlightData::new_none	body
+arrow-flight-60.1.0	src/decode.rs	430	DecodedFlightData::new_schema	body
+arrow-flight-60.1.0	src/decode.rs	438	DecodedFlightData::new_record_batch	body
+arrow-flight-60.1.0	src/decode.rs	446	DecodedFlightData::app_metadata	body
+arrow-flight-60.1.0	src/encode.rs	173	<FlightDataEncoderBuilder as Default>::default	body
+arrow-flight-60.1.0	src/encode.rs	187	FlightDataEncoderBuilder::new	body
+arrow-flight-60.1.0	src/encode.rs	201	FlightDataEncoderBuilder::with_max_flight_data_size	body
+arrow-flight-60.1.0	src/encode.rs	207	FlightDataEncoderBuilder::with_dictionary_handling	body
+arrow-flight-60.1.0	src/encode.rs	215	FlightDataEncoderBuilder::with_metadata	body
+arrow-flight-60.1.0	src/encode.rs	221	FlightDataEncoderBuilder::with_options	body
+arrow-flight-60.1.0	src/encode.rs	231	FlightDataEncoderBuilder::with_schema	body
+arrow-flight-60.1.0	src/encode.rs	237	FlightDataEncoderBuilder::with_flight_descriptor	body
+arrow-flight-60.1.0	src/encode.rs	246	FlightDataEncoderBuilder::build	body
+arrow-flight-60.1.0	src/encode.rs	300	FlightDataEncoder::new	body
+arrow-flight-60.1.0	src/encode.rs	335	FlightDataEncoder::known_schema	body
+arrow-flight-60.1.0	src/encode.rs	341	FlightDataEncoder::queue_message	body
+arrow-flight-60.1.0	src/encode.rs	350	FlightDataEncoder::encode_schema	body
+arrow-flight-60.1.0	src/encode.rs	372	FlightDataEncoder::encode_batch	body
+arrow-flight-60.1.0	src/encode.rs	415	<FlightDataEncoder as Stream>::poll_next	body
+arrow-flight-60.1.0	src/encode.rs	509	prepare_field_for_flight	body
+arrow-flight-60.1.0	src/encode.rs	670	prepare_schema_for_flight	body
+arrow-flight-60.1.0	src/encode.rs	690	split_batch_for_grpc_response	body
+arrow-flight-60.1.0	src/encode.rs	730	FlightIpcEncoder::new	body
+arrow-flight-60.1.0	src/encode.rs	740	FlightIpcEncoder::encode_schema	body
+arrow-flight-60.1.0	src/encode.rs	746	FlightIpcEncoder::encode_batch	body
+arrow-flight-60.1.0	src/encode.rs	766	hydrate_dictionaries	body
+arrow-flight-60.1.0	src/encode.rs	782	hydrate_dictionary	body
+arrow-flight-60.1.0	src/encode.rs	828	tests::test_encode_flight_data	test
+arrow-flight-60.1.0	src/encode.rs	860	tests::test_dictionary_hydration	test
+arrow-flight-60.1.0	src/encode.rs	902	tests::test_dictionary_resend	test
+arrow-flight-60.1.0	src/encode.rs	919	tests::test_compression_round_trip	test
+arrow-flight-60.1.0	src/encode.rs	940	tests::test_dictionary_hydration_known_schema	test
+arrow-flight-60.1.0	src/encode.rs	964	tests::test_dictionary_resend_known_schema	test
+arrow-flight-60.1.0	src/encode.rs	987	tests::test_multiple_dictionaries_resend	test
+arrow-flight-60.1.0	src/encode.rs	1013	tests::test_dictionary_list_hydration	test
+arrow-flight-60.1.0	src/encode.rs	1071	tests::test_dictionary_list_resend	test
+arrow-flight-60.1.0	src/encode.rs	1095	tests::test_dictionary_struct_hydration	test
+arrow-flight-60.1.0	src/encode.rs	1179	tests::test_dictionary_struct_resend	test
+arrow-flight-60.1.0	src/encode.rs	1220	tests::test_dictionary_union_hydration	test
+arrow-flight-60.1.0	src/encode.rs	1389	tests::test_dictionary_union_resend	test
+arrow-flight-60.1.0	src/encode.rs	1494	tests::test_dictionary_map_hydration	test
+arrow-flight-60.1.0	src/encode.rs	1600	tests::test_dictionary_map_resend	test
+arrow-flight-60.1.0	src/encode.rs	1655	tests::test_dictionary_ree_resend	test
+arrow-flight-60.1.0	src/encode.rs	1681	tests::test_dictionary_of_struct_of_dict_resend	test
+arrow-flight-60.1.0	src/encode.rs	1741	tests::verify_dictionary_list_view_resend	test
+arrow-flight-60.1.0	src/encode.rs	1771	tests::test_dictionary_list_view_resend	test
+arrow-flight-60.1.0	src/encode.rs	1776	tests::test_dictionary_large_list_view_resend	test
+arrow-flight-60.1.0	src/encode.rs	1781	tests::test_dictionary_fixed_size_list_resend	test
+arrow-flight-60.1.0	src/encode.rs	1808	tests::verify_flight_round_trip	test
+arrow-flight-60.1.0	src/encode.rs	1814	tests::verify_flight_round_trip_with_options	test
+arrow-flight-60.1.0	src/encode.rs	1842	tests::test_schema_metadata_encoded	test
+arrow-flight-60.1.0	src/encode.rs	1854	tests::test_list_schema_round_trip	test
+arrow-flight-60.1.0	src/encode.rs	1917	tests::test_encode_no_column_batch	test
+arrow-flight-60.1.0	src/encode.rs	1928	tests::make_flight_data	test
+arrow-flight-60.1.0	src/encode.rs	1935	tests::flight_data_from_arrow_batch	test
+arrow-flight-60.1.0	src/encode.rs	1959	tests::test_split_batch_for_grpc_response	test
+arrow-flight-60.1.0	src/encode.rs	1988	tests::test_split_batch_for_grpc_response_sizes	test
+arrow-flight-60.1.0	src/encode.rs	2008	tests::verify_split	test
+arrow-flight-60.1.0	src/encode.rs	2033	tests::flight_data_size_even	test
+arrow-flight-60.1.0	src/encode.rs	2051	tests::flight_data_size_uneven_variable_lengths	test
+arrow-flight-60.1.0	src/encode.rs	2062	tests::flight_data_size_large_row	test
+arrow-flight-60.1.0	src/encode.rs	2098	tests::flight_data_size_string_dictionary	test
+arrow-flight-60.1.0	src/encode.rs	2114	tests::flight_data_size_large_dictionary	test
+arrow-flight-60.1.0	src/encode.rs	2128	tests::flight_data_size_large_dictionary_repeated_non_uniform	test
+arrow-flight-60.1.0	src/encode.rs	2142	tests::flight_data_size_multiple_dictionaries	test
+arrow-flight-60.1.0	src/encode.rs	2167	tests::flight_data_size	test
+arrow-flight-60.1.0	src/encode.rs	2196	tests::verify_encoded_split	test
+arrow-flight-60.1.0	src/error.rs	41	FlightError::protocol	body
+arrow-flight-60.1.0	src/error.rs	46	FlightError::from_external_error	body
+arrow-flight-60.1.0	src/error.rs	52	<FlightError as std::fmt::Display>::fmt	body
+arrow-flight-60.1.0	src/error.rs	65	<FlightError as Error>::source	body
+arrow-flight-60.1.0	src/error.rs	76	<FlightError as From<tonic::Status>>::from	body
+arrow-flight-60.1.0	src/error.rs	82	<FlightError as From<prost::DecodeError>>::from	body
+arrow-flight-60.1.0	src/error.rs	88	<FlightError as From<ArrowError>>::from	body
+arrow-flight-60.1.0	src/error.rs	96	<tonic::Status as From<FlightError>>::from	body
+arrow-flight-60.1.0	src/error.rs	116	test::error_source	test
+arrow-flight-60.1.0	src/error.rs	140	test::error_through_arrow	test
+arrow-flight-60.1.0	src/error.rs	158	test::test_error_size	test
+arrow-flight-60.1.0	src/lib.rs	156	flight_schema_as_encoded_data	body
+arrow-flight-60.1.0	src/lib.rs	162	flight_schema_as_flatbuffer	body
+arrow-flight-60.1.0	src/lib.rs	175	<IpcMessage as Deref>::deref	body
+arrow-flight-60.1.0	src/lib.rs	183	<SchemaAsIpc<'a> as Deref>::deref	body
+arrow-flight-60.1.0	src/lib.rs	191	limited_fmt	body
+arrow-flight-60.1.0	src/lib.rs	200	<FlightData as fmt::Display>::fmt	body
+arrow-flight-60.1.0	src/lib.rs	218	<FlightDescriptor as fmt::Display>::fmt	body
+arrow-flight-60.1.0	src/lib.rs	244	<FlightEndpoint as fmt::Display>::fmt	body
+arrow-flight-60.1.0	src/lib.rs	270	<FlightInfo as fmt::Display>::fmt	body
+arrow-flight-60.1.0	src/lib.rs	296	<PollInfo as fmt::Display>::fmt	body
+arrow-flight-60.1.0	src/lib.rs	323	<CancelFlightInfoRequest as fmt::Display>::fmt	body
+arrow-flight-60.1.0	src/lib.rs	335	<CancelFlightInfoResult as fmt::Display>::fmt	body
+arrow-flight-60.1.0	src/lib.rs	343	<RenewFlightEndpointRequest as fmt::Display>::fmt	body
+arrow-flight-60.1.0	src/lib.rs	355	<Location as fmt::Display>::fmt	body
+arrow-flight-60.1.0	src/lib.rs	363	<Ticket as fmt::Display>::fmt	body
+arrow-flight-60.1.0	src/lib.rs	373	<FlightData as From<EncodedData>>::from	body
+arrow-flight-60.1.0	src/lib.rs	383	<FlightData as From<SchemaAsIpc<'_>>>::from	body
+arrow-flight-60.1.0	src/lib.rs	395	<SchemaResult as TryFrom<SchemaAsIpc<'_>>>::try_from	body
+arrow-flight-60.1.0	src/lib.rs	409	<IpcMessage as TryFrom<SchemaAsIpc<'_>>>::try_from	body
+arrow-flight-60.1.0	src/lib.rs	414	schema_to_ipc_format	body
+arrow-flight-60.1.0	src/lib.rs	425	<Schema as TryFrom<&FlightData>>::try_from	body
+arrow-flight-60.1.0	src/lib.rs	437	<Schema as TryFrom<FlightInfo>>::try_from	body
+arrow-flight-60.1.0	src/lib.rs	445	<Schema as TryFrom<IpcMessage>>::try_from	body
+arrow-flight-60.1.0	src/lib.rs	452	<Schema as TryFrom<&SchemaResult>>::try_from	body
+arrow-flight-60.1.0	src/lib.rs	459	<Schema as TryFrom<SchemaResult>>::try_from	body
+arrow-flight-60.1.0	src/lib.rs	491	FlightData::new	body
+arrow-flight-60.1.0	src/lib.rs	496	FlightData::with_descriptor	body
+arrow-flight-60.1.0	src/lib.rs	502	FlightData::with_data_header	body
+arrow-flight-60.1.0	src/lib.rs	510	FlightData::with_data_body	body
+arrow-flight-60.1.0	src/lib.rs	516	FlightData::with_app_metadata	body
+arrow-flight-60.1.0	src/lib.rs	526	FlightDescriptor::new_cmd	body
+arrow-flight-60.1.0	src/lib.rs	537	FlightDescriptor::new_path	body
+arrow-flight-60.1.0	src/lib.rs	572	FlightInfo::new	body
+arrow-flight-60.1.0	src/lib.rs	588	FlightInfo::try_decode_schema	body
+arrow-flight-60.1.0	src/lib.rs	599	FlightInfo::try_with_schema	body
+arrow-flight-60.1.0	src/lib.rs	607	FlightInfo::with_endpoint	body
+arrow-flight-60.1.0	src/lib.rs	613	FlightInfo::with_endpoints	body
+arrow-flight-60.1.0	src/lib.rs	619	FlightInfo::with_descriptor	body
+arrow-flight-60.1.0	src/lib.rs	625	FlightInfo::with_total_records	body
+arrow-flight-60.1.0	src/lib.rs	631	FlightInfo::with_total_bytes	body
+arrow-flight-60.1.0	src/lib.rs	639	FlightInfo::with_ordered	body
+arrow-flight-60.1.0	src/lib.rs	645	FlightInfo::with_app_metadata	body
+arrow-flight-60.1.0	src/lib.rs	668	PollInfo::new	body
+arrow-flight-60.1.0	src/lib.rs	678	PollInfo::with_info	body
+arrow-flight-60.1.0	src/lib.rs	685	PollInfo::with_descriptor	body
+arrow-flight-60.1.0	src/lib.rs	692	PollInfo::try_with_progress	body
+arrow-flight-60.1.0	src/lib.rs	703	PollInfo::with_expiration_time	body
+arrow-flight-60.1.0	src/lib.rs	711	SchemaAsIpc<'a>::new	body
+arrow-flight-60.1.0	src/lib.rs	721	CancelFlightInfoRequest::new	body
+arrow-flight-60.1.0	src/lib.rs	728	CancelFlightInfoResult::new	body
+arrow-flight-60.1.0	src/lib.rs	738	RenewFlightEndpointRequest::new	body
+arrow-flight-60.1.0	src/lib.rs	747	Action::new	body
+arrow-flight-60.1.0	src/lib.rs	757	Result::new	body
+arrow-flight-60.1.0	src/lib.rs	771	Ticket::new	body
+arrow-flight-60.1.0	src/lib.rs	797	FlightEndpoint::new	body
+arrow-flight-60.1.0	src/lib.rs	802	FlightEndpoint::with_ticket	body
+arrow-flight-60.1.0	src/lib.rs	818	FlightEndpoint::with_location	body
+arrow-flight-60.1.0	src/lib.rs	824	FlightEndpoint::with_expiration_time	body
+arrow-flight-60.1.0	src/lib.rs	830	FlightEndpoint::with_app_metadata	body
+arrow-flight-60.1.0	src/lib.rs	845	tests::<TestVector as fmt::Display>::fmt	test
+arrow-flight-60.1.0	src/lib.rs	851	tests::it_creates_flight_descriptor_command	test
+arrow-flight-60.1.0	src/lib.rs	859	tests::it_accepts_equal_output	test
+arrow-flight-60.1.0	src/lib.rs	868	tests::it_accepts_short_output	test
+arrow-flight-60.1.0	src/lib.rs	877	tests::it_accepts_long_output	test
+arrow-flight-60.1.0	src/lib.rs	886	tests::ser_deser_schema_result	test
+arrow-flight-60.1.0	src/lib.rs	913	tests::test_dict_schema	test
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	586	action_end_transaction_request::EndTransaction::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	594	action_end_transaction_request::EndTransaction::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	648	action_end_savepoint_request::EndSavepoint::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	656	action_end_savepoint_request::EndSavepoint::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	855	command_statement_ingest::table_definition_options::TableNotExistOption::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	863	command_statement_ingest::table_definition_options::TableNotExistOption::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	900	command_statement_ingest::table_definition_options::TableExistsOption::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	909	command_statement_ingest::table_definition_options::TableExistsOption::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	1021	action_cancel_query_result::CancelResult::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	1030	action_cancel_query_result::CancelResult::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	1659	SqlInfo::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	1791	SqlInfo::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	1950	SqlSupportedTransaction::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	1958	SqlSupportedTransaction::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	1980	SqlSupportedCaseSensitivity::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	1991	SqlSupportedCaseSensitivity::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2016	SqlNullOrdering::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2025	SqlNullOrdering::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2047	SupportedSqlGrammar::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2055	SupportedSqlGrammar::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2076	SupportedAnsi92SqlGrammarLevel::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2084	SupportedAnsi92SqlGrammarLevel::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2105	SqlOuterJoinsSupportLevel::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2113	SqlOuterJoinsSupportLevel::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2133	SqlSupportedGroupBy::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2140	SqlSupportedGroupBy::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2160	SqlSupportedElementActions::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2170	SqlSupportedElementActions::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2194	SqlSupportedPositionedCommands::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2201	SqlSupportedPositionedCommands::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2222	SqlSupportedSubqueries::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2231	SqlSupportedSubqueries::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2252	SqlSupportedUnions::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2259	SqlSupportedUnions::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2281	SqlTransactionIsolationLevel::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2291	SqlTransactionIsolationLevel::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2316	SqlSupportedTransactions::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2324	SqlSupportedTransactions::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2350	SqlSupportedResultSetType::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2363	SqlSupportedResultSetType::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2389	SqlSupportedResultSetConcurrency::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2403	SqlSupportedResultSetConcurrency::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2447	SqlSupportsConvert::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2472	SqlSupportsConvert::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2534	XdbcDataType::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2563	XdbcDataType::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2631	XdbcDatetimeSubcode::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2671	XdbcDatetimeSubcode::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2738	Nullable::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2746	Nullable::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2781	Searchable::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2790	Searchable::from_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2814	UpdateDeleteRules::as_str_name	body
+arrow-flight-60.1.0	src/sql/arrow.flight.protocol.sql.rs	2824	UpdateDeleteRules::from_str_name	body
+arrow-flight-60.1.0	src/sql/client.rs	85	FlightSqlServiceClient<T>::new	body
+arrow-flight-60.1.0	src/sql/client.rs	90	FlightSqlServiceClient<T>::new_from_inner	body
+arrow-flight-60.1.0	src/sql/client.rs	99	FlightSqlServiceClient<T>::inner	body
+arrow-flight-60.1.0	src/sql/client.rs	104	FlightSqlServiceClient<T>::inner_mut	body
+arrow-flight-60.1.0	src/sql/client.rs	109	FlightSqlServiceClient<T>::into_inner	body
+arrow-flight-60.1.0	src/sql/client.rs	114	FlightSqlServiceClient<T>::set_token	body
+arrow-flight-60.1.0	src/sql/client.rs	119	FlightSqlServiceClient<T>::clear_token	body
+arrow-flight-60.1.0	src/sql/client.rs	124	FlightSqlServiceClient<T>::token	body
+arrow-flight-60.1.0	src/sql/client.rs	129	FlightSqlServiceClient<T>::set_header	body
+arrow-flight-60.1.0	src/sql/client.rs	135	FlightSqlServiceClient<T>::get_flight_info_for_command	body
+arrow-flight-60.1.0	src/sql/client.rs	146	FlightSqlServiceClient<T>::execute	body
+arrow-flight-60.1.0	src/sql/client.rs	163	FlightSqlServiceClient<T>::handshake	body
+arrow-flight-60.1.0	src/sql/client.rs	207	FlightSqlServiceClient<T>::execute_update	body
+arrow-flight-60.1.0	src/sql/client.rs	233	FlightSqlServiceClient<T>::execute_ingest	body
+arrow-flight-60.1.0	src/sql/client.rs	271	FlightSqlServiceClient<T>::get_catalogs	body
+arrow-flight-60.1.0	src/sql/client.rs	277	FlightSqlServiceClient<T>::get_db_schemas	body
+arrow-flight-60.1.0	src/sql/client.rs	282	FlightSqlServiceClient<T>::do_get	body
+arrow-flight-60.1.0	src/sql/client.rs	299	FlightSqlServiceClient<T>::do_put	body
+arrow-flight-60.1.0	src/sql/client.rs	308	FlightSqlServiceClient<T>::do_action	body
+arrow-flight-60.1.0	src/sql/client.rs	317	FlightSqlServiceClient<T>::get_tables	body
+arrow-flight-60.1.0	src/sql/client.rs	322	FlightSqlServiceClient<T>::get_primary_keys	body
+arrow-flight-60.1.0	src/sql/client.rs	328	FlightSqlServiceClient<T>::get_exported_keys	body
+arrow-flight-60.1.0	src/sql/client.rs	336	FlightSqlServiceClient<T>::get_imported_keys	body
+arrow-flight-60.1.0	src/sql/client.rs	346	FlightSqlServiceClient<T>::get_cross_reference	body
+arrow-flight-60.1.0	src/sql/client.rs	354	FlightSqlServiceClient<T>::get_table_types	body
+arrow-flight-60.1.0	src/sql/client.rs	360	FlightSqlServiceClient<T>::get_sql_info	body
+arrow-flight-60.1.0	src/sql/client.rs	368	FlightSqlServiceClient<T>::get_xdbc_type_info	body
+arrow-flight-60.1.0	src/sql/client.rs	376	FlightSqlServiceClient<T>::prepare	body
+arrow-flight-60.1.0	src/sql/client.rs	421	FlightSqlServiceClient<T>::begin_transaction	body
+arrow-flight-60.1.0	src/sql/client.rs	440	FlightSqlServiceClient<T>::end_transaction	body
+arrow-flight-60.1.0	src/sql/client.rs	464	FlightSqlServiceClient<T>::close	body
+arrow-flight-60.1.0	src/sql/client.rs	469	FlightSqlServiceClient<T>::set_request_headers	body
+arrow-flight-60.1.0	src/sql/client.rs	490	<FlightSqlServiceClient<T> as Clone>::clone	body
+arrow-flight-60.1.0	src/sql/client.rs	516	PreparedStatement<T>::new	body
+arrow-flight-60.1.0	src/sql/client.rs	532	PreparedStatement<T>::execute	body
+arrow-flight-60.1.0	src/sql/client.rs	547	PreparedStatement<T>::execute_update	body
+arrow-flight-60.1.0	src/sql/client.rs	569	PreparedStatement<T>::parameter_schema	body
+arrow-flight-60.1.0	src/sql/client.rs	574	PreparedStatement<T>::dataset_schema	body
+arrow-flight-60.1.0	src/sql/client.rs	579	PreparedStatement<T>::set_parameters	body
+arrow-flight-60.1.0	src/sql/client.rs	586	PreparedStatement<T>::write_bind_params	body
+arrow-flight-60.1.0	src/sql/client.rs	623	PreparedStatement<T>::unpack_prepared_statement_handle	body
+arrow-flight-60.1.0	src/sql/client.rs	630	PreparedStatement<T>::close	body
+arrow-flight-60.1.0	src/sql/client.rs	652	arrow_data_from_flight_data	body
+arrow-flight-60.1.0	src/sql/metadata/catalogs.rs	37	CommandGetCatalogs::into_builder	body
+arrow-flight-60.1.0	src/sql/metadata/catalogs.rs	43	<GetCatalogsBuilder as From<CommandGetCatalogs>>::from	body
+arrow-flight-60.1.0	src/sql/metadata/catalogs.rs	49	<GetCatalogsBuilder as Default>::default	body
+arrow-flight-60.1.0	src/sql/metadata/catalogs.rs	56	GetCatalogsBuilder::new	body
+arrow-flight-60.1.0	src/sql/metadata/catalogs.rs	63	GetCatalogsBuilder::append	body
+arrow-flight-60.1.0	src/sql/metadata/catalogs.rs	69	GetCatalogsBuilder::build	body
+arrow-flight-60.1.0	src/sql/metadata/catalogs.rs	84	GetCatalogsBuilder::schema	body
+arrow-flight-60.1.0	src/sql/metadata/catalogs.rs	89	get_catalogs_schema	body
+arrow-flight-60.1.0	src/sql/metadata/catalogs.rs	107	tests::test_catalogs_are_sorted	test
+arrow-flight-60.1.0	src/sql/metadata/db_schemas.rs	56	CommandGetDbSchemas::into_builder	body
+arrow-flight-60.1.0	src/sql/metadata/db_schemas.rs	62	<GetDbSchemasBuilder as From<CommandGetDbSchemas>>::from	body
+arrow-flight-60.1.0	src/sql/metadata/db_schemas.rs	82	GetDbSchemasBuilder::new	body
+arrow-flight-60.1.0	src/sql/metadata/db_schemas.rs	97	GetDbSchemasBuilder::append	body
+arrow-flight-60.1.0	src/sql/metadata/db_schemas.rs	103	GetDbSchemasBuilder::build	body
+arrow-flight-60.1.0	src/sql/metadata/db_schemas.rs	167	GetDbSchemasBuilder::schema	body
+arrow-flight-60.1.0	src/sql/metadata/db_schemas.rs	172	get_db_schemas_schema	body
+arrow-flight-60.1.0	src/sql/metadata/db_schemas.rs	189	tests::get_ref_batch	test
+arrow-flight-60.1.0	src/sql/metadata/db_schemas.rs	208	tests::test_schemas_are_filtered	test
+arrow-flight-60.1.0	src/sql/metadata/db_schemas.rs	243	tests::test_schemas_are_sorted	test
+arrow-flight-60.1.0	src/sql/metadata/db_schemas.rs	257	tests::test_builder_from_query	test
+arrow-flight-60.1.0	src/sql/metadata/mod.rs	52	lexsort_to_indices	body
+arrow-flight-60.1.0	src/sql/metadata/mod.rs	68	tests::assert_batches_eq	test
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	57	<SqlInfoValue as From<&str>>::from	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	63	<SqlInfoValue as From<bool>>::from	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	69	<SqlInfoValue as From<i32>>::from	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	75	<SqlInfoValue as From<i64>>::from	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	81	<SqlInfoValue as From<&[&str]>>::from	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	88	<SqlInfoValue as From<Vec<String>>>::from	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	94	<SqlInfoValue as From<BTreeMap<i32, Vec<i32>>>>::from	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	100	<SqlInfoValue as From<HashMap<i32, Vec<i32>>>>::from	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	106	<SqlInfoValue as From<&HashMap<i32, Vec<i32>>>>::from	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	118	SqlInfoName::as_u32	trait
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	122	<SqlInfo as SqlInfoName>::as_u32	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	131	<u32 as SqlInfoName>::as_u32	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	202	SqlInfoUnionBuilder::new	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	220	SqlInfoUnionBuilder::schema	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	225	SqlInfoUnionBuilder::append_value	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	275	SqlInfoUnionBuilder::finish	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	342	SqlInfoDataBuilder::new	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	347	SqlInfoDataBuilder::append	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	354	SqlInfoDataBuilder::build	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	373	SqlInfoDataBuilder::schema	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	405	SqlInfoData::record_batch	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	426	SqlInfoData::schema	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	440	CommandGetSqlInfo::into_builder	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	450	GetSqlInfoBuilder<'_>::build	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	456	GetSqlInfoBuilder<'_>::schema	body
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	478	tests::test_sql_infos	test
+arrow-flight-60.1.0	src/sql/metadata/sql_info.rs	523	tests::test_filter_sql_infos	test
+arrow-flight-60.1.0	src/sql/metadata/table_types.rs	46	CommandGetTableTypes::into_builder	body
+arrow-flight-60.1.0	src/sql/metadata/table_types.rs	52	<GetTableTypesBuilder as From<CommandGetTableTypes>>::from	body
+arrow-flight-60.1.0	src/sql/metadata/table_types.rs	59	GetTableTypesBuilder::new	body
+arrow-flight-60.1.0	src/sql/metadata/table_types.rs	66	GetTableTypesBuilder::append	body
+arrow-flight-60.1.0	src/sql/metadata/table_types.rs	71	GetTableTypesBuilder::build	body
+arrow-flight-60.1.0	src/sql/metadata/table_types.rs	93	GetTableTypesBuilder::schema	body
+arrow-flight-60.1.0	src/sql/metadata/table_types.rs	98	get_table_types_schema	body
+arrow-flight-60.1.0	src/sql/metadata/table_types.rs	116	tests::get_ref_batch	test
+arrow-flight-60.1.0	src/sql/metadata/table_types.rs	130	tests::test_table_types_are_sorted	test
+arrow-flight-60.1.0	src/sql/metadata/table_types.rs	144	tests::test_builder_from_query	test
+arrow-flight-60.1.0	src/sql/metadata/tables.rs	68	CommandGetTables::into_builder	body
+arrow-flight-60.1.0	src/sql/metadata/tables.rs	74	<GetTablesBuilder as From<CommandGetTables>>::from	body
+arrow-flight-60.1.0	src/sql/metadata/tables.rs	108	GetTablesBuilder::new	body
+arrow-flight-60.1.0	src/sql/metadata/tables.rs	134	GetTablesBuilder::append	body
+arrow-flight-60.1.0	src/sql/metadata/tables.rs	159	GetTablesBuilder::build	body
+arrow-flight-60.1.0	src/sql/metadata/tables.rs	272	GetTablesBuilder::schema	body
+arrow-flight-60.1.0	src/sql/metadata/tables.rs	277	GetTablesBuilder::include_schema	body
+arrow-flight-60.1.0	src/sql/metadata/tables.rs	282	get_tables_schema	body
+arrow-flight-60.1.0	src/sql/metadata/tables.rs	316	tests::get_ref_batch	test
+arrow-flight-60.1.0	src/sql/metadata/tables.rs	346	tests::get_ref_builder	test
+arrow-flight-60.1.0	src/sql/metadata/tables.rs	386	tests::test_tables_are_filtered	test
+arrow-flight-60.1.0	src/sql/metadata/tables.rs	440	tests::test_tables_are_sorted	test
+arrow-flight-60.1.0	src/sql/metadata/xdbc_info.rs	97	XdbcTypeInfoData::record_batch	body
+arrow-flight-60.1.0	src/sql/metadata/xdbc_info.rs	109	XdbcTypeInfoData::schema	body
+arrow-flight-60.1.0	src/sql/metadata/xdbc_info.rs	154	<XdbcTypeInfoDataBuilder as Default>::default	body
+arrow-flight-60.1.0	src/sql/metadata/xdbc_info.rs	161	XdbcTypeInfoDataBuilder::new	body
+arrow-flight-60.1.0	src/sql/metadata/xdbc_info.rs	166	XdbcTypeInfoDataBuilder::append	body
+arrow-flight-60.1.0	src/sql/metadata/xdbc_info.rs	171	XdbcTypeInfoDataBuilder::build	body
+arrow-flight-60.1.0	src/sql/metadata/xdbc_info.rs	288	XdbcTypeInfoDataBuilder::schema	body
+arrow-flight-60.1.0	src/sql/metadata/xdbc_info.rs	301	CommandGetXdbcTypeInfo::into_builder	body
+arrow-flight-60.1.0	src/sql/metadata/xdbc_info.rs	311	GetXdbcTypeInfoBuilder<'_>::build	body
+arrow-flight-60.1.0	src/sql/metadata/xdbc_info.rs	317	GetXdbcTypeInfoBuilder<'_>::schema	body
+arrow-flight-60.1.0	src/sql/metadata/xdbc_info.rs	357	tests::test_create_batch	test
+arrow-flight-60.1.0	src/sql/mod.rs	121	ProstMessageExt::type_url	trait
+arrow-flight-60.1.0	src/sql/mod.rs	124	ProstMessageExt::as_any	trait
+arrow-flight-60.1.0	src/sql/mod.rs	288	Any::is	body
+arrow-flight-60.1.0	src/sql/mod.rs	293	Any::unpack	body
+arrow-flight-60.1.0	src/sql/mod.rs	303	Any::pack	body
+arrow-flight-60.1.0	src/sql/mod.rs	313	tests::test_type_url	test
+arrow-flight-60.1.0	src/sql/mod.rs	325	tests::test_prost_any_pack_unpack	test
+arrow-flight-60.1.0	src/sql/mod.rs	337	tests::test_command	test
+arrow-flight-60.1.0	src/sql/server.rs	64	FlightSqlService::do_handshake	body
+arrow-flight-60.1.0	src/sql/server.rs	77	FlightSqlService::do_get_fallback	body
+arrow-flight-60.1.0	src/sql/server.rs	89	FlightSqlService::get_flight_info_statement	body
+arrow-flight-60.1.0	src/sql/server.rs	100	FlightSqlService::get_flight_info_substrait_plan	body
+arrow-flight-60.1.0	src/sql/server.rs	111	FlightSqlService::get_flight_info_prepared_statement	body
+arrow-flight-60.1.0	src/sql/server.rs	122	FlightSqlService::get_flight_info_catalogs	body
+arrow-flight-60.1.0	src/sql/server.rs	133	FlightSqlService::get_flight_info_schemas	body
+arrow-flight-60.1.0	src/sql/server.rs	144	FlightSqlService::get_flight_info_tables	body
+arrow-flight-60.1.0	src/sql/server.rs	155	FlightSqlService::get_flight_info_table_types	body
+arrow-flight-60.1.0	src/sql/server.rs	166	FlightSqlService::get_flight_info_sql_info	body
+arrow-flight-60.1.0	src/sql/server.rs	177	FlightSqlService::get_flight_info_primary_keys	body
+arrow-flight-60.1.0	src/sql/server.rs	188	FlightSqlService::get_flight_info_exported_keys	body
+arrow-flight-60.1.0	src/sql/server.rs	199	FlightSqlService::get_flight_info_imported_keys	body
+arrow-flight-60.1.0	src/sql/server.rs	210	FlightSqlService::get_flight_info_cross_reference	body
+arrow-flight-60.1.0	src/sql/server.rs	221	FlightSqlService::get_flight_info_xdbc_type_info	body
+arrow-flight-60.1.0	src/sql/server.rs	232	FlightSqlService::get_flight_info_fallback	body
+arrow-flight-60.1.0	src/sql/server.rs	246	FlightSqlService::do_get_statement	body
+arrow-flight-60.1.0	src/sql/server.rs	257	FlightSqlService::do_get_prepared_statement	body
+arrow-flight-60.1.0	src/sql/server.rs	268	FlightSqlService::do_get_catalogs	body
+arrow-flight-60.1.0	src/sql/server.rs	279	FlightSqlService::do_get_schemas	body
+arrow-flight-60.1.0	src/sql/server.rs	290	FlightSqlService::do_get_tables	body
+arrow-flight-60.1.0	src/sql/server.rs	301	FlightSqlService::do_get_table_types	body
+arrow-flight-60.1.0	src/sql/server.rs	312	FlightSqlService::do_get_sql_info	body
+arrow-flight-60.1.0	src/sql/server.rs	323	FlightSqlService::do_get_primary_keys	body
+arrow-flight-60.1.0	src/sql/server.rs	334	FlightSqlService::do_get_exported_keys	body
+arrow-flight-60.1.0	src/sql/server.rs	345	FlightSqlService::do_get_imported_keys	body
+arrow-flight-60.1.0	src/sql/server.rs	356	FlightSqlService::do_get_cross_reference	body
+arrow-flight-60.1.0	src/sql/server.rs	367	FlightSqlService::do_get_xdbc_type_info	body
+arrow-flight-60.1.0	src/sql/server.rs	380	FlightSqlService::do_put_fallback	body
+arrow-flight-60.1.0	src/sql/server.rs	392	FlightSqlService::do_put_error_callback	body
+arrow-flight-60.1.0	src/sql/server.rs	401	FlightSqlService::do_put_statement_update	body
+arrow-flight-60.1.0	src/sql/server.rs	412	FlightSqlService::do_put_statement_ingest	body
+arrow-flight-60.1.0	src/sql/server.rs	427	FlightSqlService::do_put_prepared_statement_query	body
+arrow-flight-60.1.0	src/sql/server.rs	438	FlightSqlService::do_put_prepared_statement_update	body
+arrow-flight-60.1.0	src/sql/server.rs	449	FlightSqlService::do_put_substrait_plan	body
+arrow-flight-60.1.0	src/sql/server.rs	462	FlightSqlService::do_action_fallback	body
+arrow-flight-60.1.0	src/sql/server.rs	473	FlightSqlService::list_custom_actions	body
+arrow-flight-60.1.0	src/sql/server.rs	478	FlightSqlService::do_action_create_prepared_statement	body
+arrow-flight-60.1.0	src/sql/server.rs	489	FlightSqlService::do_action_close_prepared_statement	body
+arrow-flight-60.1.0	src/sql/server.rs	500	FlightSqlService::do_action_create_prepared_substrait_plan	body
+arrow-flight-60.1.0	src/sql/server.rs	511	FlightSqlService::do_action_begin_transaction	body
+arrow-flight-60.1.0	src/sql/server.rs	522	FlightSqlService::do_action_end_transaction	body
+arrow-flight-60.1.0	src/sql/server.rs	533	FlightSqlService::do_action_begin_savepoint	body
+arrow-flight-60.1.0	src/sql/server.rs	544	FlightSqlService::do_action_end_savepoint	body
+arrow-flight-60.1.0	src/sql/server.rs	555	FlightSqlService::do_action_cancel_query	body
+arrow-flight-60.1.0	src/sql/server.rs	567	FlightSqlService::do_exchange_fallback	body
+arrow-flight-60.1.0	src/sql/server.rs	579	FlightSqlService::register_sql_info	body
+arrow-flight-60.1.0	src/sql/server.rs	601	<T as FlightService>::handshake	body
+arrow-flight-60.1.0	src/sql/server.rs	609	<T as FlightService>::list_flights	body
+arrow-flight-60.1.0	src/sql/server.rs	616	<T as FlightService>::get_flight_info	body
+arrow-flight-60.1.0	src/sql/server.rs	665	<T as FlightService>::poll_flight_info	body
+arrow-flight-60.1.0	src/sql/server.rs	672	<T as FlightService>::get_schema	body
+arrow-flight-60.1.0	src/sql/server.rs	679	<T as FlightService>::do_get	body
+arrow-flight-60.1.0	src/sql/server.rs	717	<T as FlightService>::do_put	body
+arrow-flight-60.1.0	src/sql/server.rs	791	<T as FlightService>::list_actions	body
+arrow-flight-60.1.0	src/sql/server.rs	870	<T as FlightService>::do_action	body
+arrow-flight-60.1.0	src/sql/server.rs	989	<T as FlightService>::do_exchange	body
+arrow-flight-60.1.0	src/sql/server.rs	1005	<DoPutError as Display>::fmt	body
+arrow-flight-60.1.0	src/sql/server.rs	1017	decode_error_to_status	body
+arrow-flight-60.1.0	src/sql/server.rs	1021	arrow_error_to_status	body
+arrow-flight-60.1.0	src/sql/server.rs	1075	PeekableFlightDataStream::new	body
+arrow-flight-60.1.0	src/sql/server.rs	1084	PeekableFlightDataStream::into_inner	body
+arrow-flight-60.1.0	src/sql/server.rs	1091	PeekableFlightDataStream::into_peekable	body
+arrow-flight-60.1.0	src/sql/server.rs	1096	PeekableFlightDataStream::peek	body
+arrow-flight-60.1.0	src/sql/server.rs	1104	<PeekableFlightDataStream as Stream>::poll_next	body
+arrow-flight-60.1.0	src/streams.rs	44	FallibleRequestStream<T, E>::new	body
+arrow-flight-60.1.0	src/streams.rs	58	<FallibleRequestStream<T, E> as Stream>::poll_next	body
+arrow-flight-60.1.0	src/streams.rs	103	FallibleTonicResponseStream<T>::new	body
+arrow-flight-60.1.0	src/streams.rs	117	<FallibleTonicResponseStream<T> as Stream>::poll_next	body
+arrow-flight-60.1.0	src/trailers.rs	31	extract_lazy_trailers	body
+arrow-flight-60.1.0	src/trailers.rs	55	<ExtractTrailersStream<T> as Stream>::poll_next	body
+arrow-flight-60.1.0	src/trailers.rs	74	<ExtractTrailersStream<T> as Stream>::size_hint	body
+arrow-flight-60.1.0	src/trailers.rs	89	LazyTrailers::get	body
+arrow-flight-60.1.0	src/utils.rs	32	flight_data_to_batches	body
+arrow-flight-60.1.0	src/utils.rs	55	flight_data_to_arrow_batch	body
+arrow-flight-60.1.0	src/utils.rs	84	batches_to_flight_data	body

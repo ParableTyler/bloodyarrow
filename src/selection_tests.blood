@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: Apache-2.0
+// Adapted from Apache Arrow Rust parquet 59.3.2, selection/{algebra,selector}.rs.
+namespace bloodyarrow
+
+test "selection merges preserve uneven tails and coalesce adjacent runs" {
+    let a = RowSelection.from_mask([false, true, false, true, true])
+    let b = RowSelection.from_mask([false, false, true, true, false, true, false])
+    let either = a.union(b)
+    assert either.selected_indices() == [1, 2, 3, 4, 5]
+    assert either.runs.len() == 3
+    assert either.total_row_count() == 7 && either.skipped_row_count() == 2
+    assert b.intersection(a).selected_indices() == [3, 5]
+    assert a.intersection(b).total_row_count() == 7
+    let empty = RowSelection.from_mask([])
+    assert !empty.selects_any() && empty.total_row_count() == 0
+    assert empty.union(a).selected_indices() == a.selected_indices()
+    assert b.intersection(empty).selected_indices() == b.selected_indices()
+}
+
+test "composition counts only selected rows and rejects either length mismatch" {
+    let outer = RowSelection.from_mask([false, true, true, false, true, false, true])
+    let inner = RowSelection.from_mask([true, false, true, false])
+    let result = outer.and_then(inner)?
+    assert result.selected_indices() == [1, 4]
+    assert result.total_row_count() == 7 && result.row_count() == 2
+    assert (try outer.and_then(RowSelection.from_mask([true]))).is_err()
+    assert (try outer.and_then(outer)).is_err()
+    let none = RowSelection.from_mask([false, false])
+    assert none.and_then(RowSelection.from_mask([]))?.skipped_row_count() == 2
+}
+
+test "selector windows retain physical row positions when skipping selected rows" {
+    let source = RowSelection.from_mask([false, true, true, false, false, true, false])
+    assert source.offset(1).selected_indices() == [2, 5]
+    assert source.offset(3).total_row_count() == 0
+    assert source.offset(0).total_row_count() == 7
+    assert source.limit(0).total_row_count() == 0
+    assert source.limit(2).total_row_count() == 3
+    assert source.limit(3).total_row_count() == 6
+    assert source.limit(4).total_row_count() == 7
+    assert source.split_off(0).total_row_count() == 0
+    let head = source.split_off(4)
+    assert head.total_row_count() == 4 && head.selected_indices() == [1, 2]
+    assert source.total_row_count() == 3 && source.selected_indices() == [1]
+    assert source.split_off(99).total_row_count() == 3
+    assert source.total_row_count() == 0
+}
+
+test "run algebra and split match independently evaluated row masks" (seed: u64) {
+    let n = std.hash.mix64(seed) % 201
+    let m = std.hash.mix64(seed ^ 1) % 201
+    let left: Vec<bool> = []
+    let right: Vec<bool> = []
+    let inner: Vec<bool> = []
+    let both: Vec<u64> = []
+    let either: Vec<u64> = []
+    let composed: Vec<u64> = []
+    let prefix: Vec<u64> = []
+    let suffix: Vec<u64> = []
+    let split = std.hash.mix64(seed ^ 2) % (n + 1)
+    for i in 0..std.num.max(n, m) {
+        let bits = std.hash.mix64(seed ^ i)
+        let a = (bits & 1) != 0
+        let b = (bits & 2) != 0
+        if i < n {
+            left.push(a)
+            if a {
+                inner.push(b)
+                if b { composed.push(i) }
+                if i < split { prefix.push(i) } else { suffix.push(i - split) }
+            }
+        }
+        if i < m { right.push(b) }
+        if (i >= n || a) && (i >= m || b) { both.push(i) }
+        if (i < n && a) || (i < m && b) { either.push(i) }
+    }
+    let x = RowSelection.from_mask(left)
+    let y = RowSelection.from_mask(right)
+    assert x.intersection(y).selected_indices() == both
+    assert x.union(y).selected_indices() == either
+    assert x.and_then(RowSelection.from_mask(inner))?.selected_indices() == composed
+    assert x.split_off(split).selected_indices() == prefix
+    assert x.selected_indices() == suffix
+}

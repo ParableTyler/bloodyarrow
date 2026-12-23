@@ -1,0 +1,24 @@
+crate	path	line	function	kind	status	blood_path	blood_symbol
+arrow-flight-60.1.0	src/encode.rs	690	split_batch_for_grpc_response	body	adapted	src/flight.blood	split_batch_for_grpc_response
+arrow-select-60.2.0	src/filter.rs	338	FilterBuilder::build	body	partial	src/filter.blood	FilterPredicate.from_mask
+arrow-select-60.2.0	src/filter.rs	500	FilterPredicate::filter_record_batch	body	partial	src/filter.blood	FilterPredicate.filter_record_batch
+arrow-select-60.2.0	src/filter.rs	522	FilterPredicate::count	body	partial	src/filter.blood	FilterPredicate.count
+arrow-select-60.2.0	src/filter.rs	961	filter_primitive	body	partial	src/filter.blood	FilterPredicate.filter_column
+arrow-select-60.2.0	src/take.rs	76	take	body	partial	src/take.blood	take
+arrow-select-60.2.0	src/take.rs	181	check_bounds	body	partial	src/take.blood	checked_take_indices
+arrow-select-60.2.0	src/take.rs	543	take_primitive	body	partial	src/take.blood	take_primitive
+arrow-select-60.2.0	src/take.rs	557	take_nulls	body	partial	src/take.blood	take_primitive
+arrow-select-60.2.0	src/take.rs	571	take_native	body	partial	src/take.blood	take_primitive
+arrow-select-60.2.0	src/take.rs	1720	take_record_batch	body	partial	src/take.blood	take_record_batch
+parquet-59.3.2	src/arrow/arrow_reader/selection/mod.rs	312	RowSelection::from_filters	body	adapted	src/selection.blood	RowSelection.from_mask
+parquet-59.3.2	src/arrow/arrow_reader/selection/mod.rs	409	RowSelection::split_off	body	adapted	src/selection.blood	RowSelection.split_off
+parquet-59.3.2	src/arrow/arrow_reader/selection/mod.rs	463	RowSelection::and_then	body	adapted	src/selection.blood	RowSelection.and_then
+parquet-59.3.2	src/arrow/arrow_reader/selection/mod.rs	483	RowSelection::intersection	body	adapted	src/selection.blood	RowSelection.intersection
+parquet-59.3.2	src/arrow/arrow_reader/selection/mod.rs	508	RowSelection::union	body	adapted	src/selection.blood	RowSelection.union
+parquet-59.3.2	src/arrow/arrow_reader/selection/mod.rs	530	RowSelection::selects_any	body	adapted	src/selection.blood	RowSelection.selects_any
+parquet-59.3.2	src/arrow/arrow_reader/selection/mod.rs	570	RowSelection::offset	body	adapted	src/selection.blood	RowSelection.offset
+parquet-59.3.2	src/arrow/arrow_reader/selection/mod.rs	591	RowSelection::limit	body	adapted	src/selection.blood	RowSelection.limit
+parquet-59.3.2	src/arrow/arrow_reader/selection/mod.rs	627	RowSelection::row_count	body	adapted	src/selection.blood	RowSelection.row_count
+parquet-59.3.2	src/arrow/arrow_reader/selection/mod.rs	637	RowSelection::skipped_row_count	body	adapted	src/selection.blood	RowSelection.skipped_row_count
+parquet-59.3.2	src/arrow/record_reader/buffer.rs	66	<Vec<T> as ValuesBuffer>::pad_nulls	body	partial	src/column.blood	pad_nulls
+parquet-59.3.2	src/column/reader.rs	202	GenericColumnReader<R, D, V>::read_records	body	partial	src/column.blood	read_records

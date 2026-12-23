@@ -1,0 +1,67 @@
+namespace bloodyarrow
+
+test "nullable predicate drops nulls and trailing rows while preserving selected null values" {
+    let bits = arrow.BooleanBuilder.new()
+    bits.append(true)
+    bits.append_null()
+    bits.append(false)
+    bits.append(true)
+    let predicate = FilterPredicate.from_mask(arrow.BooleanBuilder.finish(move bits))?
+    let col = Column { values: [-4, 6, 3, 0, 22], valid: [true, true, true, false, true] }
+    let result = predicate.filter_column(col)?
+    assert predicate.count() == 2 && result.len() == 2 && result.is_null(1)
+    let .Primitive(values) = result else { fail arrow.Error.TypeMismatch }
+    assert values.i64_at(0) == -4
+}
+
+test "materialized filter requires increasing in-range positions and well formed columns" {
+    assert (try FilterPredicate.from_indices(3, [0, 3])).is_err()
+    assert (try FilterPredicate.from_indices(3, [2, 1])).is_err()
+    assert (try FilterPredicate.from_indices(3, [0, 0])).is_err()
+    assert (try FilterPredicate.from_mask(arrow.Array.from_i64s([1]))).is_err()
+    let all = FilterPredicate.all(2)
+    assert (try all.filter_column(Column { values: [1], valid: [] })).is_err()
+    assert (try all.filter_column(Column { values: [1, 2], valid: [false] })).is_err()
+    let col = Column { values: [9, 7, 5], valid: [] }
+    assert all.filter_column(col)?.len() == 2
+    assert FilterPredicate.from_indices(3, [])?.filter_column(col)?.len() == 0
+}
+
+test "sliced nullable masks agree with a scalar filter on decoded columns and Arrow batches" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let n = rng.next() % 257
+    let len = rng.next() % (n + 1)
+    let mask = arrow.BooleanBuilder.new()
+    mask.append(true)
+    let col = Column { values: [], valid: [] }
+    let expected: Vec<Option<i64>> = []
+    for i in 0..n {
+        let x = rng.range_i64(-9000000000, 9000000000)
+        let valid = rng.next() % 3 != 0
+        col.values.push(x)
+        col.valid.push(valid)
+        if i < len {
+            let choice = rng.next() % 3
+            if choice == 0 { mask.append_null() } else { mask.append(choice == 1) }
+            if choice == 1 { expected.push(if valid { .Some(x) } else { .None }) }
+        }
+    }
+    let bits = arrow.BooleanBuilder.finish(move mask)
+    let p = FilterPredicate.from_mask(bits.slice(1, len)?)?
+    let schema = arrow.Schema.new([arrow.Field.new("x", .Int64, true)])
+    let batch = arrow.RecordBatch.new(move schema, [to_array(col, false)])?
+    let result = p.filter_record_batch(batch)?
+    let empty = arrow.RecordBatch.with_row_count(arrow.Schema.new([]), [], n)?
+    assert p.filter_record_batch(empty)?.num_rows() == expected.len()
+    assert result.num_rows() == expected.len()
+    let decoded = p.filter_column(col)?
+    for array in [decoded, result.column(0).to_owned()] {
+        let .Primitive(values) = array else { fail arrow.Error.TypeMismatch }
+        assert values.len() == expected.len()
+        for i in 0..expected.len() {
+            if expected[i] is .Some(v) {
+                assert values.is_valid(i) && values.i64_at(i) == v
+            } else { assert !values.is_valid(i) }
+        }
+    }
+}

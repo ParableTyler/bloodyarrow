@@ -1,0 +1,28 @@
+namespace bloodyarrow
+
+test "every port maps a unique indexed Rust declaration to a production Blood function" {
+    provide { std.sys.Host } {
+        let lines = std.sys.Fs.read_text("docs/ports.tsv")?.lines()
+        let ids = Set.new<str>()
+        let index = ""
+        let previous = ""
+        for i in 1..lines.len() {
+            let f = lines[i].split("\t")
+            assert f.len() == 8 && f[4] == "body"
+            let crate = f[0]
+            assert !crate.contains("/") && !crate.contains("..")
+            if previous != crate {
+                index = std.sys.Fs.read_text("docs/index/$crate.tsv")?
+                previous = crate.clone()
+            }
+            let id = "$crate\t${f[1]}\t${f[2]}"
+            assert ids.insert(id.clone())
+            assert index.contains("\n$id\t${f[3]}\tbody\n")
+            assert f[5] == "adapted" || f[5] == "partial" || f[5] == "ported"
+            let path = f[6]
+            assert path.starts_with("src/") && !path.contains("..") && path.ends_with(".blood") && !path.ends_with("_tests.blood")
+            assert std.sys.Fs.read_text(path)?.contains("fn ${f[7]}(")
+        }
+        assert ids.len() > 0
+    }
+}
