@@ -1,0 +1,539 @@
+// SPDX-License-Identifier: Apache-2.0
+// Adapted from Apache Arrow Rust 60.2.0, arrow-select/src/interleave.rs and
+// arrow-select/src/dictionary.rs (Apache-2.0).
+// Copyright 2016-2026 The Apache Software Foundation. See NOTICE.
+namespace bloodyarrow
+
+/// Gather elements from multiple Arrow arrays using `(array_idx, row_idx)` pairs.
+/// Validates non-empty `values`, matching `DataType`s, and in-bounds indices across
+/// all 9 Arrow array variants (including sliced inputs with non-zero offsets).
+pub fn interleave(values: [arrow.Array], indices: [(u64, u64)]) -> arrow.Array fails { arrow.Error } {
+    if values.len() == 0 {
+        fail arrow.Error.InvalidBatch
+    }
+    let first_dt = values[0].data_type()
+    for i in 1..values.len() {
+        if values[i].data_type() != first_dt {
+            fail arrow.Error.TypeMismatch
+        }
+    }
+    for i in 0..indices.len() {
+        let (arr_idx, row_idx) = indices[i]
+        if arr_idx >= values.len() || row_idx >= values[arr_idx].len() {
+            fail arrow.Error.OutOfBounds
+        }
+    }
+    if indices.len() == 0 {
+        return arrow.Array.new_empty(first_dt)?
+    }
+    match values[0] {
+        .Null(_) => arrow.Array.Null(arrow.NullArray.new(indices.len()))
+        .Boolean(_) => interleave_boolean(values, indices)?
+        .Primitive(_) => interleave_primitive(values, indices)?
+        .Binary(_) => interleave_bytes(values, indices)?
+        .FixedSizeBinary(_) => interleave_fixed_size_binary(values, indices)?
+        .List(_) => interleave_list(values, indices)?
+        .FixedSizeList(_) => interleave_fixed_size_list(values, indices)?
+        .Struct(_) => interleave_struct(values, indices)?
+        .Dictionary(_) => interleave_dictionaries(values, indices)?
+    }
+}
+
+/// Gather rows from multiple `RecordBatch`es using `(batch_idx, row_idx)` pairs.
+/// Validates matching column counts and types, checks row bounds (even for 0-column
+/// batches), and preserves the schema and explicit row count.
+pub fn interleave_record_batch(batches: [arrow.RecordBatch], indices: [(u64, u64)]) -> arrow.RecordBatch fails { arrow.Error } {
+    if batches.len() == 0 {
+        fail arrow.Error.InvalidBatch
+    }
+    let schema = batches[0].schema().to_owned()
+    let num_cols = schema.num_fields()
+    for b_idx in 1..batches.len() {
+        if batches[b_idx].num_columns() != num_cols {
+            fail arrow.Error.ColumnCountMismatch
+        }
+        for c in 0..num_cols {
+            if batches[b_idx].column(c).data_type() != schema.fields[c].data_type {
+                fail arrow.Error.TypeMismatch
+            }
+        }
+    }
+    for i in 0..indices.len() {
+        let (b_idx, row_idx) = indices[i]
+        if b_idx >= batches.len() || row_idx >= batches[b_idx].num_rows() {
+            fail arrow.Error.OutOfBounds
+        }
+    }
+    if indices.len() == 0 {
+        return arrow.RecordBatch.new_empty(move schema)?
+    }
+    let out_cols: Vec<arrow.Array> = Vec.with_capacity(num_cols)
+    for col_idx in 0..num_cols {
+        let col_arrays: Vec<arrow.Array> = Vec.with_capacity(batches.len())
+        for b_idx in 0..batches.len() {
+            col_arrays.push(batches[b_idx].column(col_idx).to_owned())
+        }
+        out_cols.push(interleave(col_arrays.view_of(), indices)?)
+    }
+    arrow.RecordBatch.with_row_count(move schema, move out_cols, indices.len())?
+}
+
+priv fn interleave_boolean(values: [arrow.Array], indices: [(u64, u64)]) -> arrow.Array fails { arrow.Error } {
+    let n = indices.len()
+    let vals = arrow.BitmapBuilder.with_capacity(n)
+    let nulls = arrow.NullBuilder.with_capacity(n)
+    for i in 0..n {
+        let (a, r) = indices[i]
+        let .Boolean(b) = values[a] else { fail arrow.Error.TypeMismatch }
+        if b.is_valid(r) {
+            vals.append(b.value(r))
+            nulls.append_valid()
+        } else {
+            vals.append(false)
+            nulls.append_null()
+        }
+    }
+    arrow.Array.Boolean(arrow.BooleanArray.from_parts(vals.finish_buffer(), nulls.finish(), 0, n)?)
+}
+
+priv fn interleave_primitive(values: [arrow.Array], indices: [(u64, u64)]) -> arrow.Array fails { arrow.Error } {
+    let .Primitive(first) = values[0] else { fail arrow.Error.TypeMismatch }
+    let dt = first.data_type().to_owned()
+    let bw = first.byte_width()
+    let n = indices.len()
+    let total_bytes = arrow.checked_mul_u64(n, bw)?
+    let out = std.bytes.Bytes.with_capacity(total_bytes)
+    let nulls = arrow.NullBuilder.with_capacity(n)
+
+    for i in 0..n {
+        let (a, r) = indices[i]
+        let .Primitive(p) = values[a] else { fail arrow.Error.TypeMismatch }
+        let raw = p.raw_values()
+        if !p.is_valid(r) {
+            out.resize(out.len() + bw, 0u8)
+            nulls.append_null()
+        } else {
+            let start = r * bw
+            if bw == 8u64 {
+                out.push_u64_le(std.bytes.load_u64_le(raw, start))
+            } else if bw == 4u64 {
+                out.push_u32_le(std.bytes.load_u32_le(raw, start))
+            } else if bw == 2u64 {
+                out.push_u16_le(std.bytes.load_u16_le(raw, start))
+            } else if bw == 1u64 {
+                out.push_byte(raw[start])
+            } else {
+                out.push_bytes(raw[start..start + bw])
+            }
+            nulls.append_valid()
+        }
+    }
+    arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(
+        move dt,
+        arrow.Buffer.from_bytes(move out),
+        nulls.finish(),
+        0,
+        n,
+    )?)
+}
+
+priv fn interleave_binary_kind(is_utf8: bool, is_large: bool) -> arrow.BinaryKind {
+    if is_utf8 {
+        if is_large { arrow.BinaryKind.LargeUtf8 } else { arrow.BinaryKind.Utf8 }
+    } else {
+        if is_large { arrow.BinaryKind.LargeBinary } else { arrow.BinaryKind.Binary }
+    }
+}
+
+priv fn interleave_bytes(values: [arrow.Array], indices: [(u64, u64)]) -> arrow.Array fails { arrow.Error } {
+    let .Binary(first) = values[0] else { fail arrow.Error.TypeMismatch }
+    let is_utf8 = first.is_utf8()
+    let is_large = first.is_large()
+    let kind = interleave_binary_kind(is_utf8, is_large)
+    let max_off = if is_large { 9_223_372_036_854_775_807u64 } else { 2_147_483_647u64 }
+    let off_width = if is_large { 8u64 } else { 4u64 }
+    let n = indices.len()
+
+    let total_bytes = 0u64
+    for i in 0..n {
+        let (a, r) = indices[i]
+        let .Binary(b) = values[a] else { fail arrow.Error.TypeMismatch }
+        if b.is_valid(r) {
+            total_bytes = arrow.checked_add_u64(total_bytes, b.bytes_at(r).len())?
+            if total_bytes > max_off {
+                fail arrow.Error.IntegerOverflow
+            }
+        }
+    }
+
+    let off_slots = arrow.checked_add_u64(n, 1u64)?
+    let off_cap = arrow.checked_mul_u64(off_slots, off_width)?
+    let offsets_buf = std.bytes.Bytes.with_capacity(off_cap)
+    if is_large { offsets_buf.push_u64_le(0u64) } else { offsets_buf.push_u32_le(0u32) }
+    let data_buf = std.bytes.Bytes.with_capacity(total_bytes)
+    let nulls = arrow.NullBuilder.with_capacity(n)
+
+    for i in 0..n {
+        let (a, r) = indices[i]
+        let .Binary(b) = values[a] else { fail arrow.Error.TypeMismatch }
+        if b.is_valid(r) {
+            data_buf.push_bytes(b.bytes_at(r))
+            nulls.append_valid()
+        } else {
+            nulls.append_null()
+        }
+        if is_large {
+            offsets_buf.push_u64_le(data_buf.len())
+        } else {
+            offsets_buf.push_u32_le(data_buf.len().to_u32())
+        }
+    }
+
+    arrow.Array.Binary(arrow.BinaryArray.from_parts(
+        kind,
+        arrow.Buffer.from_bytes(move offsets_buf),
+        arrow.Buffer.from_bytes(move data_buf),
+        nulls.finish(),
+        0,
+        n,
+    )?)
+}
+
+priv fn interleave_fixed_size_binary(values: [arrow.Array], indices: [(u64, u64)]) -> arrow.Array fails { arrow.Error } {
+    let .FixedSizeBinary(first) = values[0] else { fail arrow.Error.TypeMismatch }
+    let bw = first.byte_width()
+    let n = indices.len()
+    let total_bytes = arrow.checked_mul_u64(n, bw)?
+    let out = std.bytes.Bytes.with_capacity(total_bytes)
+    let nulls = arrow.NullBuilder.with_capacity(n)
+
+    for i in 0..n {
+        let (a, r) = indices[i]
+        let .FixedSizeBinary(f) = values[a] else { fail arrow.Error.TypeMismatch }
+        if f.is_valid(r) {
+            out.push_bytes(f.bytes_at(r))
+            nulls.append_valid()
+        } else {
+            out.resize(out.len() + bw, 0u8)
+            nulls.append_null()
+        }
+    }
+    arrow.Array.FixedSizeBinary(arrow.FixedSizeBinaryArray.from_parts(
+        bw.to_i32(),
+        arrow.Buffer.from_bytes(move out),
+        nulls.finish(),
+        0,
+        n,
+    )?)
+}
+
+priv fn interleave_list(values: [arrow.Array], indices: [(u64, u64)]) -> arrow.Array fails { arrow.Error } {
+    let .List(first) = values[0] else { fail arrow.Error.TypeMismatch }
+    let item_field = first.item_field().to_owned()
+    let is_large = first.is_large()
+    let max_off = if is_large { 9_223_372_036_854_775_807u64 } else { 2_147_483_647u64 }
+    let off_width = if is_large { 8u64 } else { 4u64 }
+    let n = indices.len()
+
+    let off_slots = arrow.checked_add_u64(n, 1u64)?
+    let off_cap = arrow.checked_mul_u64(off_slots, off_width)?
+    let offsets_buf = std.bytes.Bytes.with_capacity(off_cap)
+    if is_large { offsets_buf.push_u64_le(0u64) } else { offsets_buf.push_u32_le(0u32) }
+
+    let total_children = 0u64
+    for i in 0..n {
+        let (a, r) = indices[i]
+        let .List(l) = values[a] else { fail arrow.Error.TypeMismatch }
+        if l.is_valid(r) {
+            let (s, e) = l.value_range(r)
+            total_children = arrow.checked_add_u64(total_children, e - s)?
+            if total_children > max_off {
+                fail arrow.Error.IntegerOverflow
+            }
+        }
+    }
+
+    let child_indices: Vec<(u64, u64)> = Vec.with_capacity(total_children)
+    let nulls = arrow.NullBuilder.with_capacity(n)
+    let running = 0u64
+    for i in 0..n {
+        let (a, r) = indices[i]
+        let .List(l) = values[a] else { fail arrow.Error.TypeMismatch }
+        if l.is_valid(r) {
+            let (s, e) = l.value_range(r)
+            for k in s..e {
+                child_indices.push((a, k))
+            }
+            running += e - s
+            nulls.append_valid()
+        } else {
+            nulls.append_null()
+        }
+        if is_large {
+            offsets_buf.push_u64_le(running)
+        } else {
+            offsets_buf.push_u32_le(running.to_u32())
+        }
+    }
+
+    let child_arrays: Vec<arrow.Array> = Vec.with_capacity(values.len())
+    for i in 0..values.len() {
+        let .List(l) = values[i] else { fail arrow.Error.TypeMismatch }
+        child_arrays.push(l.values().to_owned())
+    }
+    let child_vals = interleave(child_arrays.view_of(), child_indices.view_of())?
+    arrow.Array.List(arrow.ListArray.from_parts(
+        move item_field,
+        is_large,
+        arrow.Buffer.from_bytes(move offsets_buf),
+        move child_vals,
+        nulls.finish(),
+        0,
+        n,
+    )?)
+}
+
+priv fn interleave_fixed_size_list(values: [arrow.Array], indices: [(u64, u64)]) -> arrow.Array fails { arrow.Error } {
+    let .FixedSizeList(first) = values[0] else { fail arrow.Error.TypeMismatch }
+    let item_field = first.item_field().to_owned()
+    let list_size = first.list_size()
+    let n = indices.len()
+    let total_children = arrow.checked_mul_u64(n, list_size)?
+
+    let child_indices: Vec<(u64, u64)> = Vec.with_capacity(total_children)
+    let nulls = arrow.NullBuilder.with_capacity(n)
+    for i in 0..n {
+        let (a, r) = indices[i]
+        let .FixedSizeList(fsl) = values[a] else { fail arrow.Error.TypeMismatch }
+        let base = (fsl.offset() + r) * list_size
+        for k in 0..list_size {
+            child_indices.push((a, base + k))
+        }
+        if fsl.is_valid(r) {
+            nulls.append_valid()
+        } else {
+            nulls.append_null()
+        }
+    }
+
+    let child_arrays: Vec<arrow.Array> = Vec.with_capacity(values.len())
+    for i in 0..values.len() {
+        let .FixedSizeList(fsl) = values[i] else { fail arrow.Error.TypeMismatch }
+        child_arrays.push(fsl.values().to_owned())
+    }
+    let child_vals = interleave(child_arrays.view_of(), child_indices.view_of())?
+    arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(
+        move item_field,
+        list_size.to_i32(),
+        move child_vals,
+        nulls.finish(),
+        0,
+        n,
+    )?)
+}
+
+priv fn interleave_struct(values: [arrow.Array], indices: [(u64, u64)]) -> arrow.Array fails { arrow.Error } {
+    let .Struct(first) = values[0] else { fail arrow.Error.TypeMismatch }
+    let num_fields = first.num_fields()
+    let fields: Vec<arrow.Field> = Vec.with_capacity(num_fields)
+    for f in first.fields() {
+        fields.push(f.clone())
+    }
+    let n = indices.len()
+    let nulls = arrow.NullBuilder.with_capacity(n)
+    for i in 0..n {
+        let (a, r) = indices[i]
+        let .Struct(s) = values[a] else { fail arrow.Error.TypeMismatch }
+        if s.is_valid(r) {
+            nulls.append_valid()
+        } else {
+            nulls.append_null()
+        }
+    }
+
+    let out_cols: Vec<arrow.Array> = Vec.with_capacity(num_fields)
+    for col_idx in 0..num_fields {
+        let col_arrays: Vec<arrow.Array> = Vec.with_capacity(values.len())
+        for i in 0..values.len() {
+            let .Struct(s) = values[i] else { fail arrow.Error.TypeMismatch }
+            col_arrays.push(s.column(col_idx).to_owned())
+        }
+        out_cols.push(interleave(col_arrays.view_of(), indices)?)
+    }
+    arrow.Array.Struct(arrow.StructArray.from_parts(move fields, move out_cols, nulls.finish(), n)?)
+}
+
+priv fn interleave_dict_key_max(k: arrow.DictKeyType) -> u64 {
+    match k {
+        .Int8 => 127u64
+        .Int16 => 32_767u64
+        .Int32 => 2_147_483_647u64
+        .Int64 => 9_223_372_036_854_775_807u64
+        .UInt8 => 255u64
+        .UInt16 => 65_535u64
+        .UInt32 => 4_294_967_295u64
+        .UInt64 => std.u64.MAX - 1u64
+    }
+}
+
+priv fn interleave_push_dict_key(mut buf: std.bytes.Bytes, k: arrow.DictKeyType, val: u64) {
+    match k {
+        .Int8 | .UInt8 => buf.push_byte(val.to_u8())
+        .Int16 | .UInt16 => buf.push_u16_le(val.to_u16())
+        .Int32 | .UInt32 => buf.push_u32_le(val.to_u32())
+        .Int64 | .UInt64 => buf.push_u64_le(val)
+    }
+}
+
+@overflow(wrap)
+priv fn interleave_hash_bytes(data: [u8]) -> u64 {
+    let h = 14_695_981_039_346_656_037u64 ^ data.len()
+    let i = 0u64
+    while data.len() - i >= 8u64 {
+        let w = std.bytes.load_u64_le(data, i)
+        h = std.hash.mix64(h ^ w)
+        i += 8u64
+    }
+    while i < data.len() {
+        h = (h ^ data[i].to_u64()) * 1_099_511_628_211u64
+        i += 1u64
+    }
+    std.hash.mix64(h)
+}
+
+priv fn interleave_encode_row_key(arr: arrow.Array, row: u64, mut out: std.bytes.Bytes) {
+    if !arr.is_valid(row) {
+        out.push_byte(0u8)
+        return
+    }
+    out.push_byte(1u8)
+    match arr {
+        .Null(_) => ()
+        .Boolean(b) => out.push_byte(if b.value(row) { 1u8 } else { 0u8 })
+        .Primitive(p) => {
+            let bw = p.byte_width()
+            let start = row * bw
+            out.push_bytes(p.raw_values()[start..start + bw])
+        }
+        .Binary(b) => {
+            let bs = b.bytes_at(row)
+            out.push_u64_le(bs.len())
+            out.push_bytes(bs)
+        }
+        .FixedSizeBinary(f) => out.push_bytes(f.bytes_at(row))
+        .List(l) => {
+            let (s, e) = l.value_range(row)
+            out.push_u64_le(e - s)
+            for k in s..e {
+                interleave_encode_row_key(l.values(), k, mut out)
+            }
+        }
+        .FixedSizeList(fsl) => {
+            let ls = fsl.list_size()
+            let base = (fsl.offset() + row) * ls
+            for k in 0..ls {
+                interleave_encode_row_key(fsl.values(), base + k, mut out)
+            }
+        }
+        .Struct(s) => {
+            for c in 0..s.num_fields() {
+                interleave_encode_row_key(s.column(c), row, mut out)
+            }
+        }
+        .Dictionary(d) => interleave_encode_row_key(d.values(), d.key_index(row), mut out)
+    }
+}
+
+priv fn interleave_dictionaries(values: [arrow.Array], indices: [(u64, u64)]) -> arrow.Array fails { arrow.Error } {
+    let .Dictionary(first) = values[0] else { fail arrow.Error.TypeMismatch }
+    let key_type = first.key_type()
+    let ordered = first.is_ordered()
+    let max_key = interleave_dict_key_max(key_type)
+    let key_bw = key_type.byte_width()
+    let n = indices.len()
+    let total_key_bytes = arrow.checked_mul_u64(n, key_bw)?
+
+    let key_bytes = std.bytes.Bytes.with_capacity(total_key_bytes)
+    let key_nulls = arrow.NullBuilder.with_capacity(n)
+
+    let head_map: Map<u64, u64> = Map.new()
+    let next_in_bucket: Vec<u64> = []
+    let stored_data = std.bytes.Bytes.new()
+    let stored_offs: Vec<u64> = [0u64]
+    let selected_pairs: Vec<(u64, u64)> = []
+    let scratch = std.bytes.Bytes.new()
+
+    // Per-input-dictionary cache of `(old_val_idx -> new_key)` for fast repeated hits.
+    let per_dict_caches: Vec<Map<u64, u64>> = Vec.with_capacity(values.len())
+    let dict_values: Vec<arrow.Array> = Vec.with_capacity(values.len())
+    for i in 0..values.len() {
+        let .Dictionary(d) = values[i] else { fail arrow.Error.TypeMismatch }
+        dict_values.push(d.values().to_owned())
+        per_dict_caches.push(Map.new())
+    }
+
+    for i in 0..n {
+        let (a, r) = indices[i]
+        let .Dictionary(d) = values[a] else { fail arrow.Error.TypeMismatch }
+        if !d.is_valid(r) {
+            interleave_push_dict_key(mut key_bytes, key_type, 0u64)
+            key_nulls.append_null()
+            continue
+        }
+        let val_idx = d.key_index(r)
+        let mapped = match per_dict_caches[a].lookup(val_idx) {
+            .Some(v) => v
+            .None => std.u64.MAX
+        }
+        if mapped == std.u64.MAX {
+            scratch.clear()
+            interleave_encode_row_key(d.values(), val_idx, mut scratch)
+            let encoded = scratch.view_of()
+            let h = interleave_hash_bytes(encoded)
+            let found = std.u64.MAX
+            if head_map.lookup(h) is .Some(head) {
+                let cur = head
+                while cur != std.u64.MAX {
+                    let s = stored_offs[cur]
+                    let e = stored_offs[cur + 1]
+                    if stored_data.view_range(s, e).eq(encoded) {
+                        found = cur
+                        break
+                    }
+                    cur = next_in_bucket[cur]
+                }
+            }
+            if found != std.u64.MAX {
+                mapped = found
+            } else {
+                let new_key = selected_pairs.len()
+                if new_key > max_key {
+                    fail arrow.Error.IntegerOverflow
+                }
+                let prev_head = match head_map.lookup(h) {
+                    .Some(prev) => prev
+                    .None => std.u64.MAX
+                }
+                stored_data.push_bytes(encoded)
+                stored_offs.push(stored_data.len())
+                next_in_bucket.push(prev_head)
+                head_map.insert(h, new_key)
+                selected_pairs.push((a, val_idx))
+                mapped = new_key
+            }
+            per_dict_caches[a].insert(val_idx, mapped)
+        }
+        interleave_push_dict_key(mut key_bytes, key_type, mapped)
+        key_nulls.append_valid()
+    }
+
+    let merged_values = interleave(dict_values.view_of(), selected_pairs.view_of())?
+    let keys_arr = arrow.PrimitiveArray.from_parts(
+        key_type.to_data_type(),
+        arrow.Buffer.from_bytes(move key_bytes),
+        key_nulls.finish(),
+        0,
+        n,
+    )?
+    arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(key_type, ordered, move keys_arr, move merged_values)?)
+}

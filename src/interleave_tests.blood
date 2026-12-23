@@ -1,0 +1,559 @@
+// SPDX-License-Identifier: Apache-2.0
+namespace bloodyarrow
+
+priv fn interleave_test_make_list_i32(rows: [Option<Vec<Option<i32>>>], is_large: bool) -> arrow.Array fails { arrow.Error } {
+    let off_w = if is_large { 8u64 } else { 4u64 }
+    let offs = std.bytes.Bytes.with_capacity((rows.len() + 1) * off_w)
+    if is_large { offs.push_u64_le(0u64) } else { offs.push_u32_le(0u32) }
+    let vals = arrow.Int32Builder.new()
+    let nulls = arrow.NullBuilder.with_capacity(rows.len())
+    for i in 0..rows.len() {
+        match rows[i] {
+            .None => nulls.append_null()
+            .Some(items) => {
+                for j in 0..items.len() {
+                    vals.append_option(items[j])
+                }
+                nulls.append_valid()
+            }
+        }
+        if is_large {
+            offs.push_u64_le(vals.len())
+        } else {
+            offs.push_u32_le(vals.len().to_u32())
+        }
+    }
+    let item = arrow.Field.new("item", .Int32, true)
+    arrow.Array.List(arrow.ListArray.from_parts(
+        move item,
+        is_large,
+        arrow.Buffer.from_bytes(move offs),
+        vals.finish(),
+        nulls.finish(),
+        0,
+        rows.len(),
+    )?)
+}
+
+priv fn interleave_test_make_dict_str_i8(keys: [Option<i8>], values: [Option<str>]) -> arrow.Array fails { arrow.Error } {
+    let kb = arrow.Int8Builder.with_capacity(keys.len())
+    for i in 0..keys.len() {
+        match keys[i] {
+            .Some(k) => kb.append(k)
+            .None => kb.append_null()
+        }
+    }
+    let .Primitive(karr) = kb.finish() else { fail arrow.Error.TypeMismatch }
+    let varr = arrow.Array.from_str_options(values)?
+    arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(.Int8, false, move karr, move varr)?)
+}
+
+test "interleave validates empty values, type mismatches, bounds, and empty indices" {
+    assert (try interleave([], [])).err() == .Some(.InvalidBatch)
+    assert (try interleave([arrow.Array.from_i32s([1]), arrow.Array.from_i64s([2])], [])).err() == .Some(.TypeMismatch)
+    assert (try interleave([arrow.Array.from_i32s([1, 2])], [(1, 0)])).err() == .Some(.OutOfBounds)
+    assert (try interleave([arrow.Array.from_i32s([1, 2])], [(0, 2)])).err() == .Some(.OutOfBounds)
+    assert (try interleave([arrow.Array.Null(arrow.NullArray.new(2))], [(0, 2)])).err() == .Some(.OutOfBounds)
+
+    let empty = interleave([arrow.Array.from_i32s([1, 2, 3])], [])?
+    assert empty.is_empty() && empty.data_type() == .Int32
+
+    let empty_null = interleave([arrow.Array.Null(arrow.NullArray.new(4))], [])?
+    assert empty_null.is_empty() && empty_null.data_type() == .Null
+}
+
+test "interleave Null, Boolean, Primitive (all widths), and FixedSizeBinary with slices" {
+    let nr = interleave(
+        [arrow.Array.Null(arrow.NullArray.new(3)), arrow.Array.Null(arrow.NullArray.new(2))],
+        [(0, 2), (1, 0), (1, 1)],
+    )?
+    assert nr.data_type() == .Null && nr.len() == 3 && nr.null_count() == 3
+
+    // Sliced Boolean with unaligned bit offsets
+    let b1 = arrow.BooleanBuilder.new()
+    b1.append(false); b1.append(true); b1.append(false); b1.append(true); b1.append_null(); b1.append(false); b1.append(true)
+    let bs1 = b1.finish().into_slice(1, 5)?
+    let b2 = arrow.Array.from_bools([false, false, true])
+    let br = interleave([move bs1, move b2], [(0, 0), (1, 2), (0, 3), (0, 4), (1, 0)])?
+    let .Boolean(bout) = br else { assert false; return }
+    assert bout.len() == 5 && bout.null_count() == 1
+    assert bout.is_valid(0) && bout.value(0)
+    assert bout.is_valid(1) && bout.value(1)
+    assert !bout.is_valid(2)
+    assert bout.is_valid(3) && !bout.value(3)
+    assert bout.is_valid(4) && !bout.value(4)
+
+    // Primitive Int32 with repetitions and nulls
+    let pa = arrow.Array.from_i32s([1, 2, 3, 4])
+    let pbb = arrow.Int32Builder.new()
+    pbb.append(10); pbb.append(40); pbb.append_null()
+    let pr = interleave([move pa, pbb.finish()], [(0, 1), (1, 2), (1, 2), (0, 3), (0, 2)])?
+    let .Primitive(pout) = pr else { assert false; return }
+    assert pout.len() == 5 && pout.null_count() == 2
+    assert pout.i32_at(0) == 2 && !pout.is_valid(1) && !pout.is_valid(2) && pout.i32_at(3) == 4 && pout.i32_at(4) == 3
+
+    // Primitive Decimal128 (width 16) sliced
+    let dec_dt = arrow.DataType.Decimal128 { precision: 20, scale: 2 }
+    let dbytes = std.bytes.Bytes.with_capacity(48)
+    dbytes.push_u64_le(100u64); dbytes.push_u64_le(0u64)
+    dbytes.push_u64_le(200u64); dbytes.push_u64_le(1u64)
+    dbytes.push_u64_le(300u64); dbytes.push_u64_le((-2i64).to_u64())
+    let da = arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(dec_dt.clone(), arrow.Buffer.from_bytes(move dbytes), arrow.NullBuffer.none(3), 0, 3)?).into_slice(1, 2)?
+    let dr = interleave([move da], [(0, 1), (0, 0)])?
+    let .Primitive(dout) = dr else { assert false; return }
+    assert dout.decimal128_at(0) == (300u64, -2i64) && dout.decimal128_at(1) == (200u64, 1i64)
+
+    // FixedSizeBinary sliced
+    let fb1 = arrow.FixedSizeBinaryBuilder.with_capacity(3i32, 3)?
+    fb1.append([1u8, 2u8, 3u8])?; fb1.append([4u8, 5u8, 6u8])?; fb1.append_null()
+    let fb2 = arrow.FixedSizeBinaryBuilder.with_capacity(3i32, 1)?
+    fb2.append([7u8, 8u8, 9u8])?
+    let fr = interleave([fb1.finish().into_slice(1, 2)?, fb2.finish()], [(1, 0), (0, 1), (0, 0)])?
+    let .FixedSizeBinary(fout) = fr else { assert false; return }
+    assert fout.len() == 3 && fout.bytes_at(0).eq([7u8, 8u8, 9u8]) && !fout.is_valid(1) && fout.bytes_at(2).eq([4u8, 5u8, 6u8])
+}
+
+test "interleave Binary variants and i32 offset overflow" {
+    let s1 = arrow.Array.from_str_options([.Some("drop"), .Some("a"), .None, .Some("🦀")])?.into_slice(1, 3)?
+    let s2 = arrow.Array.from_str_options([.Some("hello"), .Some("world")])?
+    let sr = interleave([move s1, move s2], [(0, 2), (1, 0), (0, 1), (1, 1), (0, 0)])?
+    let .Binary(sb) = sr else { assert false; return }
+    assert sb.len() == 5 && sb.null_count() == 1
+    assert sb.get_str(0)? == .Some("🦀")
+    assert sb.get_str(1)? == .Some("hello")
+    assert sb.get_str(2)? == .None
+    assert sb.get_str(3)? == .Some("world")
+    assert sb.get_str(4)? == .Some("a")
+
+    // LargeUtf8
+    let ls = arrow.LargeStringBuilder.with_capacity(2, 10)
+    ls.append("alpha"); ls.append_null()
+    let lsr = interleave([ls.finish()], [(0, 1), (0, 0), (0, 0)])?
+    assert lsr.data_type() == .LargeUtf8
+    let .Binary(lsb) = lsr else { assert false; return }
+    assert lsb.get_str(0)? == .None && lsb.get_str(1)? == .Some("alpha") && lsb.get_str(2)? == .Some("alpha")
+
+    // i32 Binary offset overflow: 1 row of 4 MiB repeated 513 times > i32::MAX (uses only 4 MiB RAM!)
+    let chunk_size = 4_194_304u64
+    let big_data = std.bytes.Bytes.zeroed(chunk_size)
+    let big_offs = std.bytes.Bytes.with_capacity(8)
+    big_offs.push_u32_le(0u32); big_offs.push_u32_le(chunk_size.to_u32())
+    let big_bin = arrow.Array.Binary(arrow.BinaryArray.from_parts(
+        .Binary,
+        arrow.Buffer.from_bytes(move big_offs),
+        arrow.Buffer.from_bytes(move big_data),
+        arrow.NullBuffer.none(1),
+        0,
+        1,
+    )?)
+    let rep_indices: Vec<(u64, u64)> = Vec.with_capacity(513)
+    for _ in 0..513 { rep_indices.push((0u64, 0u64)) }
+    assert (try interleave([move big_bin], rep_indices.view_of())).err() == .Some(.IntegerOverflow)
+}
+
+test "interleave List, LargeList, FixedSizeList, and Struct with slices and overflow" {
+    let la = interleave_test_make_list_i32([
+        .Some([.Some(99)]),
+        .Some([.Some(1), .Some(2)]),
+        .None,
+        .Some([.Some(3)]),
+    ], false)?.into_slice(1, 3)?
+    let lb = interleave_test_make_list_i32([
+        .Some([.Some(4)]),
+        .None,
+        .Some([.Some(5), .Some(6), .None]),
+    ], false)?
+    let lr = interleave([move la, move lb], [(0, 2), (0, 1), (1, 0), (1, 2), (1, 1)])?
+    let .List(lo) = lr else { assert false; return }
+    assert lo.len() == 5 && lo.null_count() == 2
+    assert lo.is_valid(0) && lo.value_range(0) == (0u64, 1u64)
+    assert !lo.is_valid(1)
+    assert lo.is_valid(2) && lo.value_range(2) == (1u64, 2u64)
+    assert lo.is_valid(3) && lo.value_range(3) == (2u64, 5u64)
+    assert !lo.is_valid(4)
+    let .Primitive(lv) = lo.values() else { assert false; return }
+    assert lv.i32_at(0) == 3 && lv.i32_at(1) == 4 && lv.i32_at(2) == 5 && lv.i32_at(3) == 6 && !lv.is_valid(4)
+
+    // List i32 offset overflow using 0-byte NullArray child
+    let chunk_n = 4_194_304u64
+    let loffs = std.bytes.Bytes.with_capacity(8)
+    loffs.push_u32_le(0u32); loffs.push_u32_le(chunk_n.to_u32())
+    let big_list = arrow.Array.List(arrow.ListArray.from_parts(
+        arrow.Field.new("item", .Null, true),
+        false,
+        arrow.Buffer.from_bytes(move loffs),
+        arrow.Array.Null(arrow.NullArray.new(chunk_n)),
+        arrow.NullBuffer.none(1),
+        0,
+        1,
+    )?)
+    let ov_idx: Vec<(u64, u64)> = Vec.with_capacity(513)
+    for _ in 0..513 { ov_idx.push((0u64, 0u64)) }
+    assert (try interleave([move big_list], ov_idx.view_of())).err() == .Some(.IntegerOverflow)
+
+    // FixedSizeList sliced
+    let item = arrow.Field.new("item", .Int32, true)
+    let fnb = arrow.NullBuilder.new()
+    fnb.append_valid(); fnb.append_valid(); fnb.append_null()
+    let fsl1 = arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(
+        item.clone(), 2i32, arrow.Array.from_i32s([0, 1, 2, 3, 4, 5]), fnb.finish(), 0, 3,
+    )?).into_slice(1, 2)?
+    let fsl2 = arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(
+        item.clone(), 2i32, arrow.Array.from_i32s([10, 11]), arrow.NullBuffer.none(1), 0, 1,
+    )?)
+    let fr = interleave([move fsl1, move fsl2], [(1, 0), (0, 1), (0, 0)])?
+    let .FixedSizeList(fo) = fr else { assert false; return }
+    assert fo.len() == 3 && fo.is_valid(0) && !fo.is_valid(1) && fo.is_valid(2)
+    let .Primitive(fv) = fo.values() else { assert false; return }
+    assert fv.i32_at(0) == 10 && fv.i32_at(1) == 11 && fv.i32_at(4) == 2 && fv.i32_at(5) == 3
+
+    // Struct including 0-field struct with nulls
+    let sfields: Vec<arrow.Field> = [arrow.Field.new("k", .Int32, false), arrow.Field.new("v", .Utf8, true)]
+    let sn = arrow.NullBuilder.new()
+    sn.append_valid(); sn.append_null()
+    let s1 = arrow.Array.Struct(arrow.StructArray.from_parts(
+        sfields.clone(),
+        [arrow.Array.from_i32s([10, 20]), arrow.Array.from_str_options([.Some("p"), .None])?],
+        sn.finish(),
+        2,
+    )?)
+    let s2 = arrow.Array.Struct(arrow.StructArray.from_parts(
+        sfields.clone(),
+        [arrow.Array.from_i32s([30]), arrow.Array.from_str_options([.Some("q")])?],
+        arrow.NullBuffer.none(1),
+        1,
+    )?)
+    let sr = interleave([move s1, move s2], [(1, 0), (0, 1), (0, 0)])?
+    let .Struct(so) = sr else { assert false; return }
+    assert so.len() == 3 && so.is_valid(0) && !so.is_valid(1) && so.is_valid(2)
+    let .Primitive(sk) = so.column(0) else { assert false; return }
+    let .Binary(sv) = so.column(1) else { assert false; return }
+    assert sk.i32_at(0) == 30 && sk.i32_at(2) == 10
+    assert sv.get_str(0)? == .Some("q") && sv.get_str(2)? == .Some("p")
+
+    let znb = arrow.NullBuilder.new()
+    znb.append_valid(); znb.append_null()
+    let zs = arrow.Array.Struct(arrow.StructArray.from_parts([], [], znb.finish(), 2)?)
+    let zsr = interleave([move zs], [(0, 1), (0, 0), (0, 1)])?
+    let .Struct(zso) = zsr else { assert false; return }
+    assert zso.num_fields() == 0 && zso.len() == 3 && zso.null_count() == 2 && !zso.is_valid(0) && zso.is_valid(1) && !zso.is_valid(2)
+}
+
+test "interleave Dictionary merges values cleanly, preserves nulls, and checks key overflow" {
+    // Unreferenced values are dropped & duplicates merged so 3 dicts of 50 values fit in Int8!
+    let shared_vals: Vec<Option<str>> = []
+    for i in 0..50 { shared_vals.push(.Some("v$i")) }
+    let d1 = interleave_test_make_dict_str_i8([.Some(0), .Some(1), .Some(2)], shared_vals.view_of())?
+    let d2 = interleave_test_make_dict_str_i8([.Some(0), .Some(1), .Some(2)], shared_vals.view_of())?
+    let d3 = interleave_test_make_dict_str_i8([.Some(49)], shared_vals.view_of())?
+    let res = interleave([move d1, move d2, move d3], [(0, 0), (1, 0), (2, 0)])?
+    let .Dictionary(dout) = res else { assert false; return }
+    assert dout.len() == 3 && dout.values().len() == 2
+    let .Binary(dv) = dout.values() else { assert false; return }
+    assert dv.get_str(dout.key_index(0))? == .Some("v0")
+    assert dv.get_str(dout.key_index(1))? == .Some("v0")
+    assert dv.get_str(dout.key_index(2))? == .Some("v49")
+
+    // Dictionary with both null keys and null dictionary values
+    let dn1 = interleave_test_make_dict_str_i8([.Some(0), .Some(2), .Some(1), .Some(3)], [.Some("foo"), .None, .Some("bar"), .Some("fiz")])?
+    let dn2 = interleave_test_make_dict_str_i8([.None], [.Some("unused")])?
+    let dnr = interleave([move dn1, move dn2], [(0, 3), (0, 2), (1, 0), (0, 0)])?
+    let .Dictionary(dno) = dnr else { assert false; return }
+    let .Binary(dnv) = dno.values() else { assert false; return }
+    assert dno.len() == 4 && dno.null_count() == 1
+    assert dno.is_valid(0) && dnv.get_str(dno.key_index(0))? == .Some("fiz")
+    assert dno.is_valid(1) && dnv.get_str(dno.key_index(1))? == .None
+    assert !dno.is_valid(2)
+    assert dno.is_valid(3) && dnv.get_str(dno.key_index(3))? == .Some("foo")
+
+    // Overflow when >128 distinct values referenced with Int8 keys
+    let vs1: Vec<Option<str>> = []
+    let ks1: Vec<Option<i8>> = []
+    let vs2: Vec<Option<str>> = []
+    let ks2: Vec<Option<i8>> = []
+    let ov_idx: Vec<(u64, u64)> = []
+    for i in 0..65 {
+        vs1.push(.Some("a$i")); ks1.push(.Some(i.to_i8())); ov_idx.push((0u64, i))
+        vs2.push(.Some("b$i")); ks2.push(.Some(i.to_i8())); ov_idx.push((1u64, i))
+    }
+    let od1 = interleave_test_make_dict_str_i8(ks1.view_of(), vs1.view_of())?
+    let od2 = interleave_test_make_dict_str_i8(ks2.view_of(), vs2.view_of())?
+    assert (try interleave([move od1, move od2], ov_idx.view_of())).err() == .Some(.IntegerOverflow)
+}
+
+test "interleave_record_batch handles multi-column, 0-column, empty indices, and errors" {
+    assert (try interleave_record_batch([], [])).err() == .Some(.InvalidBatch)
+
+    let schema = arrow.Schema.new([
+        arrow.Field.new("a", .Int32, false),
+        arrow.Field.new("b", .Utf8, true),
+    ])
+    let b1 = arrow.RecordBatch.new(schema.clone(), [arrow.Array.from_i32s([0, 1, 2]), arrow.Array.from_str_options([.Some("a"), .None, .Some("c")])?])?
+    let b2 = arrow.RecordBatch.new(schema.clone(), [arrow.Array.from_i32s([3, 4, 5]), arrow.Array.from_str_options([.Some("d"), .Some("e"), .Some("f")])?])?
+
+    let out = interleave_record_batch([b1.slice(0, 3)?, b2.slice(0, 3)?], [(0, 1), (1, 2), (0, 0), (1, 1)])?
+    assert out.schema() == schema && out.num_rows() == 4
+    let .Primitive(oa) = out.column(0) else { assert false; return }
+    let .Binary(ob) = out.column(1) else { assert false; return }
+    assert oa.i32_at(0) == 1 && oa.i32_at(1) == 5 && oa.i32_at(2) == 0 && oa.i32_at(3) == 4
+    assert ob.get_str(0)? == .None && ob.get_str(1)? == .Some("f") && ob.get_str(2)? == .Some("a") && ob.get_str(3)? == .Some("e")
+
+    // Empty indices returns empty batch with right schema
+    let empty_b = interleave_record_batch([b1.slice(0, 3)?, b2.slice(0, 3)?], [])?
+    assert empty_b.schema() == schema && empty_b.num_rows() == 0
+
+    // 0-column batch preserves explicit row count and enforces row bounds
+    let zschema = arrow.Schema.new([])
+    let zb = arrow.RecordBatch.with_row_count(zschema.clone(), [], 3)?
+    let zout = interleave_record_batch([zb.slice(0, 3)?], [(0, 0), (0, 2)])?
+    assert zout.num_columns() == 0 && zout.num_rows() == 2
+    assert (try interleave_record_batch([zb.slice(0, 3)?], [(0, 3)])).err() == .Some(.OutOfBounds)
+
+    // Schema / column errors
+    let wrong_cols = arrow.RecordBatch.new(arrow.Schema.new([arrow.Field.new("a", .Int32, false)]), [arrow.Array.from_i32s([1])])?
+    assert (try interleave_record_batch([b1.slice(0, 3)?, move wrong_cols], [(0, 0)])).err() == .Some(.ColumnCountMismatch)
+    let wrong_type = arrow.RecordBatch.new(
+        arrow.Schema.new([arrow.Field.new("a", .Int64, false), arrow.Field.new("b", .Utf8, true)]),
+        [arrow.Array.from_i64s([1]), arrow.Array.from_strs(["x"])?],
+    )?
+    assert (try interleave_record_batch([b1.slice(0, 3)?, move wrong_type], [(0, 0)])).err() == .Some(.TypeMismatch)
+}
+
+test "interleave matches scalar reference across sliced arrays and random indices" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let num_batches = 1 + (rng.next() % 5)
+    let schema = arrow.Schema.new([
+        arrow.Field.new("i", .Int64, true),
+        arrow.Field.new("b", .Boolean, true),
+        arrow.Field.new("s", .Utf8, true),
+        arrow.Field.new("d", .Dictionary { key_type: .UInt8, value_type: Box.new(.Utf8), ordered: false }, true),
+    ])
+    let vocab: [str; 5] = ["red", "green", "blue", "", "日本語"]
+    let batches: Vec<arrow.RecordBatch> = []
+    let ref_i: Vec<Vec<Option<i64>>> = []
+    let ref_b: Vec<Vec<Option<bool>>> = []
+    let ref_s: Vec<Vec<Option<str>>> = []
+    let non_empty_batches: Vec<u64> = []
+
+    for bi in 0..num_batches {
+        let raw_len = 1 + (rng.next() % 20)
+        let lead = rng.next() % raw_len
+        let slice_len = rng.next() % (raw_len - lead + 1)
+        let ib = arrow.Int64Builder.with_capacity(raw_len)
+        let bb = arrow.BooleanBuilder.with_capacity(raw_len)
+        let sb = arrow.StringBuilder.with_capacity(raw_len, raw_len * 6)
+        let dkb = arrow.UInt8Builder.with_capacity(raw_len)
+        let ri: Vec<Option<i64>> = []
+        let rb: Vec<Option<bool>> = []
+        let rs: Vec<Option<str>> = []
+
+        for r in 0..raw_len {
+            let iv = rng.range_i64(-50000, 50000)
+            let inull = rng.next() % 4 == 0
+            if inull { ib.append_null() } else { ib.append(iv) }
+
+            let bc = rng.next() % 3
+            if bc == 0 { bb.append_null() } else { bb.append(bc == 1) }
+
+            let sc = rng.next() % 7
+            if sc >= 5 { sb.append_null(); dkb.append_null() } else { sb.append(vocab[sc])?; dkb.append(sc.to_u8()) }
+
+            if r >= lead && r < lead + slice_len {
+                ri.push(if inull { .None } else { .Some(iv) })
+                rb.push(if bc == 0 { .None } else { .Some(bc == 1) })
+                rs.push(if sc >= 5 { .None } else { .Some(vocab[sc].clone()) })
+            }
+        }
+        let .Primitive(dk) = dkb.finish() else { assert false; return }
+        let dv = arrow.Array.from_strs(vocab)?
+        let darr = arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(.UInt8, false, move dk, move dv)?)
+        let batch = arrow.RecordBatch.new(schema.clone(), [ib.finish(), bb.finish(), sb.finish(), move darr])?.into_slice(lead, slice_len)?
+        if slice_len > 0 { non_empty_batches.push(bi) }
+        batches.push(move batch)
+        ref_i.push(move ri)
+        ref_b.push(move rb)
+        ref_s.push(move rs)
+    }
+
+    let indices: Vec<(u64, u64)> = []
+    if !non_empty_batches.is_empty() {
+        let out_n = rng.next() % 40
+        for _ in 0..out_n {
+            let b_idx = non_empty_batches[rng.next() % non_empty_batches.len()]
+            let r_idx = rng.next() % batches[b_idx].num_rows()
+            indices.push((b_idx, r_idx))
+        }
+    }
+
+    let out = interleave_record_batch(batches.view_of(), indices.view_of())?
+    assert out.num_rows() == indices.len()
+    let .Primitive(oi) = out.column(0) else { assert false; return }
+    let .Boolean(ob) = out.column(1) else { assert false; return }
+    let .Binary(os) = out.column(2) else { assert false; return }
+    let .Dictionary(od) = out.column(3) else { assert false; return }
+    let .Binary(odv) = od.values() else { assert false; return }
+
+    for k in 0..indices.len() {
+        let (bi, ri) = indices[k]
+        match ref_i[bi][ri] {
+            .Some(v) => assert oi.is_valid(k) && oi.i64_at(k) == v
+            .None => assert !oi.is_valid(k)
+        }
+        match ref_b[bi][ri] {
+            .Some(v) => assert ob.is_valid(k) && ob.value(k) == v
+            .None => assert !ob.is_valid(k)
+        }
+        match ref_s[bi][ri] {
+            .Some(v) => {
+                assert os.is_valid(k) && os.get_str(k)? == .Some(v.clone())
+                assert od.is_valid(k) && odv.get_str(od.key_index(k))? == .Some(v.clone())
+            }
+            .None => {
+                assert !os.is_valid(k)
+                assert !od.is_valid(k)
+            }
+        }
+    }
+}
+
+test "interleave matches scalar reference for sliced List, FixedSizeList, and Struct arrays" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let num_arrays = 1 + (rng.next() % 4)
+    let list_arrays: Vec<arrow.Array> = []
+    let fsl_arrays: Vec<arrow.Array> = []
+    let struct_arrays: Vec<arrow.Array> = []
+    let ref_lists: Vec<Vec<Option<Vec<Option<i32>>>>> = []
+    let ref_fsl_v: Vec<Vec<bool>> = []
+    let ref_fsl_items: Vec<Vec<Option<i32>>> = []
+    let ref_st_v: Vec<Vec<bool>> = []
+    let ref_st_a: Vec<Vec<Option<i32>>> = []
+    let non_empty: Vec<u64> = []
+
+    for ai in 0..num_arrays {
+        let raw_len = 1 + (rng.next() % 10)
+        let lead = rng.next() % raw_len
+        let slice_len = rng.next() % (raw_len - lead + 1)
+
+        let lrows: Vec<Option<Vec<Option<i32>>>> = []
+        let rl: Vec<Option<Vec<Option<i32>>>> = []
+        let fsl_nb = arrow.NullBuilder.with_capacity(raw_len)
+        let fsl_vb = arrow.Int32Builder.with_capacity(raw_len * 2)
+        let rfv: Vec<bool> = []
+        let rfi: Vec<Option<i32>> = []
+        let st_nb = arrow.NullBuilder.with_capacity(raw_len)
+        let st_ab = arrow.Int32Builder.with_capacity(raw_len)
+        let rsv: Vec<bool> = []
+        let rsa: Vec<Option<i32>> = []
+
+        for r in 0..raw_len {
+            let in_slice = r >= lead && r < lead + slice_len
+            if rng.next() % 4 == 0 {
+                lrows.push(.None)
+                if in_slice { rl.push(.None) }
+            } else {
+                let m = rng.next() % 4
+                let items: Vec<Option<i32>> = []
+                for _ in 0..m {
+                    if rng.next() % 4 == 0 { items.push(.None) } else { items.push(.Some(rng.range_i64(-500, 500).to_i32())) }
+                }
+                if in_slice { rl.push(.Some(items.clone())) }
+                lrows.push(.Some(move items))
+            }
+
+            let fv = rng.next() % 4 != 0
+            if fv { fsl_nb.append_valid() } else { fsl_nb.append_null() }
+            if in_slice { rfv.push(fv) }
+            for _ in 0..2 {
+                if rng.next() % 4 == 0 {
+                    fsl_vb.append_null()
+                    if in_slice { rfi.push(.None) }
+                } else {
+                    let x = rng.range_i64(-500, 500).to_i32()
+                    fsl_vb.append(x)
+                    if in_slice { rfi.push(.Some(x)) }
+                }
+            }
+
+            let sv = rng.next() % 4 != 0
+            if sv { st_nb.append_valid() } else { st_nb.append_null() }
+            if in_slice { rsv.push(sv) }
+            if rng.next() % 4 == 0 {
+                st_ab.append_null()
+                if in_slice { rsa.push(.None) }
+            } else {
+                let x = rng.range_i64(-500, 500).to_i32()
+                st_ab.append(x)
+                if in_slice { rsa.push(.Some(x)) }
+            }
+        }
+        list_arrays.push(interleave_test_make_list_i32(lrows.view_of(), false)?.into_slice(lead, slice_len)?)
+        fsl_arrays.push(arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(
+            arrow.Field.new("item", .Int32, true), 2i32, fsl_vb.finish(), fsl_nb.finish(), 0, raw_len,
+        )?).into_slice(lead, slice_len)?)
+        let sfs: Vec<arrow.Field> = [arrow.Field.new("a", .Int32, true)]
+        struct_arrays.push(arrow.Array.Struct(arrow.StructArray.from_parts(
+            move sfs, [st_ab.finish()], st_nb.finish(), raw_len,
+        )?).into_slice(lead, slice_len)?)
+        if slice_len > 0 { non_empty.push(ai) }
+        ref_lists.push(move rl)
+        ref_fsl_v.push(move rfv)
+        ref_fsl_items.push(move rfi)
+        ref_st_v.push(move rsv)
+        ref_st_a.push(move rsa)
+    }
+
+    let indices: Vec<(u64, u64)> = []
+    if !non_empty.is_empty() {
+        let out_n = rng.next() % 25
+        for _ in 0..out_n {
+            let ai = non_empty[rng.next() % non_empty.len()]
+            let ri = rng.next() % list_arrays[ai].len()
+            indices.push((ai, ri))
+        }
+    }
+
+    let il = interleave(list_arrays.view_of(), indices.view_of())?
+    let .List(ol) = il else { assert false; return }
+    let .Primitive(olv) = ol.values() else { assert false; return }
+    assert ol.len() == indices.len()
+
+    let ifsl = interleave(fsl_arrays.view_of(), indices.view_of())?
+    let .FixedSizeList(of) = ifsl else { assert false; return }
+    let .Primitive(ofv) = of.values() else { assert false; return }
+    assert of.len() == indices.len()
+
+    let ist = interleave(struct_arrays.view_of(), indices.view_of())?
+    let .Struct(os) = ist else { assert false; return }
+    let .Primitive(osa) = os.column(0) else { assert false; return }
+    assert os.len() == indices.len()
+
+    for k in 0..indices.len() {
+        let (ai, ri) = indices[k]
+        match ref_lists[ai][ri] {
+            .None => assert !ol.is_valid(k)
+            .Some(items) => {
+                assert ol.is_valid(k)
+                let (s, e) = ol.value_range(k)
+                assert e - s == items.len()
+                for j in 0..items.len() {
+                    match items[j] {
+                        .Some(v) => assert olv.is_valid(s + j) && olv.i32_at(s + j) == v
+                        .None => assert !olv.is_valid(s + j)
+                    }
+                }
+            }
+        }
+        assert of.is_valid(k) == ref_fsl_v[ai][ri]
+        for j in 0..2 {
+            match ref_fsl_items[ai][ri * 2 + j] {
+                .Some(v) => assert ofv.is_valid(k * 2 + j) && ofv.i32_at(k * 2 + j) == v
+                .None => assert !ofv.is_valid(k * 2 + j)
+            }
+        }
+        assert os.is_valid(k) == ref_st_v[ai][ri]
+        match ref_st_a[ai][ri] {
+            .Some(v) => assert osa.is_valid(k) && osa.i32_at(k) == v
+            .None => assert !osa.is_valid(k)
+        }
+    }
+}

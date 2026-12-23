@@ -1,0 +1,1510 @@
+// Adapted from Apache Arrow Rust 60.2.0, arrow-arith/src/aggregate.rs (Apache-2.0).
+// Copyright 2016-2026 The Apache Software Foundation. See NOTICE.
+namespace bloodyarrow
+
+// ---------------------------------------------------------------------------
+// Internal bit / comparison helpers (all prefixed `agg_`)
+// ---------------------------------------------------------------------------
+
+@inline(always)
+@overflow(wrap)
+priv fn agg_load_bit_word(bytes: [u8], bit_off: u64, word_idx: u64) -> u64 {
+    let abs_bit: u64 = bit_off + (word_idx << 6u64)
+    let byte_idx: u64 = abs_bit >> 3u64
+    let shift: u64 = abs_bit & 7u64
+    if shift == 0u64 {
+        return std.bytes.load_u64_le(bytes, byte_idx)
+    }
+    let lo: u64 = std.bytes.load_u64_le(bytes, byte_idx)
+    let hi: u64 = bytes[byte_idx + 8u64].to_u64()
+    (lo >> shift) | (hi << (64u64 - shift))
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn agg_load_bit_tail(bytes: [u8], bit_off: u64, rem_bits: u64) -> u64 {
+    let start_byte: u64 = bit_off >> 3u64
+    let shift: u64 = bit_off & 7u64
+    let need_bytes: u64 = (shift + rem_bits + 7u64) >> 3u64
+    let first_cnt: u64 = if need_bytes > 8u64 { 8u64 } else { need_bytes }
+    let lo: u64 = 0u64
+    for j in 0u64..first_cnt {
+        lo = lo | (bytes[start_byte + j].to_u64() << (j << 3u64))
+    }
+    let word: u64 = if shift == 0u64 {
+        lo
+    } else if need_bytes == 9u64 {
+        let hi: u64 = bytes[start_byte + 8u64].to_u64()
+        (lo >> shift) | (hi << (64u64 - shift))
+    } else {
+        lo >> shift
+    }
+    word & ((1u64 << rem_bits) - 1u64)
+}
+
+/// Map IEEE 754 `f64` bits to a monotonic `i64` key matching `f64::total_cmp`.
+/// Ordering: -NaN < -Inf < -finite < -0.0 < +0.0 < +finite < +Inf < +NaN.
+@inline(always)
+@overflow(wrap)
+priv fn agg_f64_total_key(bits: u64) -> i64 {
+    let s: i64 = bits.cast_signed()
+    let mask: u64 = if s < 0i64 { 0x7fff_ffff_ffff_ffffu64 } else { 0u64 }
+    (bits ^ mask).cast_signed()
+}
+
+/// Map IEEE 754 `f32` bits to a monotonic `i32` key matching `f32::total_cmp`.
+@inline(always)
+@overflow(wrap)
+priv fn agg_f32_total_key(bits: u32) -> i32 {
+    let s: i32 = bits.cast_signed()
+    let mask: u32 = if s < 0i32 { 0x7fff_ffffu32 } else { 0u32 }
+    (bits ^ mask).cast_signed()
+}
+
+/// Lexicographical unsigned byte comparison: <0 if a < b, 0 if a == b, >0 if a > b.
+priv fn agg_cmp_bytes(a: [u8], b: [u8]) -> i32 {
+    let alen: u64 = a.len()
+    let blen: u64 = b.len()
+    let min_len: u64 = if alen < blen { alen } else { blen }
+    let i: u64 = 0u64
+    while i < min_len {
+        let av: u8 = a[i]
+        let bv: u8 = b[i]
+        if av != bv {
+            return if av < bv { -1i32 } else { 1i32 }
+        }
+        i += 1u64
+    }
+    if alen < blen {
+        -1i32
+    } else if alen > blen {
+        1i32
+    } else {
+        0i32
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Wrapping integer sums and floating-point sums (matching arrow_arith::aggregate::sum)
+// ---------------------------------------------------------------------------
+
+/// Wrapping sum of non-null `i8` elements. Returns `.None` if empty or all-null.
+@overflow(wrap)
+pub fn sum_i8(a: arrow.Array) -> Option<i8> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .Int8) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    let acc: i8 = 0i8
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        for i in 0u64..n {
+            acc += raw[i].to_i8()
+        }
+        return .Some(acc)
+    }
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let word: u64 = agg_load_bit_word(nb, off, w)
+        if word == std.u64.MAX {
+            for k in 0u64..64u64 { acc += raw[base + k].to_i8() }
+        } else {
+            let bits: u64 = word
+            while bits != 0u64 {
+                let tz: u64 = bits.trailing_zeros()
+                acc += raw[base + tz].to_i8()
+                bits = bits & (bits - 1u64)
+            }
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            acc += raw[base + tz].to_i8()
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(acc)
+}
+
+/// Wrapping sum of non-null `i16` elements. Returns `.None` if empty or all-null.
+@overflow(wrap)
+pub fn sum_i16(a: arrow.Array) -> Option<i16> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .Int16) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    let acc: i16 = 0i16
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        for i in 0u64..n {
+            acc += std.bytes.load_i16_le(raw, i << 1u64)
+        }
+        return .Some(acc)
+    }
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let word: u64 = agg_load_bit_word(nb, off, w)
+        if word == std.u64.MAX {
+            for k in 0u64..64u64 { acc += std.bytes.load_i16_le(raw, (base + k) << 1u64) }
+        } else {
+            let bits: u64 = word
+            while bits != 0u64 {
+                let tz: u64 = bits.trailing_zeros()
+                acc += std.bytes.load_i16_le(raw, (base + tz) << 1u64)
+                bits = bits & (bits - 1u64)
+            }
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            acc += std.bytes.load_i16_le(raw, (base + tz) << 1u64)
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(acc)
+}
+
+/// Wrapping sum of non-null `i32` elements. Returns `.None` if empty or all-null.
+@overflow(wrap)
+pub fn sum_i32(a: arrow.Array) -> Option<i32> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .Int32) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    let acc: i32 = 0i32
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        for i in 0u64..n {
+            acc += std.bytes.load_i32_le(raw, i << 2u64)
+        }
+        return .Some(acc)
+    }
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let word: u64 = agg_load_bit_word(nb, off, w)
+        if word == std.u64.MAX {
+            for k in 0u64..64u64 { acc += std.bytes.load_i32_le(raw, (base + k) << 2u64) }
+        } else {
+            let bits: u64 = word
+            while bits != 0u64 {
+                let tz: u64 = bits.trailing_zeros()
+                acc += std.bytes.load_i32_le(raw, (base + tz) << 2u64)
+                bits = bits & (bits - 1u64)
+            }
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            acc += std.bytes.load_i32_le(raw, (base + tz) << 2u64)
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(acc)
+}
+
+/// Wrapping sum of non-null `i64` elements. Returns `.None` if empty or all-null.
+@overflow(wrap)
+pub fn sum_i64(a: arrow.Array) -> Option<i64> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .Int64) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    let acc: i64 = 0i64
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        for i in 0u64..n {
+            acc += std.bytes.load_i64_le(raw, i << 3u64)
+        }
+        return .Some(acc)
+    }
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let word: u64 = agg_load_bit_word(nb, off, w)
+        if word == std.u64.MAX {
+            for k in 0u64..64u64 { acc += std.bytes.load_i64_le(raw, (base + k) << 3u64) }
+        } else {
+            let bits: u64 = word
+            while bits != 0u64 {
+                let tz: u64 = bits.trailing_zeros()
+                acc += std.bytes.load_i64_le(raw, (base + tz) << 3u64)
+                bits = bits & (bits - 1u64)
+            }
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            acc += std.bytes.load_i64_le(raw, (base + tz) << 3u64)
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(acc)
+}
+
+/// Wrapping sum of non-null `u8` elements. Returns `.None` if empty or all-null.
+@overflow(wrap)
+pub fn sum_u8(a: arrow.Array) -> Option<u8> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .UInt8) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    let acc: u8 = 0u8
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        for i in 0u64..n {
+            acc += raw[i]
+        }
+        return .Some(acc)
+    }
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let word: u64 = agg_load_bit_word(nb, off, w)
+        if word == std.u64.MAX {
+            for k in 0u64..64u64 { acc += raw[base + k] }
+        } else {
+            let bits: u64 = word
+            while bits != 0u64 {
+                let tz: u64 = bits.trailing_zeros()
+                acc += raw[base + tz]
+                bits = bits & (bits - 1u64)
+            }
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            acc += raw[base + tz]
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(acc)
+}
+
+/// Wrapping sum of non-null `u16` elements. Returns `.None` if empty or all-null.
+@overflow(wrap)
+pub fn sum_u16(a: arrow.Array) -> Option<u16> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .UInt16) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    let acc: u16 = 0u16
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        for i in 0u64..n {
+            acc += std.bytes.load_u16_le(raw, i << 1u64)
+        }
+        return .Some(acc)
+    }
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let word: u64 = agg_load_bit_word(nb, off, w)
+        if word == std.u64.MAX {
+            for k in 0u64..64u64 { acc += std.bytes.load_u16_le(raw, (base + k) << 1u64) }
+        } else {
+            let bits: u64 = word
+            while bits != 0u64 {
+                let tz: u64 = bits.trailing_zeros()
+                acc += std.bytes.load_u16_le(raw, (base + tz) << 1u64)
+                bits = bits & (bits - 1u64)
+            }
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            acc += std.bytes.load_u16_le(raw, (base + tz) << 1u64)
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(acc)
+}
+
+/// Wrapping sum of non-null `u32` elements. Returns `.None` if empty or all-null.
+@overflow(wrap)
+pub fn sum_u32(a: arrow.Array) -> Option<u32> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .UInt32) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    let acc: u32 = 0u32
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        for i in 0u64..n {
+            acc += std.bytes.load_u32_le(raw, i << 2u64)
+        }
+        return .Some(acc)
+    }
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let word: u64 = agg_load_bit_word(nb, off, w)
+        if word == std.u64.MAX {
+            for k in 0u64..64u64 { acc += std.bytes.load_u32_le(raw, (base + k) << 2u64) }
+        } else {
+            let bits: u64 = word
+            while bits != 0u64 {
+                let tz: u64 = bits.trailing_zeros()
+                acc += std.bytes.load_u32_le(raw, (base + tz) << 2u64)
+                bits = bits & (bits - 1u64)
+            }
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            acc += std.bytes.load_u32_le(raw, (base + tz) << 2u64)
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(acc)
+}
+
+/// Wrapping sum of non-null `u64` elements. Returns `.None` if empty or all-null.
+@overflow(wrap)
+pub fn sum_u64(a: arrow.Array) -> Option<u64> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .UInt64) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    let acc: u64 = 0u64
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        for i in 0u64..n {
+            acc += std.bytes.load_u64_le(raw, i << 3u64)
+        }
+        return .Some(acc)
+    }
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let word: u64 = agg_load_bit_word(nb, off, w)
+        if word == std.u64.MAX {
+            for k in 0u64..64u64 { acc += std.bytes.load_u64_le(raw, (base + k) << 3u64) }
+        } else {
+            let bits: u64 = word
+            while bits != 0u64 {
+                let tz: u64 = bits.trailing_zeros()
+                acc += std.bytes.load_u64_le(raw, (base + tz) << 3u64)
+                bits = bits & (bits - 1u64)
+            }
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            acc += std.bytes.load_u64_le(raw, (base + tz) << 3u64)
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(acc)
+}
+
+/// Sum of non-null `f32` elements using lane-tree reduction matching `arrow_arith::aggregate::sum`.
+@overflow(wrap)
+pub fn sum_f32(a: arrow.Array) -> Option<f32> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .Float32) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        // 8 lanes on 16-byte SIMD targets (PREFERRED_VECTOR_SIZE_NON_NULL / 4 = 8).
+        let a0: f32 = 0.0f32
+        let a1: f32 = 0.0f32
+        let a2: f32 = 0.0f32
+        let a3: f32 = 0.0f32
+        let a4: f32 = 0.0f32
+        let a5: f32 = 0.0f32
+        let a6: f32 = 0.0f32
+        let a7: f32 = 0.0f32
+        let i: u64 = 0u64
+        while n - i >= 8u64 {
+            let off: u64 = i << 2u64
+            a0 += std.f32.from_bits(std.bytes.load_u32_le(raw, off))
+            a1 += std.f32.from_bits(std.bytes.load_u32_le(raw, off + 4u64))
+            a2 += std.f32.from_bits(std.bytes.load_u32_le(raw, off + 8u64))
+            a3 += std.f32.from_bits(std.bytes.load_u32_le(raw, off + 12u64))
+            a4 += std.f32.from_bits(std.bytes.load_u32_le(raw, off + 16u64))
+            a5 += std.f32.from_bits(std.bytes.load_u32_le(raw, off + 20u64))
+            a6 += std.f32.from_bits(std.bytes.load_u32_le(raw, off + 24u64))
+            a7 += std.f32.from_bits(std.bytes.load_u32_le(raw, off + 28u64))
+            i += 8u64
+        }
+        let rem: u64 = n - i
+        if rem > 0u64 { a0 += std.f32.from_bits(std.bytes.load_u32_le(raw, i << 2u64)) }
+        if rem > 1u64 { a1 += std.f32.from_bits(std.bytes.load_u32_le(raw, (i + 1u64) << 2u64)) }
+        if rem > 2u64 { a2 += std.f32.from_bits(std.bytes.load_u32_le(raw, (i + 2u64) << 2u64)) }
+        if rem > 3u64 { a3 += std.f32.from_bits(std.bytes.load_u32_le(raw, (i + 3u64) << 2u64)) }
+        if rem > 4u64 { a4 += std.f32.from_bits(std.bytes.load_u32_le(raw, (i + 4u64) << 2u64)) }
+        if rem > 5u64 { a5 += std.f32.from_bits(std.bytes.load_u32_le(raw, (i + 5u64) << 2u64)) }
+        if rem > 6u64 { a6 += std.f32.from_bits(std.bytes.load_u32_le(raw, (i + 6u64) << 2u64)) }
+        // Tree reduction matching reduce_accumulators: (0+4, 1+5, 2+6, 3+7) -> ((0+4)+(2+6), (1+5)+(3+7)) -> sum
+        let b0: f32 = a0 + a4
+        let b1: f32 = a1 + a5
+        let b2: f32 = a2 + a6
+        let b3: f32 = a3 + a7
+        return .Some((b0 + b2) + (b1 + b3))
+    }
+    // 4 lanes for nullable f32 (PREFERRED_VECTOR_SIZE / 4 = 4); never reads/adds null slots.
+    let c0: f32 = 0.0f32
+    let c1: f32 = 0.0f32
+    let c2: f32 = 0.0f32
+    let c3: f32 = 0.0f32
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let bits: u64 = agg_load_bit_word(nb, off, w)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: f32 = std.f32.from_bits(std.bytes.load_u32_le(raw, (base + tz) << 2u64))
+            match tz & 3u64 {
+                0u64 => c0 += v
+                1u64 => c1 += v
+                2u64 => c2 += v
+                _ => c3 += v
+            }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: f32 = std.f32.from_bits(std.bytes.load_u32_le(raw, (base + tz) << 2u64))
+            match tz & 3u64 {
+                0u64 => c0 += v
+                1u64 => c1 += v
+                2u64 => c2 += v
+                _ => c3 += v
+            }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some((c0 + c2) + (c1 + c3))
+}
+
+/// Sum of non-null `f64` elements using lane-tree reduction matching `arrow_arith::aggregate::sum`.
+@overflow(wrap)
+pub fn sum_f64(a: arrow.Array) -> Option<f64> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .Float64) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        // 4 lanes on 16-byte SIMD targets (PREFERRED_VECTOR_SIZE_NON_NULL / 8 = 4).
+        let a0: f64 = 0.0
+        let a1: f64 = 0.0
+        let a2: f64 = 0.0
+        let a3: f64 = 0.0
+        let i: u64 = 0u64
+        while n - i >= 4u64 {
+            let off: u64 = i << 3u64
+            a0 += std.f64.from_bits(std.bytes.load_u64_le(raw, off))
+            a1 += std.f64.from_bits(std.bytes.load_u64_le(raw, off + 8u64))
+            a2 += std.f64.from_bits(std.bytes.load_u64_le(raw, off + 16u64))
+            a3 += std.f64.from_bits(std.bytes.load_u64_le(raw, off + 24u64))
+            i += 4u64
+        }
+        let rem: u64 = n - i
+        if rem > 0u64 { a0 += std.f64.from_bits(std.bytes.load_u64_le(raw, i << 3u64)) }
+        if rem > 1u64 { a1 += std.f64.from_bits(std.bytes.load_u64_le(raw, (i + 1u64) << 3u64)) }
+        if rem > 2u64 { a2 += std.f64.from_bits(std.bytes.load_u64_le(raw, (i + 2u64) << 3u64)) }
+        return .Some((a0 + a2) + (a1 + a3))
+    }
+    // 2 lanes for nullable f64 (PREFERRED_VECTOR_SIZE / 8 = 2).
+    let c0: f64 = 0.0
+    let c1: f64 = 0.0
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let bits: u64 = agg_load_bit_word(nb, off, w)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: f64 = std.f64.from_bits(std.bytes.load_u64_le(raw, (base + tz) << 3u64))
+            if (tz & 1u64) == 0u64 { c0 += v } else { c1 += v }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: f64 = std.f64.from_bits(std.bytes.load_u64_le(raw, (base + tz) << 3u64))
+            if (tz & 1u64) == 0u64 { c0 += v } else { c1 += v }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(c0 + c1)
+}
+
+// ---------------------------------------------------------------------------
+// Checked integer sums (matching arrow_arith::aggregate::sum_checked)
+// ---------------------------------------------------------------------------
+
+/// Overflow-checked left-to-right sum of non-null `i64` elements.
+pub fn sum_checked_i64(a: arrow.Array) -> Option<i64> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .Int64) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    let acc: i64 = 0i64
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        for i in 0u64..n {
+            let v: i64 = std.bytes.load_i64_le(raw, i << 3u64)
+            acc = try { acc.checked_add(v)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        }
+        return .Some(acc)
+    }
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let bits: u64 = agg_load_bit_word(nb, off, w)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: i64 = std.bytes.load_i64_le(raw, (base + tz) << 3u64)
+            acc = try { acc.checked_add(v)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: i64 = std.bytes.load_i64_le(raw, (base + tz) << 3u64)
+            acc = try { acc.checked_add(v)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(acc)
+}
+
+/// Overflow-checked left-to-right sum of non-null `i32` elements.
+pub fn sum_checked_i32(a: arrow.Array) -> Option<i32> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .Int32) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    let acc: i32 = 0i32
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        for i in 0u64..n {
+            let v: i32 = std.bytes.load_i32_le(raw, i << 2u64)
+            acc = try { acc.checked_add(v)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        }
+        return .Some(acc)
+    }
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let bits: u64 = agg_load_bit_word(nb, off, w)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: i32 = std.bytes.load_i32_le(raw, (base + tz) << 2u64)
+            acc = try { acc.checked_add(v)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: i32 = std.bytes.load_i32_le(raw, (base + tz) << 2u64)
+            acc = try { acc.checked_add(v)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(acc)
+}
+
+// ---------------------------------------------------------------------------
+// Min / Max numeric aggregations (IEEE 754 totalOrder for f32 / f64)
+// ---------------------------------------------------------------------------
+
+/// Minimum non-null `i64` value.
+@overflow(wrap)
+pub fn min_i64(a: arrow.Array) -> Option<i64> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .Int64) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        let best: i64 = std.bytes.load_i64_le(raw, 0u64)
+        for i in 1u64..n {
+            let v: i64 = std.bytes.load_i64_le(raw, i << 3u64)
+            if v < best { best = v }
+        }
+        return .Some(best)
+    }
+    let best: i64 = std.i64.MAX
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let bits: u64 = agg_load_bit_word(nb, off, w)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: i64 = std.bytes.load_i64_le(raw, (base + tz) << 3u64)
+            if v < best { best = v }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: i64 = std.bytes.load_i64_le(raw, (base + tz) << 3u64)
+            if v < best { best = v }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(best)
+}
+
+/// Maximum non-null `i64` value.
+@overflow(wrap)
+pub fn max_i64(a: arrow.Array) -> Option<i64> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .Int64) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        let best: i64 = std.bytes.load_i64_le(raw, 0u64)
+        for i in 1u64..n {
+            let v: i64 = std.bytes.load_i64_le(raw, i << 3u64)
+            if v > best { best = v }
+        }
+        return .Some(best)
+    }
+    let best: i64 = std.i64.MIN
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let bits: u64 = agg_load_bit_word(nb, off, w)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: i64 = std.bytes.load_i64_le(raw, (base + tz) << 3u64)
+            if v > best { best = v }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: i64 = std.bytes.load_i64_le(raw, (base + tz) << 3u64)
+            if v > best { best = v }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(best)
+}
+
+/// Minimum non-null `i32` value.
+@overflow(wrap)
+pub fn min_i32(a: arrow.Array) -> Option<i32> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .Int32) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        let best: i32 = std.bytes.load_i32_le(raw, 0u64)
+        for i in 1u64..n {
+            let v: i32 = std.bytes.load_i32_le(raw, i << 2u64)
+            if v < best { best = v }
+        }
+        return .Some(best)
+    }
+    let best: i32 = std.i32.MAX
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let bits: u64 = agg_load_bit_word(nb, off, w)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: i32 = std.bytes.load_i32_le(raw, (base + tz) << 2u64)
+            if v < best { best = v }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: i32 = std.bytes.load_i32_le(raw, (base + tz) << 2u64)
+            if v < best { best = v }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(best)
+}
+
+/// Maximum non-null `i32` value.
+@overflow(wrap)
+pub fn max_i32(a: arrow.Array) -> Option<i32> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .Int32) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        let best: i32 = std.bytes.load_i32_le(raw, 0u64)
+        for i in 1u64..n {
+            let v: i32 = std.bytes.load_i32_le(raw, i << 2u64)
+            if v > best { best = v }
+        }
+        return .Some(best)
+    }
+    let best: i32 = std.i32.MIN
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let bits: u64 = agg_load_bit_word(nb, off, w)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: i32 = std.bytes.load_i32_le(raw, (base + tz) << 2u64)
+            if v > best { best = v }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: i32 = std.bytes.load_i32_le(raw, (base + tz) << 2u64)
+            if v > best { best = v }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(best)
+}
+
+/// Minimum non-null `u64` value.
+@overflow(wrap)
+pub fn min_u64(a: arrow.Array) -> Option<u64> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .UInt64) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        let best: u64 = std.bytes.load_u64_le(raw, 0u64)
+        for i in 1u64..n {
+            let v: u64 = std.bytes.load_u64_le(raw, i << 3u64)
+            if v < best { best = v }
+        }
+        return .Some(best)
+    }
+    let best: u64 = std.u64.MAX
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let bits: u64 = agg_load_bit_word(nb, off, w)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: u64 = std.bytes.load_u64_le(raw, (base + tz) << 3u64)
+            if v < best { best = v }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: u64 = std.bytes.load_u64_le(raw, (base + tz) << 3u64)
+            if v < best { best = v }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(best)
+}
+
+/// Maximum non-null `u64` value.
+@overflow(wrap)
+pub fn max_u64(a: arrow.Array) -> Option<u64> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .UInt64) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        let best: u64 = std.bytes.load_u64_le(raw, 0u64)
+        for i in 1u64..n {
+            let v: u64 = std.bytes.load_u64_le(raw, i << 3u64)
+            if v > best { best = v }
+        }
+        return .Some(best)
+    }
+    let best: u64 = 0u64
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let bits: u64 = agg_load_bit_word(nb, off, w)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: u64 = std.bytes.load_u64_le(raw, (base + tz) << 3u64)
+            if v > best { best = v }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            let v: u64 = std.bytes.load_u64_le(raw, (base + tz) << 3u64)
+            if v > best { best = v }
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(best)
+}
+
+/// Minimum non-null `f64` value using IEEE 754 `totalOrder` (`f64::total_cmp`).
+@overflow(wrap)
+pub fn min_f64(a: arrow.Array) -> Option<f64> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .Float64) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        let best_bits: u64 = std.bytes.load_u64_le(raw, 0u64)
+        let best_key: i64 = agg_f64_total_key(best_bits)
+        for i in 1u64..n {
+            let bits: u64 = std.bytes.load_u64_le(raw, i << 3u64)
+            let key: i64 = agg_f64_total_key(bits)
+            if key < best_key {
+                best_key = key
+                best_bits = bits
+            }
+        }
+        return .Some(std.f64.from_bits(best_bits))
+    }
+    let has: bool = false
+    let best_bits: u64 = 0u64
+    let best_key: i64 = std.i64.MAX
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let word: u64 = agg_load_bit_word(nb, off, w)
+        while word != 0u64 {
+            let tz: u64 = word.trailing_zeros()
+            let bits: u64 = std.bytes.load_u64_le(raw, (base + tz) << 3u64)
+            let key: i64 = agg_f64_total_key(bits)
+            if !has || key < best_key {
+                has = true
+                best_key = key
+                best_bits = bits
+            }
+            word = word & (word - 1u64)
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let word: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while word != 0u64 {
+            let tz: u64 = word.trailing_zeros()
+            let bits: u64 = std.bytes.load_u64_le(raw, (base + tz) << 3u64)
+            let key: i64 = agg_f64_total_key(bits)
+            if !has || key < best_key {
+                has = true
+                best_key = key
+                best_bits = bits
+            }
+            word = word & (word - 1u64)
+        }
+    }
+    if has { .Some(std.f64.from_bits(best_bits)) } else { .None }
+}
+
+/// Maximum non-null `f64` value using IEEE 754 `totalOrder` (`f64::total_cmp`).
+@overflow(wrap)
+pub fn max_f64(a: arrow.Array) -> Option<f64> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .Float64) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        let best_bits: u64 = std.bytes.load_u64_le(raw, 0u64)
+        let best_key: i64 = agg_f64_total_key(best_bits)
+        for i in 1u64..n {
+            let bits: u64 = std.bytes.load_u64_le(raw, i << 3u64)
+            let key: i64 = agg_f64_total_key(bits)
+            if key > best_key {
+                best_key = key
+                best_bits = bits
+            }
+        }
+        return .Some(std.f64.from_bits(best_bits))
+    }
+    let has: bool = false
+    let best_bits: u64 = 0u64
+    let best_key: i64 = std.i64.MIN
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let word: u64 = agg_load_bit_word(nb, off, w)
+        while word != 0u64 {
+            let tz: u64 = word.trailing_zeros()
+            let bits: u64 = std.bytes.load_u64_le(raw, (base + tz) << 3u64)
+            let key: i64 = agg_f64_total_key(bits)
+            if !has || key > best_key {
+                has = true
+                best_key = key
+                best_bits = bits
+            }
+            word = word & (word - 1u64)
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let word: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while word != 0u64 {
+            let tz: u64 = word.trailing_zeros()
+            let bits: u64 = std.bytes.load_u64_le(raw, (base + tz) << 3u64)
+            let key: i64 = agg_f64_total_key(bits)
+            if !has || key > best_key {
+                has = true
+                best_key = key
+                best_bits = bits
+            }
+            word = word & (word - 1u64)
+        }
+    }
+    if has { .Some(std.f64.from_bits(best_bits)) } else { .None }
+}
+
+/// Minimum non-null `f32` value using IEEE 754 `totalOrder` (`f32::total_cmp`).
+@overflow(wrap)
+pub fn min_f32(a: arrow.Array) -> Option<f32> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .Float32) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        let best_bits: u32 = std.bytes.load_u32_le(raw, 0u64)
+        let best_key: i32 = agg_f32_total_key(best_bits)
+        for i in 1u64..n {
+            let bits: u32 = std.bytes.load_u32_le(raw, i << 2u64)
+            let key: i32 = agg_f32_total_key(bits)
+            if key < best_key {
+                best_key = key
+                best_bits = bits
+            }
+        }
+        return .Some(std.f32.from_bits(best_bits))
+    }
+    let has: bool = false
+    let best_bits: u32 = 0u32
+    let best_key: i32 = std.i32.MAX
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let word: u64 = agg_load_bit_word(nb, off, w)
+        while word != 0u64 {
+            let tz: u64 = word.trailing_zeros()
+            let bits: u32 = std.bytes.load_u32_le(raw, (base + tz) << 2u64)
+            let key: i32 = agg_f32_total_key(bits)
+            if !has || key < best_key {
+                has = true
+                best_key = key
+                best_bits = bits
+            }
+            word = word & (word - 1u64)
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let word: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while word != 0u64 {
+            let tz: u64 = word.trailing_zeros()
+            let bits: u32 = std.bytes.load_u32_le(raw, (base + tz) << 2u64)
+            let key: i32 = agg_f32_total_key(bits)
+            if !has || key < best_key {
+                has = true
+                best_key = key
+                best_bits = bits
+            }
+            word = word & (word - 1u64)
+        }
+    }
+    if has { .Some(std.f32.from_bits(best_bits)) } else { .None }
+}
+
+/// Maximum non-null `f32` value using IEEE 754 `totalOrder` (`f32::total_cmp`).
+@overflow(wrap)
+pub fn max_f32(a: arrow.Array) -> Option<f32> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .Float32) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        let best_bits: u32 = std.bytes.load_u32_le(raw, 0u64)
+        let best_key: i32 = agg_f32_total_key(best_bits)
+        for i in 1u64..n {
+            let bits: u32 = std.bytes.load_u32_le(raw, i << 2u64)
+            let key: i32 = agg_f32_total_key(bits)
+            if key > best_key {
+                best_key = key
+                best_bits = bits
+            }
+        }
+        return .Some(std.f32.from_bits(best_bits))
+    }
+    let has: bool = false
+    let best_bits: u32 = 0u32
+    let best_key: i32 = std.i32.MIN
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let word: u64 = agg_load_bit_word(nb, off, w)
+        while word != 0u64 {
+            let tz: u64 = word.trailing_zeros()
+            let bits: u32 = std.bytes.load_u32_le(raw, (base + tz) << 2u64)
+            let key: i32 = agg_f32_total_key(bits)
+            if !has || key > best_key {
+                has = true
+                best_key = key
+                best_bits = bits
+            }
+            word = word & (word - 1u64)
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let word: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while word != 0u64 {
+            let tz: u64 = word.trailing_zeros()
+            let bits: u32 = std.bytes.load_u32_le(raw, (base + tz) << 2u64)
+            let key: i32 = agg_f32_total_key(bits)
+            if !has || key > best_key {
+                has = true
+                best_key = key
+                best_bits = bits
+            }
+            word = word & (word - 1u64)
+        }
+    }
+    if has { .Some(std.f32.from_bits(best_bits)) } else { .None }
+}
+
+// ---------------------------------------------------------------------------
+// Boolean aggregations (min_boolean, max_boolean, bool_and, bool_or)
+// ---------------------------------------------------------------------------
+
+/// Minimum non-null boolean (`false < true`); short-circuits on the first valid `false`.
+@overflow(wrap)
+pub fn min_boolean(a: arrow.BooleanArray) -> Option<bool> {
+    let n: u64 = a.len()
+    if n == 0u64 || a.null_count() == n { return .None }
+    let vb: [u8] = a.values_bytes()
+    let vo: u64 = a.offset()
+    let nv: arrow.NullView = a.nulls_view()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        for w in 0u64..full_words {
+            if agg_load_bit_word(vb, vo, w) != std.u64.MAX {
+                return .Some(false)
+            }
+        }
+        if rem_bits > 0u64 {
+            let mask: u64 = (1u64 << rem_bits) - 1u64
+            let tail: u64 = agg_load_bit_tail(vb, vo + (full_words << 6u64), rem_bits)
+            if tail != mask {
+                return .Some(false)
+            }
+        }
+        return .Some(true)
+    }
+    let nb: [u8] = nv.raw_bytes()
+    let no: u64 = nv.bit_offset()
+    for w in 0u64..full_words {
+        let vw: u64 = agg_load_bit_word(vb, vo, w)
+        let nw: u64 = agg_load_bit_word(nb, no, w)
+        if ((vw ^ std.u64.MAX) & nw) != 0u64 {
+            return .Some(false)
+        }
+    }
+    if rem_bits > 0u64 {
+        let tail_bit: u64 = full_words << 6u64
+        let vw: u64 = agg_load_bit_tail(vb, vo + tail_bit, rem_bits)
+        let nw: u64 = agg_load_bit_tail(nb, no + tail_bit, rem_bits)
+        if ((vw ^ std.u64.MAX) & nw) != 0u64 {
+            return .Some(false)
+        }
+    }
+    .Some(true)
+}
+
+/// Maximum non-null boolean (`false < true`); short-circuits on the first valid `true`.
+@overflow(wrap)
+pub fn max_boolean(a: arrow.BooleanArray) -> Option<bool> {
+    let n: u64 = a.len()
+    if n == 0u64 || a.null_count() == n { return .None }
+    let vb: [u8] = a.values_bytes()
+    let vo: u64 = a.offset()
+    let nv: arrow.NullView = a.nulls_view()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        for w in 0u64..full_words {
+            if agg_load_bit_word(vb, vo, w) != 0u64 {
+                return .Some(true)
+            }
+        }
+        if rem_bits > 0u64 {
+            if agg_load_bit_tail(vb, vo + (full_words << 6u64), rem_bits) != 0u64 {
+                return .Some(true)
+            }
+        }
+        return .Some(false)
+    }
+    let nb: [u8] = nv.raw_bytes()
+    let no: u64 = nv.bit_offset()
+    for w in 0u64..full_words {
+        let vw: u64 = agg_load_bit_word(vb, vo, w)
+        let nw: u64 = agg_load_bit_word(nb, no, w)
+        if (vw & nw) != 0u64 {
+            return .Some(true)
+        }
+    }
+    if rem_bits > 0u64 {
+        let tail_bit: u64 = full_words << 6u64
+        let vw: u64 = agg_load_bit_tail(vb, vo + tail_bit, rem_bits)
+        let nw: u64 = agg_load_bit_tail(nb, no + tail_bit, rem_bits)
+        if (vw & nw) != 0u64 {
+            return .Some(true)
+        }
+    }
+    .Some(false)
+}
+
+/// Logical AND of all non-null boolean values (`None` if empty or all-null).
+pub fn bool_and(a: arrow.BooleanArray) -> Option<bool> {
+    min_boolean(a)
+}
+
+/// Logical OR of all non-null boolean values (`None` if empty or all-null).
+pub fn bool_or(a: arrow.BooleanArray) -> Option<bool> {
+    max_boolean(a)
+}
+
+// ---------------------------------------------------------------------------
+// Binary and String aggregations (min_binary, max_binary, min_string, max_string)
+// ---------------------------------------------------------------------------
+
+priv fn agg_binary_extremum_idx(b: arrow.BinaryArray, find_max: bool) -> Option<u64> {
+    let n: u64 = b.len()
+    if n == 0u64 || b.null_count() == n { return .None }
+    let has: bool = false
+    let best_idx: u64 = 0u64
+    let no_nulls: bool = b.null_count() == 0u64
+    for i in 0u64..n {
+        if !no_nulls && !b.is_valid(i) { continue }
+        if !has {
+            has = true
+            best_idx = i
+        } else {
+            let cmp: i32 = agg_cmp_bytes(b.bytes_at(best_idx), b.bytes_at(i))
+            if (find_max && cmp < 0i32) || (!find_max && cmp > 0i32) {
+                best_idx = i
+            }
+        }
+    }
+    if has { .Some(best_idx) } else { .None }
+}
+
+/// Minimum non-null value in a `Binary` or `LargeBinary` array (unsigned lexicographical order).
+pub fn min_binary(a: arrow.Array) -> Option<Vec<u8>> fails { arrow.Error } {
+    let .Binary(b) = a else { fail arrow.Error.TypeMismatch }
+    if b.is_utf8() { fail arrow.Error.TypeMismatch }
+    let .Some(idx) = agg_binary_extremum_idx(b, false) else { return .None }
+    let src: [u8] = b.bytes_at(idx)
+    let out: Vec<u8> = Vec.with_capacity(src.len())
+    for i in 0u64..src.len() { out.push(src[i]) }
+    .Some(move out)
+}
+
+/// Maximum non-null value in a `Binary` or `LargeBinary` array (unsigned lexicographical order).
+pub fn max_binary(a: arrow.Array) -> Option<Vec<u8>> fails { arrow.Error } {
+    let .Binary(b) = a else { fail arrow.Error.TypeMismatch }
+    if b.is_utf8() { fail arrow.Error.TypeMismatch }
+    let .Some(idx) = agg_binary_extremum_idx(b, true) else { return .None }
+    let src: [u8] = b.bytes_at(idx)
+    let out: Vec<u8> = Vec.with_capacity(src.len())
+    for i in 0u64..src.len() { out.push(src[i]) }
+    .Some(move out)
+}
+
+/// Minimum non-null value in a `Utf8` or `LargeUtf8` array (lexicographical order).
+pub fn min_string(a: arrow.Array) -> Option<str> fails { arrow.Error } {
+    let .Binary(b) = a else { fail arrow.Error.TypeMismatch }
+    if !b.is_utf8() { fail arrow.Error.TypeMismatch }
+    let .Some(idx) = agg_binary_extremum_idx(b, false) else { return .None }
+    b.get_str(idx)?
+}
+
+/// Maximum non-null value in a `Utf8` or `LargeUtf8` array (lexicographical order).
+pub fn max_string(a: arrow.Array) -> Option<str> fails { arrow.Error } {
+    let .Binary(b) = a else { fail arrow.Error.TypeMismatch }
+    if !b.is_utf8() { fail arrow.Error.TypeMismatch }
+    let .Some(idx) = agg_binary_extremum_idx(b, true) else { return .None }
+    b.get_str(idx)?
+}
+
+// ---------------------------------------------------------------------------
+// Bitwise aggregations (bit_and_i64, bit_or_i64, bit_xor_i64)
+// ---------------------------------------------------------------------------
+
+/// Bitwise AND of all non-null `i64` values (`None` if empty or all-null).
+@overflow(wrap)
+pub fn bit_and_i64(a: arrow.Array) -> Option<i64> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .Int64) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    let acc: i64 = -1i64
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        for i in 0u64..n {
+            acc = acc & std.bytes.load_i64_le(raw, i << 3u64)
+        }
+        return .Some(acc)
+    }
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let bits: u64 = agg_load_bit_word(nb, off, w)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            acc = acc & std.bytes.load_i64_le(raw, (base + tz) << 3u64)
+            bits = bits & (bits - 1u64)
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            acc = acc & std.bytes.load_i64_le(raw, (base + tz) << 3u64)
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(acc)
+}
+
+/// Bitwise OR of all non-null `i64` values (`None` if empty or all-null).
+@overflow(wrap)
+pub fn bit_or_i64(a: arrow.Array) -> Option<i64> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .Int64) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    let acc: i64 = 0i64
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        for i in 0u64..n {
+            acc = acc | std.bytes.load_i64_le(raw, i << 3u64)
+        }
+        return .Some(acc)
+    }
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let bits: u64 = agg_load_bit_word(nb, off, w)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            acc = acc | std.bytes.load_i64_le(raw, (base + tz) << 3u64)
+            bits = bits & (bits - 1u64)
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            acc = acc | std.bytes.load_i64_le(raw, (base + tz) << 3u64)
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(acc)
+}
+
+/// Bitwise XOR of all non-null `i64` values (`None` if empty or all-null).
+@overflow(wrap)
+pub fn bit_xor_i64(a: arrow.Array) -> Option<i64> fails { arrow.Error } {
+    let .Primitive(p) = a else { fail arrow.Error.TypeMismatch }
+    if !(p.data_type() is .Int64) { fail arrow.Error.TypeMismatch }
+    let n: u64 = p.len()
+    if n == 0u64 || p.null_count() == n { return .None }
+    let raw: [u8] = p.raw_values()
+    let nv: arrow.NullView = p.nulls_view()
+    let acc: i64 = 0i64
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        for i in 0u64..n {
+            acc = acc ^ std.bytes.load_i64_le(raw, i << 3u64)
+        }
+        return .Some(acc)
+    }
+    let nb: [u8] = nv.raw_bytes()
+    let off: u64 = nv.bit_offset()
+    let full_words: u64 = n >> 6u64
+    let rem_bits: u64 = n & 63u64
+    for w in 0u64..full_words {
+        let base: u64 = w << 6u64
+        let bits: u64 = agg_load_bit_word(nb, off, w)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            acc = acc ^ std.bytes.load_i64_le(raw, (base + tz) << 3u64)
+            bits = bits & (bits - 1u64)
+        }
+    }
+    if rem_bits > 0u64 {
+        let base: u64 = full_words << 6u64
+        let bits: u64 = agg_load_bit_tail(nb, off + base, rem_bits)
+        while bits != 0u64 {
+            let tz: u64 = bits.trailing_zeros()
+            acc = acc ^ std.bytes.load_i64_le(raw, (base + tz) << 3u64)
+            bits = bits & (bits - 1u64)
+        }
+    }
+    .Some(acc)
+}

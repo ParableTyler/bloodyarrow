@@ -1,0 +1,1130 @@
+// SPDX-License-Identifier: Apache-2.0
+namespace bloodyarrow
+
+// ---------------------------------------------------------------------------
+// Self-contained synthetic Parquet writer helpers (prefixed `pq_test_`)
+// ---------------------------------------------------------------------------
+
+priv fn pq_test_push_uvarint(mut out: std.bytes.Bytes, v_in: u64) {
+    let v: u64 = v_in
+    loop {
+        let b: u8 = (v & 0x7fu64).to_u8()
+        v >>= 7u64
+        if v == 0u64 {
+            out.push_byte(b)
+            return
+        }
+        out.push_byte(b | 0x80u8)
+    }
+}
+
+@overflow(wrap)
+priv fn pq_test_zigzag_i64(n: i64) -> u64 {
+    ((n << 1i64) ^ (n >> 63i64)).to_u64()
+}
+
+priv fn pq_test_field_hdr(mut out: std.bytes.Bytes, fid: i16, mut last_id: i16, wt: u8) {
+    let delta: i32 = fid.to_i32() - last_id.to_i32()
+    if delta > 0i32 && delta <= 15i32 {
+        out.push_byte((delta.to_u8() << 4u8) | (wt & 0x0fu8))
+    } else {
+        out.push_byte(wt & 0x0fu8)
+        pq_test_push_uvarint(mut out, pq_test_zigzag_i64(fid.to_i64()))
+    }
+    last_id = fid
+}
+
+priv fn pq_test_list_hdr(mut out: std.bytes.Bytes, elem_wt: u8, cnt: u64) {
+    if cnt < 15u64 {
+        out.push_byte((cnt.to_u8() << 4u8) | (elem_wt & 0x0fu8))
+    } else {
+        out.push_byte(0xf0u8 | (elem_wt & 0x0fu8))
+        pq_test_push_uvarint(mut out, cnt)
+    }
+}
+
+priv fn pq_test_str(mut out: std.bytes.Bytes, s: str) {
+    pq_test_push_uvarint(mut out, s.len())
+    out.push_str(s)
+}
+
+priv struct pq_test_ColSpec {
+    priv name: str
+    priv phys_type: i32
+    priv type_len: Option<i32> = .None
+    priv optional: bool = true
+    priv converted: Option<i32> = .None
+    priv scale: Option<i32> = .None
+    priv precision: Option<i32> = .None
+    priv codec: i32 = 0i32
+    priv chunk_bytes: Vec<u8>
+    priv dict_rel_off: Option<u64> = .None
+    priv data_rel_off: u64 = 0u64
+}
+
+priv fn pq_test_compress(codec: i32, raw: [u8]) -> Vec<u8> fails { snappy.Error } {
+    if codec == 0i32 {
+        let out: Vec<u8> = Vec.with_capacity_u8(raw.len())
+        out.push_bytes(raw)
+        return out
+    }
+    if codec == 1i32 { return snappy.compress(raw)? }
+    if codec == 2i32 { return std.compress.gzip.compress(raw) }
+    std.compress.zstd.compress(raw)
+}
+
+priv fn pq_test_push_dict_page(
+    mut chunk: std.bytes.Bytes,
+    codec: i32,
+    enc: i32,
+    num_values: i32,
+    raw: [u8],
+) fails { snappy.Error } {
+    let comp: Vec<u8> = pq_test_compress(codec, raw)?
+    let lid: i16 = 0i16
+    pq_test_field_hdr(mut chunk, 1i16, mut lid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(2i64)) // DICTIONARY_PAGE
+    pq_test_field_hdr(mut chunk, 2i16, mut lid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(raw.len().to_i64()))
+    pq_test_field_hdr(mut chunk, 3i16, mut lid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(comp.len().to_i64()))
+    pq_test_field_hdr(mut chunk, 7i16, mut lid, 12u8)
+    let dlid: i16 = 0i16
+    pq_test_field_hdr(mut chunk, 1i16, mut dlid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(num_values.to_i64()))
+    pq_test_field_hdr(mut chunk, 2i16, mut dlid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(enc.to_i64()))
+    chunk.push_byte(0u8)
+    chunk.push_byte(0u8)
+    chunk.push_bytes(comp.view_of())
+}
+
+priv fn pq_test_push_index_page(mut chunk: std.bytes.Bytes, payload: [u8]) {
+    let lid: i16 = 0i16
+    pq_test_field_hdr(mut chunk, 1i16, mut lid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(1i64)) // INDEX_PAGE
+    pq_test_field_hdr(mut chunk, 2i16, mut lid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(payload.len().to_i64()))
+    pq_test_field_hdr(mut chunk, 3i16, mut lid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(payload.len().to_i64()))
+    pq_test_field_hdr(mut chunk, 6i16, mut lid, 12u8)
+    chunk.push_byte(0u8) // empty IndexPageHeader
+    chunk.push_byte(0u8)
+    chunk.push_bytes(payload)
+}
+
+priv fn pq_test_push_v1_page(
+    mut chunk: std.bytes.Bytes,
+    codec: i32,
+    enc: i32,
+    def_enc: i32,
+    num_values: i32,
+    raw_body: [u8],
+) fails { snappy.Error } {
+    let comp: Vec<u8> = pq_test_compress(codec, raw_body)?
+    let lid: i16 = 0i16
+    pq_test_field_hdr(mut chunk, 1i16, mut lid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(0i64)) // DATA_PAGE
+    pq_test_field_hdr(mut chunk, 2i16, mut lid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(raw_body.len().to_i64()))
+    pq_test_field_hdr(mut chunk, 3i16, mut lid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(comp.len().to_i64()))
+    pq_test_field_hdr(mut chunk, 5i16, mut lid, 12u8)
+    let dlid: i16 = 0i16
+    pq_test_field_hdr(mut chunk, 1i16, mut dlid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(num_values.to_i64()))
+    pq_test_field_hdr(mut chunk, 2i16, mut dlid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(enc.to_i64()))
+    pq_test_field_hdr(mut chunk, 3i16, mut dlid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(def_enc.to_i64()))
+    pq_test_field_hdr(mut chunk, 4i16, mut dlid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(3i64)) // rep RLE
+    chunk.push_byte(0u8)
+    chunk.push_byte(0u8)
+    chunk.push_bytes(comp.view_of())
+}
+
+priv fn pq_test_push_v2_page(
+    mut chunk: std.bytes.Bytes,
+    codec: i32,
+    enc: i32,
+    num_values: i32,
+    num_nulls: i32,
+    def_raw: [u8],
+    val_raw: [u8],
+    compress_vals: bool,
+) fails { snappy.Error } {
+    let val_comp: Vec<u8> = if compress_vals && codec != 0i32 {
+        pq_test_compress(codec, val_raw)?
+    } else {
+        let v: Vec<u8> = Vec.with_capacity_u8(val_raw.len())
+        v.push_bytes(val_raw)
+        v
+    }
+    let uncomp_len: u64 = def_raw.len() + val_raw.len()
+    let comp_len: u64 = def_raw.len() + val_comp.len()
+    let lid: i16 = 0i16
+    pq_test_field_hdr(mut chunk, 1i16, mut lid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(3i64)) // DATA_PAGE_V2
+    pq_test_field_hdr(mut chunk, 2i16, mut lid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(uncomp_len.to_i64()))
+    pq_test_field_hdr(mut chunk, 3i16, mut lid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(comp_len.to_i64()))
+    pq_test_field_hdr(mut chunk, 8i16, mut lid, 12u8)
+    let dlid: i16 = 0i16
+    pq_test_field_hdr(mut chunk, 1i16, mut dlid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(num_values.to_i64()))
+    pq_test_field_hdr(mut chunk, 2i16, mut dlid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(num_nulls.to_i64()))
+    pq_test_field_hdr(mut chunk, 3i16, mut dlid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(num_values.to_i64()))
+    pq_test_field_hdr(mut chunk, 4i16, mut dlid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(enc.to_i64()))
+    pq_test_field_hdr(mut chunk, 5i16, mut dlid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(def_raw.len().to_i64()))
+    pq_test_field_hdr(mut chunk, 6i16, mut dlid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(0i64))
+    pq_test_field_hdr(mut chunk, 7i16, mut dlid, if compress_vals { 1u8 } else { 2u8 })
+    chunk.push_byte(0u8)
+    chunk.push_byte(0u8)
+    chunk.push_bytes(def_raw)
+    chunk.push_bytes(val_comp.view_of())
+}
+
+/// Encode `[bool]` as a Parquet RLE/Bit-Packed Hybrid stream (`bit_width = 1`).
+priv fn pq_test_encode_rle_bits(bits: [bool]) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    if bits.is_empty() { return out }
+    // Use bit-packed groups of 8 (covers mixed patterns cleanly).
+    let groups: u64 = (bits.len() + 7u64) / 8u64
+    pq_test_push_uvarint(mut out, (groups << 1u64) | 1u64)
+    for g in 0u64..groups {
+        let b: u8 = 0u8
+        for k in 0u64..8u64 {
+            let idx: u64 = g * 8u64 + k
+            if idx < bits.len() && bits[idx] {
+                b = b | (1u8 << k.to_u8())
+            }
+        }
+        out.push_byte(b)
+    }
+    out
+}
+
+/// Encode `codes` with leading 1-byte `bit_width` as an RLE/Bit-Packed Hybrid stream.
+priv fn pq_test_encode_dict_indices(codes: [u32], width: u64) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    out.push_byte(width.to_u8())
+    if codes.is_empty() || width == 0u64 {
+        if !codes.is_empty() {
+            pq_test_push_uvarint(mut out, codes.len() << 1u64)
+        }
+        return out
+    }
+    let byte_w: u64 = (width + 7u64) / 8u64
+    let i: u64 = 0u64
+    while i < codes.len() {
+        let run: u64 = 1u64
+        while i + run < codes.len() && codes[i + run] == codes[i] { run += 1u64 }
+        if run >= 4u64 {
+            pq_test_push_uvarint(mut out, run << 1u64)
+            let v: u32 = codes[i]
+            for j in 0u64..byte_w {
+                out.push_byte(((v >> (8u64 * j).to_u32()) & 0xffu32).to_u8())
+            }
+            i += run
+        } else {
+            let rem: u64 = codes.len() - i
+            let take: u64 = if rem < 8u64 { rem } else { 8u64 }
+            pq_test_push_uvarint(mut out, (1u64 << 1u64) | 1u64)
+            let acc: u64 = 0u64
+            let nbits: u64 = 0u64
+            for k in 0u64..8u64 {
+                let v: u64 = if k < take { codes[i + k].to_u64() } else { 0u64 }
+                acc |= v << nbits
+                nbits += width
+                while nbits >= 8u64 {
+                    out.push_byte((acc & 0xffu64).to_u8())
+                    acc >>= 8u64
+                    nbits -= 8u64
+                }
+            }
+            i += take
+        }
+    }
+    out
+}
+
+/// Encode signed integers as `DELTA_BINARY_PACKED` (block_size = 128, miniblocks = 4, 32 vals/miniblock).
+@overflow(wrap)
+priv fn pq_test_encode_delta_binary_packed(vals: [i64], is_i32: bool) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    pq_test_push_uvarint(mut out, 128u64)
+    pq_test_push_uvarint(mut out, 4u64)
+    pq_test_push_uvarint(mut out, vals.len())
+    if vals.is_empty() {
+        pq_test_push_uvarint(mut out, 0u64)
+        return out
+    }
+    let first: i64 = if is_i32 { vals[0].to_i32().to_i64() } else { vals[0] }
+    pq_test_push_uvarint(mut out, pq_test_zigzag_i64(first))
+    let idx: u64 = 1u64
+    let prev: i64 = first
+    while idx < vals.len() {
+        let block_take: u64 = std.num.min(128u64, vals.len() - idx)
+        let deltas: Vec<i64> = Vec.with_capacity(block_take)
+        let min_d: i64 = 0i64
+        for k in 0u64..block_take {
+            let cur: i64 = if is_i32 { vals[idx + k].to_i32().to_i64() } else { vals[idx + k] }
+            let d: i64 = if is_i32 { (cur.to_i32() - prev.to_i32()).to_i64() } else { cur - prev }
+            if k == 0u64 || d < min_d { min_d = d }
+            deltas.push(d)
+            prev = cur
+        }
+        pq_test_push_uvarint(mut out, pq_test_zigzag_i64(min_d))
+        let bws: [u8; 4] = [0u8; 4]
+        for m in 0u64..4u64 {
+            let ms: u64 = m * 32u64
+            if ms >= block_take {
+                bws[m] = 0u8
+                continue
+            }
+            let me: u64 = std.num.min(ms + 32u64, block_take)
+            let max_u: u64 = 0u64
+            for k in ms..me {
+                let rel: u64 = if is_i32 {
+                    (deltas[k].to_i32() - min_d.to_i32()).to_u32().to_u64()
+                } else {
+                    (deltas[k] - min_d).to_u64()
+                }
+                if rel > max_u { max_u = rel }
+            }
+            let bw: u8 = if max_u == 0u64 { 0u8 } else { (64u64 - max_u.leading_zeros()).to_u8() }
+            bws[m] = bw
+        }
+        out.push_bytes(bws)
+        for m in 0u64..4u64 {
+            let ms: u64 = m * 32u64
+            if ms >= block_take { break }
+            let bw: u64 = bws[m].to_u64()
+            if bw == 0u64 { continue }
+            let mini_bytes: u64 = 4u64 * bw
+            let base: u64 = out.len()
+            out.resize(base + mini_bytes, 0u8)
+            let dst: [u8] = out.slice_mut(base, base + mini_bytes)
+            let bit_pos: u64 = 0u64
+            for k in 0u64..32u64 {
+                let rel: u64 = if ms + k < block_take {
+                    if is_i32 {
+                        (deltas[ms + k].to_i32() - min_d.to_i32()).to_u32().to_u64()
+                    } else {
+                        (deltas[ms + k] - min_d).to_u64()
+                    }
+                } else {
+                    0u64
+                }
+                for b in 0u64..bw {
+                    if ((rel >> b) & 1u64) != 0u64 {
+                        let bp: u64 = bit_pos + b
+                        dst[bp >> 3u64] = dst[bp >> 3u64] | (1u8 << (bp & 7u64).to_u8())
+                    }
+                }
+                bit_pos += bw
+            }
+        }
+        idx += block_take
+    }
+    out
+}
+
+/// Encode byte slices as `DELTA_LENGTH_BYTE_ARRAY`.
+priv fn pq_test_encode_delta_length_bytes(items: [Vec<u8>]) -> std.bytes.Bytes {
+    let lens: Vec<i64> = Vec.with_capacity(items.len())
+    for i in 0u64..items.len() { lens.push(items[i].len().to_i64()) }
+    let out: std.bytes.Bytes = pq_test_encode_delta_binary_packed(lens.view_of(), true)
+    for i in 0u64..items.len() { out.push_bytes(items[i].view_of()) }
+    out
+}
+
+/// Build a complete single-row-group Parquet file with optional `ARROW:schema` metadata.
+priv fn pq_test_build_file(
+    cols: [pq_test_ColSpec],
+    num_rows: i64,
+    arrow_schema_hint: Option<arrow.Schema>,
+) -> std.bytes.Bytes fails { arrow.Error } {
+    let f: std.bytes.Bytes = std.bytes.Bytes.new()
+    f.push_str("PAR1")
+    let chunk_starts: Vec<i64> = Vec.with_capacity(cols.len())
+    for i in 0u64..cols.len() {
+        chunk_starts.push(f.len().to_i64())
+        f.push_bytes(cols[i].chunk_bytes.view_of())
+    }
+    let footer_start: u64 = f.len()
+    let flid: i16 = 0i16
+    // 1: version = 2
+    pq_test_field_hdr(mut f, 1i16, mut flid, 5u8)
+    pq_test_push_uvarint(mut f, pq_test_zigzag_i64(2i64))
+    // 2: schema
+    pq_test_field_hdr(mut f, 2i16, mut flid, 9u8)
+    pq_test_list_hdr(mut f, 12u8, cols.len() + 1u64)
+    // root element
+    let rlid: i16 = 0i16
+    pq_test_field_hdr(mut f, 4i16, mut rlid, 8u8)
+    pq_test_str(mut f, "root")
+    pq_test_field_hdr(mut f, 5i16, mut rlid, 5u8)
+    pq_test_push_uvarint(mut f, pq_test_zigzag_i64(cols.len().to_i64()))
+    f.push_byte(0u8)
+    for i in 0u64..cols.len() {
+        let slid: i16 = 0i16
+        pq_test_field_hdr(mut f, 1i16, mut slid, 5u8)
+        pq_test_push_uvarint(mut f, pq_test_zigzag_i64(cols[i].phys_type.to_i64()))
+        if cols[i].type_len is .Some(tl) {
+            pq_test_field_hdr(mut f, 2i16, mut slid, 5u8)
+            pq_test_push_uvarint(mut f, pq_test_zigzag_i64(tl.to_i64()))
+        }
+        pq_test_field_hdr(mut f, 3i16, mut slid, 5u8)
+        pq_test_push_uvarint(mut f, pq_test_zigzag_i64(if cols[i].optional { 1i64 } else { 0i64 }))
+        pq_test_field_hdr(mut f, 4i16, mut slid, 8u8)
+        pq_test_str(mut f, cols[i].name)
+        if cols[i].converted is .Some(ct) {
+            pq_test_field_hdr(mut f, 6i16, mut slid, 5u8)
+            pq_test_push_uvarint(mut f, pq_test_zigzag_i64(ct.to_i64()))
+        }
+        if cols[i].scale is .Some(sc) {
+            pq_test_field_hdr(mut f, 7i16, mut slid, 5u8)
+            pq_test_push_uvarint(mut f, pq_test_zigzag_i64(sc.to_i64()))
+        }
+        if cols[i].precision is .Some(pr) {
+            pq_test_field_hdr(mut f, 8i16, mut slid, 5u8)
+            pq_test_push_uvarint(mut f, pq_test_zigzag_i64(pr.to_i64()))
+        }
+        f.push_byte(0u8)
+    }
+    // 3: num_rows
+    pq_test_field_hdr(mut f, 3i16, mut flid, 6u8)
+    pq_test_push_uvarint(mut f, pq_test_zigzag_i64(num_rows))
+    // 4: row_groups (1 row group)
+    pq_test_field_hdr(mut f, 4i16, mut flid, 9u8)
+    pq_test_list_hdr(mut f, 12u8, 1u64)
+    let rglid: i16 = 0i16
+    pq_test_field_hdr(mut f, 1i16, mut rglid, 9u8)
+    pq_test_list_hdr(mut f, 12u8, cols.len())
+    for i in 0u64..cols.len() {
+        let cclid: i16 = 0i16
+        pq_test_field_hdr(mut f, 2i16, mut cclid, 6u8)
+        pq_test_push_uvarint(mut f, pq_test_zigzag_i64(chunk_starts[i]))
+        pq_test_field_hdr(mut f, 3i16, mut cclid, 12u8)
+        let cmlid: i16 = 0i16
+        pq_test_field_hdr(mut f, 1i16, mut cmlid, 5u8)
+        pq_test_push_uvarint(mut f, pq_test_zigzag_i64(cols[i].phys_type.to_i64()))
+        pq_test_field_hdr(mut f, 2i16, mut cmlid, 9u8)
+        pq_test_list_hdr(mut f, 5u8, 1u64)
+        pq_test_push_uvarint(mut f, pq_test_zigzag_i64(0i64))
+        pq_test_field_hdr(mut f, 3i16, mut cmlid, 9u8)
+        pq_test_list_hdr(mut f, 8u8, 1u64)
+        pq_test_str(mut f, cols[i].name)
+        pq_test_field_hdr(mut f, 4i16, mut cmlid, 5u8)
+        pq_test_push_uvarint(mut f, pq_test_zigzag_i64(cols[i].codec.to_i64()))
+        pq_test_field_hdr(mut f, 5i16, mut cmlid, 6u8)
+        pq_test_push_uvarint(mut f, pq_test_zigzag_i64(num_rows))
+        pq_test_field_hdr(mut f, 6i16, mut cmlid, 6u8)
+        pq_test_push_uvarint(mut f, pq_test_zigzag_i64(cols[i].chunk_bytes.len().to_i64()))
+        pq_test_field_hdr(mut f, 7i16, mut cmlid, 6u8)
+        pq_test_push_uvarint(mut f, pq_test_zigzag_i64(cols[i].chunk_bytes.len().to_i64()))
+        pq_test_field_hdr(mut f, 9i16, mut cmlid, 6u8)
+        pq_test_push_uvarint(mut f, pq_test_zigzag_i64(chunk_starts[i] + cols[i].data_rel_off.to_i64()))
+        if cols[i].dict_rel_off is .Some(doff) {
+            pq_test_field_hdr(mut f, 11i16, mut cmlid, 6u8)
+            pq_test_push_uvarint(mut f, pq_test_zigzag_i64(chunk_starts[i] + doff.to_i64()))
+        }
+        f.push_byte(0u8)
+        f.push_byte(0u8)
+    }
+    pq_test_field_hdr(mut f, 2i16, mut rglid, 6u8)
+    pq_test_push_uvarint(mut f, pq_test_zigzag_i64(0i64))
+    pq_test_field_hdr(mut f, 3i16, mut rglid, 6u8)
+    pq_test_push_uvarint(mut f, pq_test_zigzag_i64(num_rows))
+    f.push_byte(0u8)
+    // 5: optional key_value_metadata with ARROW:schema
+    if arrow_schema_hint is .Some(hint_schema) {
+        let ipc: std.bytes.Bytes = arrow.write_stream(hint_schema, [])?
+        // Strip the trailing 8-byte EOS marker (0xFFFFFFFF 0x00000000) to get exact schema message.
+        let msg_bytes: [u8] = ipc.view_range(0u64, ipc.len() - 8u64)
+        let b64: str = std.enc.base64_str(msg_bytes, .Standard)
+        pq_test_field_hdr(mut f, 5i16, mut flid, 9u8)
+        pq_test_list_hdr(mut f, 12u8, 1u64)
+        let kvlid: i16 = 0i16
+        pq_test_field_hdr(mut f, 1i16, mut kvlid, 8u8)
+        pq_test_str(mut f, "ARROW:schema")
+        pq_test_field_hdr(mut f, 2i16, mut kvlid, 8u8)
+        pq_test_str(mut f, b64)
+        f.push_byte(0u8)
+    }
+    f.push_byte(0u8)
+    let footer_len: u32 = (f.len() - footer_start).to_u32()
+    f.push_u32_le(footer_len)
+    f.push_str("PAR1")
+    f
+}
+
+priv fn pq_test_bytes_to_vec(b: std.bytes.Bytes) -> Vec<u8> {
+    let v: Vec<u8> = Vec.with_capacity_u8(b.len())
+    v.push_bytes(b.view_of())
+    v
+}
+
+// ---------------------------------------------------------------------------
+// Unit Tests
+// ---------------------------------------------------------------------------
+
+test "parquet_arrow_field and parquet_arrow_schema map all flat physical and logical types" {
+    let empty: Vec<u8> = []
+    let cols: Vec<pq_test_ColSpec> = [
+        pq_test_ColSpec { name: "b", phys_type: 0i32, optional: false, chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "i8", phys_type: 1i32, converted: .Some(15i32), chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "i16", phys_type: 1i32, converted: .Some(16i32), chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "i32", phys_type: 1i32, chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "u8", phys_type: 1i32, converted: .Some(11i32), chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "u16", phys_type: 1i32, converted: .Some(12i32), chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "u32", phys_type: 1i32, converted: .Some(13i32), chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "d32", phys_type: 1i32, converted: .Some(6i32), chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "t32", phys_type: 1i32, converted: .Some(7i32), chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "i64", phys_type: 2i32, optional: false, chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "u64", phys_type: 2i32, converted: .Some(14i32), chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "t64", phys_type: 2i32, converted: .Some(8i32), chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "ts_ms", phys_type: 2i32, converted: .Some(9i32), chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "ts_us", phys_type: 2i32, converted: .Some(10i32), chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "f32", phys_type: 4i32, chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "f64", phys_type: 5i32, optional: false, chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "s", phys_type: 6i32, converted: .Some(0i32), chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "bin", phys_type: 6i32, chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "fsb", phys_type: 7i32, type_len: .Some(5i32), chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "dec", phys_type: 7i32, type_len: .Some(16i32), converted: .Some(5i32), scale: .Some(4i32), precision: .Some(38i32), chunk_bytes: empty.clone() },
+    ]
+    let file: std.bytes.Bytes = pq_test_build_file(cols.view_of(), 0i64, .None)?
+    let meta: parquet.FileMetaData = parquet.read_metadata_slice(file.view_of())?
+
+    assert parquet_arrow_field(meta, 0u64)? == arrow.Field.new("b", .Boolean, false)
+    assert parquet_arrow_field(meta, 1u64)?.data_type == .Int8
+    assert parquet_arrow_field(meta, 2u64)?.data_type == .Int16
+    assert parquet_arrow_field(meta, 3u64)?.data_type == .Int32
+    assert parquet_arrow_field(meta, 4u64)?.data_type == .UInt8
+    assert parquet_arrow_field(meta, 5u64)?.data_type == .UInt16
+    assert parquet_arrow_field(meta, 6u64)?.data_type == .UInt32
+    assert parquet_arrow_field(meta, 7u64)?.data_type == .Date32
+    assert parquet_arrow_field(meta, 8u64)?.data_type == .Time32 { unit: .Millisecond }
+    assert parquet_arrow_field(meta, 9u64)? == arrow.Field.new("i64", .Int64, false)
+    assert parquet_arrow_field(meta, 10u64)?.data_type == .UInt64
+    assert parquet_arrow_field(meta, 11u64)?.data_type == .Time64 { unit: .Microsecond }
+    assert parquet_arrow_field(meta, 12u64)?.data_type == .Timestamp { unit: .Millisecond, timezone: .Some("UTC") }
+    assert parquet_arrow_field(meta, 13u64)?.data_type == .Timestamp { unit: .Microsecond, timezone: .Some("UTC") }
+    assert parquet_arrow_field(meta, 14u64)?.data_type == .Float32
+    assert parquet_arrow_field(meta, 15u64)? == arrow.Field.new("f64", .Float64, false)
+    assert parquet_arrow_field(meta, 16u64)?.data_type == .Utf8
+    assert parquet_arrow_field(meta, 17u64)?.data_type == .Binary
+    assert parquet_arrow_field(meta, 18u64)?.data_type == .FixedSizeBinary { byte_width: 5i32 }
+    assert parquet_arrow_field(meta, 19u64)?.data_type == .Decimal128 { precision: 38u8, scale: 4i8 }
+
+    // Reordered and empty projections.
+    let proj_schema: arrow.Schema = parquet_arrow_schema(meta, [19u64, 16u64, 0u64])?
+    assert proj_schema.num_fields() == 3u64
+    assert proj_schema.fields[0].name == "dec"
+    assert proj_schema.fields[1].name == "s"
+    assert proj_schema.fields[2].name == "b"
+    assert parquet_arrow_schema(meta, [])?.num_fields() == 0u64
+    assert (try parquet_arrow_field(meta, 20u64)).is_err()
+
+    // Empty row group reads cleanly with exact schema and 0 rows.
+    let empty_batch: arrow.RecordBatch = read_arrow_batch(file.view_of(), meta, 0u64, [0u64, 16u64, 19u64])?
+    assert empty_batch.num_rows() == 0u64 && empty_batch.num_columns() == 3u64
+}
+
+test "embedded ARROW:schema hints refine Time32 Second, Time64 Nanosecond, and local Timestamp" {
+    let empty: Vec<u8> = []
+    let cols: Vec<pq_test_ColSpec> = [
+        pq_test_ColSpec { name: "t32s", phys_type: 1i32, chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "t64ns", phys_type: 2i32, chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "ts_local", phys_type: 2i32, converted: .Some(10i32), chunk_bytes: empty.clone() },
+        pq_test_ColSpec { name: "ts_ny", phys_type: 2i32, chunk_bytes: empty.clone() },
+    ]
+    let hint: arrow.Schema = arrow.Schema.new([
+        arrow.Field.new("t32s", .Time32 { unit: .Second }, true),
+        arrow.Field.new("t64ns", .Time64 { unit: .Nanosecond }, true),
+        arrow.Field.new("ts_local", .Timestamp { unit: .Microsecond, timezone: .None }, true),
+        arrow.Field.new("ts_ny", .Timestamp { unit: .Nanosecond, timezone: .Some("America/New_York") }, true),
+    ])
+    let file: std.bytes.Bytes = pq_test_build_file(cols.view_of(), 0i64, .Some(hint))?
+    let meta: parquet.FileMetaData = parquet.read_metadata_slice(file.view_of())?
+    let schema: arrow.Schema = parquet_arrow_schema(meta, [0u64, 1u64, 2u64, 3u64])?
+    assert schema.fields[0].data_type == .Time32 { unit: .Second }
+    assert schema.fields[1].data_type == .Time64 { unit: .Nanosecond }
+    assert schema.fields[2].data_type == .Timestamp { unit: .Microsecond, timezone: .None }
+    assert schema.fields[3].data_type == .Timestamp { unit: .Nanosecond, timezone: .Some("America/New_York") }
+}
+
+test "multi-codec V1 and V2 pages decode all physical types, RLE bools, deltas, dictionaries, and decimals" {
+    // 5 rows across UNCOMPRESSED (0), SNAPPY (1), GZIP (2), ZSTD (6).
+    let valid5: [bool; 5] = [true, false, true, true, false]
+    let def_rle: std.bytes.Bytes = pq_test_encode_rle_bits(valid5)
+
+    // col 0: BOOLEAN (RLE encoded, V2, ZSTD, nullable) -> [true, NULL, false, true, NULL]
+    let c0_chunk: std.bytes.Bytes = std.bytes.Bytes.new()
+    let b_rle_raw: std.bytes.Bytes = pq_test_encode_rle_bits([true, false, true])
+    let b_val_v2: std.bytes.Bytes = std.bytes.Bytes.new()
+    b_val_v2.push_u32_le(b_rle_raw.len().to_u32())
+    b_val_v2.push_bytes(b_rle_raw.view_of())
+    pq_test_push_index_page(mut c0_chunk, [0xaa, 0xbb, 0xcc]) // IndexPage skipped!
+    pq_test_push_v2_page(mut c0_chunk, 6i32, 3i32, 5i32, 2i32, def_rle.view_of(), b_val_v2.view_of(), true)?
+
+    // col 1: BOOLEAN (PLAIN encoded, V1, GZIP, required) -> [false, true, true, false, true]
+    let c1_chunk: std.bytes.Bytes = std.bytes.Bytes.new()
+    pq_test_push_v1_page(mut c1_chunk, 2i32, 0i32, 3i32, 5i32, [0b0001_0110u8])?
+
+    // col 2: INT32 -> Int8 (DELTA_BINARY_PACKED, V2, SNAPPY, nullable, is_compressed=false!) -> [-128, NULL, 0, 127, NULL]
+    let c2_chunk: std.bytes.Bytes = std.bytes.Bytes.new()
+    let d32_vals: std.bytes.Bytes = pq_test_encode_delta_binary_packed([-128i64, 0i64, 127i64], true)
+    pq_test_push_v2_page(mut c2_chunk, 1i32, 5i32, 5i32, 2i32, def_rle.view_of(), d32_vals.view_of(), false)?
+
+    // col 3: INT64 -> UInt64 (DELTA_BINARY_PACKED, V2, ZSTD, required) -> [0, 1<<63, u64::MAX, 42, 999999999999]
+    let c3_chunk: std.bytes.Bytes = std.bytes.Bytes.new()
+    let u64_in: [i64; 5] = [0i64, std.i64.MIN, -1i64, 42i64, 999_999_999_999i64]
+    let d64_vals: std.bytes.Bytes = pq_test_encode_delta_binary_packed(u64_in, false)
+    pq_test_push_v2_page(mut c3_chunk, 6i32, 5i32, 5i32, 0i32, [], d64_vals.view_of(), true)?
+
+    // col 4: FLOAT (RLE_DICTIONARY, V1, SNAPPY, nullable) -> [-0.0, NULL, +inf, NaN, NULL]
+    let c4_chunk: std.bytes.Bytes = std.bytes.Bytes.new()
+    let f32_dict: std.bytes.Bytes = std.bytes.Bytes.new()
+    f32_dict.push_u32_le(0x8000_0000u32) // -0.0f32
+    f32_dict.push_u32_le(0x7f80_0000u32) // +inf
+    f32_dict.push_u32_le(0x7fc0_1234u32) // NaN with specific payload
+    pq_test_push_dict_page(mut c4_chunk, 1i32, 0i32, 3i32, f32_dict.view_of())?
+    let c4_data_off: u64 = c4_chunk.len()
+    let f32_body: std.bytes.Bytes = std.bytes.Bytes.new()
+    f32_body.push_u32_le(def_rle.len().to_u32())
+    f32_body.push_bytes(def_rle.view_of())
+    let f32_idx: std.bytes.Bytes = pq_test_encode_dict_indices([0u32, 1u32, 2u32], 2u64)
+    f32_body.push_bytes(f32_idx.view_of())
+    pq_test_push_v1_page(mut c4_chunk, 1i32, 8i32, 3i32, 5i32, f32_body.view_of())?
+
+    // col 5: DOUBLE (PLAIN, V1, GZIP, required) -> [-0.0, 3.141592653589793, -inf, 0.0, 1.0]
+    let c5_chunk: std.bytes.Bytes = std.bytes.Bytes.new()
+    let f64_raw: std.bytes.Bytes = std.bytes.Bytes.new()
+    f64_raw.push_u64_le(0x8000_0000_0000_0000u64) // -0.0
+    f64_raw.push_u64_le(3.141592653589793f64.to_bits())
+    f64_raw.push_u64_le(0xfff0_0000_0000_0000u64) // -inf
+    f64_raw.push_u64_le(0u64)
+    f64_raw.push_u64_le(1.0f64.to_bits())
+    pq_test_push_v1_page(mut c5_chunk, 2i32, 0i32, 3i32, 5i32, f64_raw.view_of())?
+
+    // col 6: BYTE_ARRAY -> Utf8 (DELTA_LENGTH_BYTE_ARRAY, V2, GZIP, nullable) -> ["", NULL, "café", "🚀", NULL]
+    let c6_chunk: std.bytes.Bytes = std.bytes.Bytes.new()
+    let s0: Vec<u8> = []
+    let s1: Vec<u8> = std.bytes.of_str("café")
+    let s2: Vec<u8> = std.bytes.of_str("🚀")
+    let dlba_raw: std.bytes.Bytes = pq_test_encode_delta_length_bytes([move s0, move s1, move s2])
+    pq_test_push_v2_page(mut c6_chunk, 2i32, 6i32, 5i32, 2i32, def_rle.view_of(), dlba_raw.view_of(), true)?
+
+    // col 7: BYTE_ARRAY -> Binary (PLAIN_DICTIONARY, V1, UNCOMPRESSED, required) -> non-UTF8 bytes
+    let c7_chunk: std.bytes.Bytes = std.bytes.Bytes.new()
+    let b_dict: std.bytes.Bytes = std.bytes.Bytes.new()
+    b_dict.push_u32_le(3u32); b_dict.push_bytes([0xffu8, 0x00u8, 0x80u8])
+    b_dict.push_u32_le(2u32); b_dict.push_bytes([0xdeu8, 0xadu8])
+    pq_test_push_dict_page(mut c7_chunk, 0i32, 2i32, 2i32, b_dict.view_of())?
+    let c7_data_off: u64 = c7_chunk.len()
+    let b_idx: std.bytes.Bytes = pq_test_encode_dict_indices([0u32, 1u32, 0u32, 0u32, 1u32], 1u64)
+    pq_test_push_v1_page(mut c7_chunk, 0i32, 2i32, 3i32, 5i32, b_idx.view_of())?
+
+    // col 8: FIXED_LEN_BYTE_ARRAY(4) -> Decimal128(9, 2) (PLAIN, V2, ZSTD, nullable) -> [+1, NULL, -1, -256, NULL]
+    let c8_chunk: std.bytes.Bytes = std.bytes.Bytes.new()
+    let dec_raw: std.bytes.Bytes = std.bytes.Bytes.new()
+    dec_raw.push_bytes([0x00u8, 0x00u8, 0x00u8, 0x01u8]) // +1
+    dec_raw.push_bytes([0xffu8, 0xffu8, 0xffu8, 0xffu8]) // -1
+    dec_raw.push_bytes([0xffu8, 0xffu8, 0xffu8, 0x00u8]) // -256
+    pq_test_push_v2_page(mut c8_chunk, 6i32, 0i32, 5i32, 2i32, def_rle.view_of(), dec_raw.view_of(), true)?
+
+    // col 9: FIXED_LEN_BYTE_ARRAY(3) -> FixedSizeBinary(3) (RLE_DICTIONARY, V2, SNAPPY, required)
+    let c9_chunk: std.bytes.Bytes = std.bytes.Bytes.new()
+    pq_test_push_dict_page(mut c9_chunk, 1i32, 0i32, 2i32, [1u8, 2u8, 3u8, 9u8, 8u8, 7u8])?
+    let c9_data_off: u64 = c9_chunk.len()
+    let f_idx: std.bytes.Bytes = pq_test_encode_dict_indices([1u32, 0u32, 1u32, 0u32, 0u32], 1u64)
+    pq_test_push_v2_page(mut c9_chunk, 1i32, 8i32, 5i32, 0i32, [], f_idx.view_of(), true)?
+
+    let cols: Vec<pq_test_ColSpec> = [
+        pq_test_ColSpec { name: "b_rle", phys_type: 0i32, optional: true, codec: 6i32, chunk_bytes: pq_test_bytes_to_vec(c0_chunk) },
+        pq_test_ColSpec { name: "b_plain", phys_type: 0i32, optional: false, codec: 2i32, chunk_bytes: pq_test_bytes_to_vec(c1_chunk) },
+        pq_test_ColSpec { name: "i8_d", phys_type: 1i32, optional: true, converted: .Some(15i32), codec: 1i32, chunk_bytes: pq_test_bytes_to_vec(c2_chunk) },
+        pq_test_ColSpec { name: "u64_d", phys_type: 2i32, optional: false, converted: .Some(14i32), codec: 6i32, chunk_bytes: pq_test_bytes_to_vec(c3_chunk) },
+        pq_test_ColSpec { name: "f32_dict", phys_type: 4i32, optional: true, codec: 1i32, chunk_bytes: pq_test_bytes_to_vec(c4_chunk), dict_rel_off: .Some(0u64), data_rel_off: c4_data_off },
+        pq_test_ColSpec { name: "f64_p", phys_type: 5i32, optional: false, codec: 2i32, chunk_bytes: pq_test_bytes_to_vec(c5_chunk) },
+        pq_test_ColSpec { name: "utf8_dl", phys_type: 6i32, optional: true, converted: .Some(0i32), codec: 2i32, chunk_bytes: pq_test_bytes_to_vec(c6_chunk) },
+        pq_test_ColSpec { name: "bin_d", phys_type: 6i32, optional: false, codec: 0i32, chunk_bytes: pq_test_bytes_to_vec(c7_chunk), dict_rel_off: .Some(0u64), data_rel_off: c7_data_off },
+        pq_test_ColSpec { name: "dec_flba", phys_type: 7i32, type_len: .Some(4i32), optional: true, converted: .Some(5i32), scale: .Some(2i32), precision: .Some(9i32), codec: 6i32, chunk_bytes: pq_test_bytes_to_vec(c8_chunk) },
+        pq_test_ColSpec { name: "fsb_d", phys_type: 7i32, type_len: .Some(3i32), optional: false, codec: 1i32, chunk_bytes: pq_test_bytes_to_vec(c9_chunk), dict_rel_off: .Some(0u64), data_rel_off: c9_data_off },
+    ]
+    let file: std.bytes.Bytes = pq_test_build_file(cols.view_of(), 5i64, .None)?
+    let meta: parquet.FileMetaData = parquet.read_metadata_slice(file.view_of())?
+    let batch: arrow.RecordBatch = read_arrow_batch(file.view_of(), meta, 0u64, [0u64, 1u64, 2u64, 3u64, 4u64, 5u64, 6u64, 7u64, 8u64, 9u64])?
+    assert batch.num_rows() == 5u64 && batch.num_columns() == 10u64
+
+    // Check col 0: RLE bool
+    let .Boolean(b0) = batch.column(0u64) else { assert false; return }
+    assert b0.get(0u64) == .Some(true) && b0.get(1u64) == .None && b0.get(2u64) == .Some(false) && b0.get(3u64) == .Some(true) && b0.get(4u64) == .None
+
+    // Check col 1: PLAIN bool
+    let .Boolean(b1) = batch.column(1u64) else { assert false; return }
+    assert !b1.value(0u64) && b1.value(1u64) && b1.value(2u64) && !b1.value(3u64) && b1.value(4u64)
+
+    // Check col 2: Int8 from DELTA_BINARY_PACKED V2 uncompressed page in SNAPPY column
+    let .Primitive(p2) = batch.column(2u64) else { assert false; return }
+    assert p2.i8_at(0u64) == -128i8 && !p2.is_valid(1u64) && p2.i8_at(2u64) == 0i8 && p2.i8_at(3u64) == 127i8 && !p2.is_valid(4u64)
+
+    // Check col 3: UInt64 from DELTA_BINARY_PACKED
+    let .Primitive(p3) = batch.column(3u64) else { assert false; return }
+    assert p3.u64_at(0u64) == 0u64 && p3.u64_at(1u64) == (1u64 << 63u64) && p3.u64_at(2u64) == std.u64.MAX && p3.u64_at(3u64) == 42u64 && p3.u64_at(4u64) == 999_999_999_999u64
+
+    // Check col 4: Float32 dict with exact -0.0, +inf, NaN payload bits
+    let .Primitive(p4) = batch.column(4u64) else { assert false; return }
+    assert p4.f32_at(0u64).to_bits() == 0x8000_0000u32 && !p4.is_valid(1u64)
+    assert p4.f32_at(2u64).to_bits() == 0x7f80_0000u32 && p4.f32_at(3u64).to_bits() == 0x7fc0_1234u32
+
+    // Check col 5: Float64 plain
+    let .Primitive(p5) = batch.column(5u64) else { assert false; return }
+    assert p5.f64_at(0u64).to_bits() == 0x8000_0000_0000_0000u64 && p5.f64_at(1u64) == 3.141592653589793f64
+
+    // Check col 6: Utf8 DELTA_LENGTH_BYTE_ARRAY
+    let .Binary(s6) = batch.column(6u64) else { assert false; return }
+    assert s6.get_str(0u64)? == .Some("") && s6.get_str(1u64)? == .None
+    assert s6.get_str(2u64)? == .Some("café") && s6.get_str(3u64)? == .Some("🚀") && s6.get_str(4u64)? == .None
+
+    // Check col 7: Binary PLAIN_DICTIONARY
+    let .Binary(b7) = batch.column(7u64) else { assert false; return }
+    assert b7.bytes_at(0u64).eq([0xffu8, 0x00u8, 0x80u8]) && b7.bytes_at(1u64).eq([0xdeu8, 0xadu8])
+
+    // Check col 8: Decimal128 big-endian sign extension
+    let .Primitive(p8) = batch.column(8u64) else { assert false; return }
+    assert p8.decimal128_at(0u64) == (1u64, 0i64) && !p8.is_valid(1u64)
+    assert p8.decimal128_at(2u64) == (std.u64.MAX, -1i64)
+    assert p8.decimal128_at(3u64) == ((-256i64).to_u64(), -1i64)
+
+    // Check col 9: FixedSizeBinary(3) dictionary
+    let .FixedSizeBinary(f9) = batch.column(9u64) else { assert false; return }
+    assert f9.bytes_at(0u64).eq([9u8, 8u8, 7u8]) && f9.bytes_at(1u64).eq([1u8, 2u8, 3u8])
+}
+
+test "RowSelection skips unselected pages without decompressing and preserves empty projection row count" {
+    // Build a 3-page SNAPPY INT32 column (3 + 3 + 3 = 9 rows) where page 1 has deliberately
+    // corrupt Snappy bytes. Selecting only rows from page 0 and page 2 MUST succeed!
+    let chunk: std.bytes.Bytes = std.bytes.Bytes.new()
+    let p0: std.bytes.Bytes = std.bytes.Bytes.new()
+    p0.push_u32_le(10u32); p0.push_u32_le(20u32); p0.push_u32_le(30u32)
+    pq_test_push_v1_page(mut chunk, 1i32, 0i32, 3i32, 3i32, p0.view_of())?
+
+    // Corrupt Snappy page 1 (valid header, bogus Snappy body)
+    let lid: i16 = 0i16
+    pq_test_field_hdr(mut chunk, 1i16, mut lid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(0i64))
+    pq_test_field_hdr(mut chunk, 2i16, mut lid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(12i64))
+    pq_test_field_hdr(mut chunk, 3i16, mut lid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(4i64))
+    pq_test_field_hdr(mut chunk, 5i16, mut lid, 12u8)
+    let dlid: i16 = 0i16
+    pq_test_field_hdr(mut chunk, 1i16, mut dlid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(3i64))
+    pq_test_field_hdr(mut chunk, 2i16, mut dlid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(0i64))
+    pq_test_field_hdr(mut chunk, 3i16, mut dlid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(3i64))
+    pq_test_field_hdr(mut chunk, 4i16, mut dlid, 5u8)
+    pq_test_push_uvarint(mut chunk, pq_test_zigzag_i64(3i64))
+    chunk.push_byte(0u8); chunk.push_byte(0u8)
+    chunk.push_bytes([0xffu8, 0xffu8, 0xffu8, 0xffu8])
+
+    let p2: std.bytes.Bytes = std.bytes.Bytes.new()
+    p2.push_u32_le(70u32); p2.push_u32_le(80u32); p2.push_u32_le(90u32)
+    pq_test_push_v1_page(mut chunk, 1i32, 0i32, 3i32, 3i32, p2.view_of())?
+
+    let cols: Vec<pq_test_ColSpec> = [
+        pq_test_ColSpec { name: "x", phys_type: 1i32, optional: false, codec: 1i32, chunk_bytes: pq_test_bytes_to_vec(chunk) },
+    ]
+    let file: std.bytes.Bytes = pq_test_build_file(cols.view_of(), 9i64, .None)?
+    let meta: parquet.FileMetaData = parquet.read_metadata_slice(file.view_of())?
+
+    // Full read hits corrupt page 1 and fails with InvalidSnappy.
+    let hit_corrupt: bool = try { let _ = read_arrow_column(file.view_of(), meta, 0u64, 0u64)?; false } catch {
+        parquet.Error.InvalidSnappy => true
+        _ => ?
+    }
+    assert hit_corrupt
+
+    // Selecting rows [0, 2, 7] skips page 1 completely without decompressing!
+    let sel: RowSelection = RowSelection.from_mask([true, false, true, false, false, false, false, true, false])
+    let batch: arrow.RecordBatch = read_arrow_batch_selected(file.view_of(), meta, 0u64, [0u64], .Some(sel.clone()))?
+    assert batch.num_rows() == 3u64
+    let .Primitive(px) = batch.column(0u64) else { assert false; return }
+    assert px.i32_at(0u64) == 10i32 && px.i32_at(1u64) == 30i32 && px.i32_at(2u64) == 80i32
+
+    // Short selection via limit (total_row_count < rg_rows) also skips page 1 and page 2.
+    let short_sel: RowSelection = sel.limit(2u64)
+    assert short_sel.total_row_count() == 3u64
+    let b_short: arrow.RecordBatch = read_arrow_batch_selected(file.view_of(), meta, 0u64, [0u64], .Some(short_sel))?
+    assert b_short.num_rows() == 2u64
+
+    // Empty projection preserves explicit row count for None, Some(sel), and all-skipped selections.
+    assert read_arrow_batch_selected(file.view_of(), meta, 0u64, [], .None)?.num_rows() == 9u64
+    assert read_arrow_batch_selected(file.view_of(), meta, 0u64, [], .Some(sel))?.num_rows() == 3u64
+    let none_sel: RowSelection = RowSelection.from_mask([false, false, false, false, false, false, false, false, false])
+    assert read_arrow_batch_selected(file.view_of(), meta, 0u64, [], .Some(none_sel.clone()))?.num_rows() == 0u64
+    assert read_arrow_batch_selected(file.view_of(), meta, 0u64, [0u64], .Some(none_sel))?.num_rows() == 0u64
+
+    // Selection longer than row group fails cleanly.
+    let too_long: RowSelection = RowSelection.from_mask([true, true, true, true, true, true, true, true, true, true])
+    let bad_sel: bool = try { let _ = read_arrow_batch_selected(file.view_of(), meta, 0u64, [0u64], .Some(too_long))?; false } catch {
+        parquet.Error.InvalidQuery { .. } => true
+        _ => ?
+    }
+    assert bad_sel
+}
+
+test "multi-page dictionary fallback, single-entry bit_width=0 dict, and empty dict on all-null page" {
+    // col 0: INT64 with dictionary [100, -50], page 0 uses RLE_DICTIONARY, page 1 falls back to PLAIN
+    let c0: std.bytes.Bytes = std.bytes.Bytes.new()
+    let d0: std.bytes.Bytes = std.bytes.Bytes.new()
+    d0.push_u64_le(100u64); d0.push_u64_le((-50i64).to_u64())
+    pq_test_push_dict_page(mut c0, 0i32, 0i32, 2i32, d0.view_of())?
+    let c0_doff: u64 = c0.len()
+    let idx0: std.bytes.Bytes = pq_test_encode_dict_indices([0u32, 1u32, 0u32], 1u64)
+    pq_test_push_v1_page(mut c0, 0i32, 8i32, 3i32, 3i32, idx0.view_of())?
+    let pl1: std.bytes.Bytes = std.bytes.Bytes.new()
+    pl1.push_u64_le(999u64); pl1.push_u64_le(std.i64.MIN.to_u64())
+    pq_test_push_v1_page(mut c0, 0i32, 0i32, 3i32, 2i32, pl1.view_of())?
+
+    // col 1: Utf8 with 1-entry dict ["solo"] and bit_width=0
+    let c1: std.bytes.Bytes = std.bytes.Bytes.new()
+    let d1: std.bytes.Bytes = std.bytes.Bytes.new()
+    d1.push_u32_le(4u32); d1.push_str("solo")
+    pq_test_push_dict_page(mut c1, 0i32, 0i32, 1i32, d1.view_of())?
+    let c1_doff: u64 = c1.len()
+    pq_test_push_v2_page(mut c1, 0i32, 8i32, 5i32, 0i32, [], [0u8], false)? // bit_width=0 empty stream!
+
+    // col 2: INT32 all-null with empty dictionary (dict_count = 0)
+    let c2: std.bytes.Bytes = std.bytes.Bytes.new()
+    pq_test_push_dict_page(mut c2, 0i32, 0i32, 0i32, [])?
+    let c2_doff: u64 = c2.len()
+    let def_null5: std.bytes.Bytes = pq_test_encode_rle_bits([false, false, false, false, false])
+    pq_test_push_v2_page(mut c2, 0i32, 8i32, 5i32, 5i32, def_null5.view_of(), [0u8], false)?
+
+    let cols: Vec<pq_test_ColSpec> = [
+        pq_test_ColSpec { name: "fb", phys_type: 2i32, optional: false, chunk_bytes: pq_test_bytes_to_vec(c0), dict_rel_off: .Some(0u64), data_rel_off: c0_doff },
+        pq_test_ColSpec { name: "bw0", phys_type: 6i32, optional: false, converted: .Some(0i32), chunk_bytes: pq_test_bytes_to_vec(c1), dict_rel_off: .Some(0u64), data_rel_off: c1_doff },
+        pq_test_ColSpec { name: "empty_d", phys_type: 1i32, optional: true, chunk_bytes: pq_test_bytes_to_vec(c2), dict_rel_off: .Some(0u64), data_rel_off: c2_doff },
+    ]
+    let file: std.bytes.Bytes = pq_test_build_file(cols.view_of(), 5i64, .None)?
+    let meta: parquet.FileMetaData = parquet.read_metadata_slice(file.view_of())?
+    let batch: arrow.RecordBatch = read_arrow_batch(file.view_of(), meta, 0u64, [0u64, 1u64, 2u64])?
+
+    let .Primitive(p0) = batch.column(0u64) else { assert false; return }
+    assert p0.i64_at(0u64) == 100i64 && p0.i64_at(1u64) == -50i64 && p0.i64_at(2u64) == 100i64
+    assert p0.i64_at(3u64) == 999i64 && p0.i64_at(4u64) == std.i64.MIN
+
+    let .Binary(s1) = batch.column(1u64) else { assert false; return }
+    for r in 0u64..5u64 { assert s1.get_str(r)? == .Some("solo") }
+
+    assert batch.column(2u64).null_count() == 5u64
+}
+
+test "bounded decompression, invalid UTF-8, corrupt codecs, and malformed inputs fail cleanly" {
+    // 1. Oversized uncompressed_page_size > parquet.MAX_PAGE_BYTES -> SizeLimit
+    let huge_hdr: std.bytes.Bytes = std.bytes.Bytes.new()
+    let lid: i16 = 0i16
+    pq_test_field_hdr(mut huge_hdr, 1i16, mut lid, 5u8)
+    pq_test_push_uvarint(mut huge_hdr, pq_test_zigzag_i64(0i64))
+    pq_test_field_hdr(mut huge_hdr, 2i16, mut lid, 5u8)
+    pq_test_push_uvarint(mut huge_hdr, pq_test_zigzag_i64((parquet.MAX_PAGE_BYTES + 1u64).to_i64()))
+    pq_test_field_hdr(mut huge_hdr, 3i16, mut lid, 5u8)
+    pq_test_push_uvarint(mut huge_hdr, pq_test_zigzag_i64(4i64))
+    pq_test_field_hdr(mut huge_hdr, 5i16, mut lid, 12u8)
+    let dlid: i16 = 0i16
+    pq_test_field_hdr(mut huge_hdr, 1i16, mut dlid, 5u8)
+    pq_test_push_uvarint(mut huge_hdr, pq_test_zigzag_i64(1i64))
+    pq_test_field_hdr(mut huge_hdr, 2i16, mut dlid, 5u8)
+    pq_test_push_uvarint(mut huge_hdr, pq_test_zigzag_i64(0i64))
+    huge_hdr.push_byte(0u8); huge_hdr.push_byte(0u8)
+    huge_hdr.push_bytes([0u8, 0u8, 0u8, 0u8])
+    let f_huge: std.bytes.Bytes = pq_test_build_file(
+        [pq_test_ColSpec { name: "x", phys_type: 1i32, optional: false, codec: 1i32, chunk_bytes: pq_test_bytes_to_vec(huge_hdr) }],
+        1i64, .None,
+    )?
+    let m_huge: parquet.FileMetaData = parquet.read_metadata_slice(f_huge.view_of())?
+    let got_size_limit: bool = try { let _ = read_arrow_column(f_huge.view_of(), m_huge, 0u64, 0u64)?; false } catch {
+        parquet.Error.SizeLimit => true
+        _ => ?
+    }
+    assert got_size_limit
+
+    // 2. Corrupt ZSTD and GZIP payloads fail with InvalidZstd / InvalidGzip
+    let bad_page: std.bytes.Bytes = std.bytes.Bytes.new()
+    let lid2: i16 = 0i16
+    pq_test_field_hdr(mut bad_page, 1i16, mut lid2, 5u8); pq_test_push_uvarint(mut bad_page, 0u64)
+    pq_test_field_hdr(mut bad_page, 2i16, mut lid2, 5u8); pq_test_push_uvarint(mut bad_page, pq_test_zigzag_i64(4i64))
+    pq_test_field_hdr(mut bad_page, 3i16, mut lid2, 5u8); pq_test_push_uvarint(mut bad_page, pq_test_zigzag_i64(6i64))
+    pq_test_field_hdr(mut bad_page, 5i16, mut lid2, 12u8)
+    let dlid2: i16 = 0i16
+    pq_test_field_hdr(mut bad_page, 1i16, mut dlid2, 5u8); pq_test_push_uvarint(mut bad_page, pq_test_zigzag_i64(1i64))
+    pq_test_field_hdr(mut bad_page, 2i16, mut dlid2, 5u8); pq_test_push_uvarint(mut bad_page, 0u64)
+    bad_page.push_byte(0u8); bad_page.push_byte(0u8)
+    bad_page.push_bytes([0xdeu8, 0xadu8, 0xbeu8, 0xefu8, 0x00u8, 0x01u8])
+
+    let f_z: std.bytes.Bytes = pq_test_build_file(
+        [pq_test_ColSpec { name: "x", phys_type: 1i32, optional: false, codec: 6i32, chunk_bytes: pq_test_bytes_to_vec(bad_page) }],
+        1i64, .None,
+    )?
+    let m_z: parquet.FileMetaData = parquet.read_metadata_slice(f_z.view_of())?
+    let got_zstd_err: bool = try { let _ = read_arrow_column(f_z.view_of(), m_z, 0u64, 0u64)?; false } catch {
+        parquet.Error.InvalidZstd => true
+        _ => ?
+    }
+    assert got_zstd_err
+
+    let f_g: std.bytes.Bytes = pq_test_build_file(
+        [pq_test_ColSpec { name: "x", phys_type: 1i32, optional: false, codec: 2i32, chunk_bytes: pq_test_bytes_to_vec(bad_page) }],
+        1i64, .None,
+    )?
+    let m_g: parquet.FileMetaData = parquet.read_metadata_slice(f_g.view_of())?
+    let got_gzip_err: bool = try { let _ = read_arrow_column(f_g.view_of(), m_g, 0u64, 0u64)?; false } catch {
+        parquet.Error.InvalidGzip => true
+        _ => ?
+    }
+    assert got_gzip_err
+
+    // 3. Unsupported codec (BROTLI = 4) fails with UnsupportedCodec
+    let f_br: std.bytes.Bytes = pq_test_build_file(
+        [pq_test_ColSpec { name: "x", phys_type: 1i32, optional: false, codec: 4i32, chunk_bytes: pq_test_bytes_to_vec(bad_page) }],
+        1i64, .None,
+    )?
+    let m_br: parquet.FileMetaData = parquet.read_metadata_slice(f_br.view_of())?
+    let got_unsup_codec: bool = try { let _ = read_arrow_column(f_br.view_of(), m_br, 0u64, 0u64)?; false } catch {
+        parquet.Error.UnsupportedCodec { code } => code == 4i32
+        _ => ?
+    }
+    assert got_unsup_codec
+
+    // 4. Invalid UTF-8 in Utf8 column fails with arrow.Error.InvalidUtf8
+    let bad_utf8: std.bytes.Bytes = std.bytes.Bytes.new()
+    let raw_u: std.bytes.Bytes = std.bytes.Bytes.new()
+    raw_u.push_u32_le(2u32); raw_u.push_bytes([0xffu8, 0xfeu8])
+    pq_test_push_v1_page(mut bad_utf8, 0i32, 0i32, 3i32, 1i32, raw_u.view_of())?
+    let f_u: std.bytes.Bytes = pq_test_build_file(
+        [pq_test_ColSpec { name: "s", phys_type: 6i32, optional: false, converted: .Some(0i32), chunk_bytes: pq_test_bytes_to_vec(bad_utf8) }],
+        1i64, .None,
+    )?
+    let m_u: parquet.FileMetaData = parquet.read_metadata_slice(f_u.view_of())?
+    let got_utf8_err: bool = try { let _ = read_arrow_column(f_u.view_of(), m_u, 0u64, 0u64)?; false } catch {
+        arrow.Error.InvalidUtf8 => true
+        _ => ?
+    }
+    assert got_utf8_err
+
+    // 5. Out-of-range dictionary code fails with InvalidDictionary
+    let bad_dict_chunk: std.bytes.Bytes = std.bytes.Bytes.new()
+    pq_test_push_dict_page(mut bad_dict_chunk, 0i32, 0i32, 1i32, [1u8, 0u8, 0u8, 0u8])?
+    let bd_doff: u64 = bad_dict_chunk.len()
+    let bad_idx: std.bytes.Bytes = pq_test_encode_dict_indices([1u32], 1u64) // code 1 >= dict len 1
+    pq_test_push_v1_page(mut bad_dict_chunk, 0i32, 8i32, 3i32, 1i32, bad_idx.view_of())?
+    let f_bd: std.bytes.Bytes = pq_test_build_file(
+        [pq_test_ColSpec { name: "d", phys_type: 1i32, optional: false, chunk_bytes: pq_test_bytes_to_vec(bad_dict_chunk), dict_rel_off: .Some(0u64), data_rel_off: bd_doff }],
+        1i64, .None,
+    )?
+    let m_bd: parquet.FileMetaData = parquet.read_metadata_slice(f_bd.view_of())?
+    let got_bad_dict: bool = try { let _ = read_arrow_column(f_bd.view_of(), m_bd, 0u64, 0u64)?; false } catch {
+        parquet.Error.InvalidDictionary => true
+        _ => ?
+    }
+    assert got_bad_dict
+
+    // 6. Invalid Decimal128 FLBA length (> 16) rejected by parquet_arrow_field
+    let f_bad_dec: std.bytes.Bytes = pq_test_build_file(
+        [pq_test_ColSpec { name: "d256", phys_type: 7i32, type_len: .Some(17i32), converted: .Some(5i32), scale: .Some(2i32), precision: .Some(38i32), chunk_bytes: [] }],
+        0i64, .None,
+    )?
+    let m_bad_dec: parquet.FileMetaData = parquet.read_metadata_slice(f_bad_dec.view_of())?
+    assert (try parquet_arrow_field(m_bad_dec, 0u64)).is_err()
+}
+
+test "DuckDB real V1 Parquet file decodes cleanly via read_arrow_batch and read_arrow_batch_selected" {
+    let file: Vec<u8> = []
+    for line in [
+        "504152311500155a155a2c15061500150615060000210000004105000000",
+        "00000000000000000000000000000000000000000000000000000000ffff",
+        "ffff040000001502192c3500180d6475636b64625f736368656d61150200",
+        "150225021801612522001606191c191c26001c1502191500191801611500",
+        "1606167c167c26083c1804040000001804ffffffff160228040400000018",
+        "04ffffffff111100191c150015001502000000167c16062608167c002828",
+        "4475636b44422076657273696f6e2076322e302e3120286275696c642038",
+        "64373831313465393029191c1c000000a000000050415231",
+    ] { let _ = file.push_hex_decoded(line)? }
+    let meta: parquet.FileMetaData = parquet.read_metadata_slice(file.view_of())?
+    let batch: arrow.RecordBatch = read_arrow_batch(file.view_of(), meta, 0u64, [0u64])?
+    assert batch.num_rows() == 3u64 && batch.schema().fields[0].data_type == .Int32
+    let .Primitive(pa) = batch.column(0u64) else { assert false; return }
+    assert pa.i32_at(0u64) == -1i32 && !pa.is_valid(1u64) && pa.i32_at(2u64) == 4i32
+
+    let sel: RowSelection = RowSelection.from_mask([false, true, true])
+    let sbatch: arrow.RecordBatch = read_arrow_batch_selected(file.view_of(), meta, 0u64, [0u64], .Some(sel))?
+    assert sbatch.num_rows() == 2u64
+    let .Primitive(pb) = sbatch.column(0u64) else { assert false; return }
+    assert !pb.is_valid(0u64) && pb.i32_at(1u64) == 4i32
+}
+
+test "seeded multi-page multi-codec multi-type decode and RowSelection match scalar reference" (seed: u64) {
+    let n: u64 = 1u64 + (std.hash.mix64(seed) % 160u64)
+    let codecs: [i32; 4] = [0i32, 1i32, 2i32, 6i32]
+    let codec_a: i32 = codecs[(std.hash.mix64(seed ^ 11u64) % 4u64)]
+    let codec_b: i32 = codecs[(std.hash.mix64(seed ^ 22u64) % 4u64)]
+    let use_v2: bool = (std.hash.mix64(seed ^ 33u64) & 1u64) != 0u64
+    let page_sz: u64 = 1u64 + (std.hash.mix64(seed ^ 44u64) % 41u64)
+
+    let valid: Vec<bool> = Vec.with_capacity(n)
+    let bool_ref: Vec<bool> = Vec.with_capacity(n)
+    let i32_ref: Vec<i32> = Vec.with_capacity(n)
+    let i64_ref: Vec<i64> = Vec.with_capacity(n)
+    let str_ref: Vec<str> = Vec.with_capacity(n)
+    let dec_ref: Vec<i64> = Vec.with_capacity(n)
+    let mask: Vec<bool> = Vec.with_capacity(n)
+
+    for i in 0u64..n {
+        let h: u64 = std.hash.mix64(seed ^ (i + 1u64) ^ 0x9e37_79b9_7f4a_7c15u64)
+        valid.push((h & 3u64) != 0u64)
+        bool_ref.push((h & 8u64) != 0u64)
+        i32_ref.push(((h >> 8u64) & 0xffff_ffffu64).to_u32().to_i32())
+        i64_ref.push(h.to_i64())
+        let tag: u64 = (h >> 4u64) % 5u64
+        let s: str = if tag == 0u64 { "" }
+            else if tag == 1u64 { "alpha" }
+            else if tag == 2u64 { "beta_$i" }
+            else if tag == 3u64 { "γδ_$i" }
+            else { "long_string_value_number_$i" }
+        str_ref.push(move s)
+        dec_ref.push(((h >> 16u64) & 0xffff_ffffu64).to_i64() - 0x8000_0000i64)
+        mask.push((std.hash.mix64(seed ^ (i + 777u64)) & 3u64) != 0u64)
+    }
+
+    // Build multi-page column chunks for:
+    // col 0: BOOLEAN (RLE on V2, PLAIN on V1, nullable)
+    // col 1: INT32 -> Int16 (DELTA_BINARY_PACKED, nullable)
+    // col 2: INT64 -> Timestamp(Microsecond, UTC) (DELTA_BINARY_PACKED, required)
+    // col 3: BYTE_ARRAY -> Utf8 (DELTA_LENGTH_BYTE_ARRAY, nullable)
+    // col 4: FIXED_LEN_BYTE_ARRAY(8) -> Decimal128(18, 3) (PLAIN, nullable)
+    let c0: std.bytes.Bytes = std.bytes.Bytes.new()
+    let c1: std.bytes.Bytes = std.bytes.Bytes.new()
+    let c2: std.bytes.Bytes = std.bytes.Bytes.new()
+    let c3: std.bytes.Bytes = std.bytes.Bytes.new()
+    let c4: std.bytes.Bytes = std.bytes.Bytes.new()
+
+    let start: u64 = 0u64
+    while start < n {
+        let end: u64 = std.num.min(start + page_sz, n)
+        let cnt: i32 = (end - start).to_i32()
+        let p_valid: Vec<bool> = []
+        let p_bools: Vec<bool> = []
+        let p_i32s: Vec<i64> = []
+        let p_i64s: Vec<i64> = []
+        let p_strs: Vec<Vec<u8>> = []
+        let p_decs: std.bytes.Bytes = std.bytes.Bytes.new()
+        let nulls: i32 = 0i32
+        for r in start..end {
+            p_valid.push(valid[r])
+            p_i64s.push(i64_ref[r])
+            if valid[r] {
+                p_bools.push(bool_ref[r])
+                p_i32s.push(i32_ref[r].to_i64())
+                p_strs.push(std.bytes.of_str(str_ref[r]))
+                // 8-byte big-endian signed two's-complement decimal
+                let dv: u64 = dec_ref[r].to_u64()
+                for b in 0u64..8u64 {
+                    p_decs.push_byte(((dv >> ((7u64 - b) * 8u64)) & 0xffu64).to_u8())
+                }
+            } else {
+                nulls += 1i32
+            }
+        }
+        let def_b: std.bytes.Bytes = pq_test_encode_rle_bits(p_valid.view_of())
+        let b_plain: std.bytes.Bytes = std.bytes.Bytes.zeroed((p_bools.len() + 7u64) / 8u64)
+        for bi in 0u64..p_bools.len() {
+            if p_bools[bi] {
+                let idx: u64 = bi >> 3u64
+                b_plain.set(idx, b_plain.byte(idx) | (1u8 << (bi & 7u64).to_u8()))
+            }
+        }
+        let d32_b: std.bytes.Bytes = pq_test_encode_delta_binary_packed(p_i32s.view_of(), true)
+        let d64_b: std.bytes.Bytes = pq_test_encode_delta_binary_packed(p_i64s.view_of(), false)
+        let dlba_b: std.bytes.Bytes = pq_test_encode_delta_length_bytes(p_strs.view_of())
+
+        if use_v2 {
+            let brle: std.bytes.Bytes = pq_test_encode_rle_bits(p_bools.view_of())
+            let bval: std.bytes.Bytes = std.bytes.Bytes.new()
+            bval.push_u32_le(brle.len().to_u32())
+            bval.push_bytes(brle.view_of())
+            pq_test_push_v2_page(mut c0, codec_a, 3i32, cnt, nulls, def_b.view_of(), bval.view_of(), true)?
+            pq_test_push_v2_page(mut c1, codec_b, 5i32, cnt, nulls, def_b.view_of(), d32_b.view_of(), true)?
+            pq_test_push_v2_page(mut c2, codec_a, 5i32, cnt, 0i32, [], d64_b.view_of(), true)?
+            pq_test_push_v2_page(mut c3, codec_b, 6i32, cnt, nulls, def_b.view_of(), dlba_b.view_of(), true)?
+            pq_test_push_v2_page(mut c4, codec_a, 0i32, cnt, nulls, def_b.view_of(), p_decs.view_of(), true)?
+        } else {
+            let v1_0: std.bytes.Bytes = std.bytes.Bytes.new()
+            v1_0.push_u32_le(def_b.len().to_u32()); v1_0.push_bytes(def_b.view_of()); v1_0.push_bytes(b_plain.view_of())
+            pq_test_push_v1_page(mut c0, codec_a, 0i32, 3i32, cnt, v1_0.view_of())?
+            let v1_1: std.bytes.Bytes = std.bytes.Bytes.new()
+            v1_1.push_u32_le(def_b.len().to_u32()); v1_1.push_bytes(def_b.view_of()); v1_1.push_bytes(d32_b.view_of())
+            pq_test_push_v1_page(mut c1, codec_b, 5i32, 3i32, cnt, v1_1.view_of())?
+            pq_test_push_v1_page(mut c2, codec_a, 5i32, 3i32, cnt, d64_b.view_of())?
+            let v1_3: std.bytes.Bytes = std.bytes.Bytes.new()
+            v1_3.push_u32_le(def_b.len().to_u32()); v1_3.push_bytes(def_b.view_of()); v1_3.push_bytes(dlba_b.view_of())
+            pq_test_push_v1_page(mut c3, codec_b, 6i32, 3i32, cnt, v1_3.view_of())?
+            let v1_4: std.bytes.Bytes = std.bytes.Bytes.new()
+            v1_4.push_u32_le(def_b.len().to_u32()); v1_4.push_bytes(def_b.view_of()); v1_4.push_bytes(p_decs.view_of())
+            pq_test_push_v1_page(mut c4, codec_a, 0i32, 3i32, cnt, v1_4.view_of())?
+        }
+        start = end
+    }
+
+    let cols: Vec<pq_test_ColSpec> = [
+        pq_test_ColSpec { name: "b", phys_type: 0i32, optional: true, codec: codec_a, chunk_bytes: pq_test_bytes_to_vec(c0) },
+        pq_test_ColSpec { name: "i16", phys_type: 1i32, optional: true, converted: .Some(16i32), codec: codec_b, chunk_bytes: pq_test_bytes_to_vec(c1) },
+        pq_test_ColSpec { name: "ts", phys_type: 2i32, optional: false, converted: .Some(10i32), codec: codec_a, chunk_bytes: pq_test_bytes_to_vec(c2) },
+        pq_test_ColSpec { name: "s", phys_type: 6i32, optional: true, converted: .Some(0i32), codec: codec_b, chunk_bytes: pq_test_bytes_to_vec(c3) },
+        pq_test_ColSpec { name: "dec", phys_type: 7i32, type_len: .Some(8i32), optional: true, converted: .Some(5i32), scale: .Some(3i32), precision: .Some(18i32), codec: codec_a, chunk_bytes: pq_test_bytes_to_vec(c4) },
+    ]
+    let file: std.bytes.Bytes = pq_test_build_file(cols.view_of(), n.to_i64(), .None)?
+    let meta: parquet.FileMetaData = parquet.read_metadata_slice(file.view_of())?
+
+    let sel_full: RowSelection = RowSelection.from_mask(mask.view_of())
+    let lim: u64 = 1u64 + (std.hash.mix64(seed ^ 55u64) % (n + 1u64))
+    let off: u64 = std.hash.mix64(seed ^ 66u64) % 5u64
+    let sel: RowSelection = sel_full.offset(off).limit(lim)
+    let expected_rows: Vec<u64> = sel.selected_indices()
+
+    let batch: arrow.RecordBatch = read_arrow_batch_selected(file.view_of(), meta, 0u64, [0u64, 1u64, 2u64, 3u64, 4u64], .Some(sel.clone()))?
+    assert batch.num_rows() == expected_rows.len()
+    assert read_arrow_batch_selected(file.view_of(), meta, 0u64, [], .Some(sel))?.num_rows() == expected_rows.len()
+
+    let .Boolean(ab) = batch.column(0u64) else { assert false; return }
+    let .Primitive(ai16) = batch.column(1u64) else { assert false; return }
+    let .Primitive(ats) = batch.column(2u64) else { assert false; return }
+    let .Binary(as3) = batch.column(3u64) else { assert false; return }
+    let .Primitive(adec) = batch.column(4u64) else { assert false; return }
+
+    for k in 0u64..expected_rows.len() {
+        let r: u64 = expected_rows[k]
+        assert ats.i64_at(k) == i64_ref[r]
+        if valid[r] {
+            assert ab.is_valid(k) && ab.value(k) == bool_ref[r]
+            assert ai16.is_valid(k) && ai16.i16_at(k) == i32_ref[r].to_i16()
+            assert as3.get_str(k)? == .Some(str_ref[r].clone())
+            let exp_hi: i64 = if dec_ref[r] < 0i64 { -1i64 } else { 0i64 }
+            assert adec.is_valid(k) && adec.decimal128_at(k) == (dec_ref[r].to_u64(), exp_hi)
+        } else {
+            assert !ab.is_valid(k) && !ai16.is_valid(k) && !as3.is_valid(k) && !adec.is_valid(k)
+        }
+    }
+}

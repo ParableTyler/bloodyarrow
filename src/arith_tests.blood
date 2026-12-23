@@ -1,0 +1,392 @@
+namespace bloodyarrow
+
+priv fn arith_test_make_bool_dirty(vals: [Option<bool>], val_off: u64, null_off: u64) -> arrow.BooleanArray fails { arrow.Error } {
+    let n: u64 = vals.len()
+    let vb: arrow.BitmapBuilder = arrow.BitmapBuilder.with_capacity(val_off + n)
+    let nb: arrow.BitmapBuilder = arrow.BitmapBuilder.with_capacity(null_off + n)
+    for _ in 0u64..val_off { vb.append(true) }
+    for _ in 0u64..null_off { nb.append(false) }
+    let has_null: bool = false
+    for i in 0u64..n {
+        match vals[i] {
+            .Some(v) => { vb.append(v); nb.append(true) }
+            // Put `true` in null slots to ensure nullif / zip treat null mask entries as false!
+            .None => { has_null = true; vb.append(true); nb.append(false) }
+        }
+    }
+    let nulls: arrow.NullBuffer = if has_null {
+        arrow.NullBuffer.from_buffer(nb.finish_buffer(), null_off, n)?
+    } else {
+        arrow.NullBuffer.none(n)
+    }
+    arrow.BooleanArray.from_parts(vb.finish_buffer(), move nulls, val_off, n)?
+}
+
+priv fn arith_test_raw_i64(vals: [i64], valid: [bool]) -> arrow.Array fails { arrow.Error } {
+    let n: u64 = vals.len()
+    let buf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(n * 8u64)
+    let nb: arrow.NullBuilder = arrow.NullBuilder.with_capacity(n)
+    for i in 0u64..n {
+        buf.push_u64_le(vals[i].to_u64())
+        if valid[i] { nb.append_valid() } else { nb.append_null() }
+    }
+    arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(.Int64, arrow.Buffer.from_bytes(move buf), nb.finish(), 0u64, n)?)
+}
+
+priv fn arith_test_raw_i8(vals: [i8], valid: [bool]) -> arrow.Array fails { arrow.Error } {
+    let n: u64 = vals.len()
+    let buf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(n)
+    let nb: arrow.NullBuilder = arrow.NullBuilder.with_capacity(n)
+    for i in 0u64..n {
+        buf.push_byte(vals[i].to_u8())
+        if valid[i] { nb.append_valid() } else { nb.append_null() }
+    }
+    arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(.Int8, arrow.Buffer.from_bytes(move buf), nb.finish(), 0u64, n)?)
+}
+
+test "element-wise arithmetic covers checked vs wrapping overflow across integer widths" {
+    // Int8 checked vs wrapping
+    let a8 = arith_test_raw_i8([120i8, -128i8, -128i8], [true, true, true])?
+    let b8 = arith_test_raw_i8([20i8, 1i8, -1i8], [true, true, true])?
+    assert (try add(a8, b8)).err() == .Some(.IntegerOverflow)
+    let .Primitive(aw8) = add_wrapping(a8, b8)? else { assert false; return }
+    assert aw8.i8_at(0u64) == -116i8 && aw8.i8_at(1u64) == -127i8 && aw8.i8_at(2u64) == 127i8
+
+    let .Primitive(sw8) = sub_wrapping(a8, b8)? else { assert false; return }
+    assert sw8.i8_at(0u64) == 100i8 && sw8.i8_at(1u64) == 127i8 && sw8.i8_at(2u64) == -127i8
+    assert (try sub(a8, b8)).err() == .Some(.IntegerOverflow)
+
+    let .Primitive(mw8) = mul_wrapping(a8, b8)? else { assert false; return }
+    assert mw8.i8_at(0u64) == 96i8 && mw8.i8_at(1u64) == -128i8 && mw8.i8_at(2u64) == -128i8
+    assert (try mul(a8, b8)).err() == .Some(.IntegerOverflow)
+
+    // Signed MIN / -1 fails div, while MIN % -1 returns 0!
+    let min_i8 = arith_test_raw_i8([-128i8, -7i8], [true, true])?
+    let neg1_i8 = arith_test_raw_i8([-1i8, 2i8], [true, true])?
+    assert (try div(min_i8, neg1_i8)).err() == .Some(.IntegerOverflow)
+    let .Primitive(rem8) = rem(min_i8, neg1_i8)? else { assert false; return }
+    assert rem8.i8_at(0u64) == 0i8 && rem8.i8_at(1u64) == -1i8
+
+    // Same for i64
+    let min_i64 = arrow.Array.from_i64s([std.i64.MIN, -7i64])
+    let neg1_i64 = arrow.Array.from_i64s([-1i64, 2i64])
+    assert (try div(min_i64, neg1_i64)).err() == .Some(.IntegerOverflow)
+    let .Primitive(rem64) = rem(min_i64, neg1_i64)? else { assert false; return }
+    assert rem64.i64_at(0u64) == 0i64 && rem64.i64_at(1u64) == -1i64
+
+    // Unsigned underflow, wrapping, and neg vs neg_wrapping
+    let u8_a = arrow.Array.from_u8s([0u8, 1u8, 250u8])
+    let u8_b = arrow.Array.from_u8s([1u8, 2u8, 10u8])
+    assert (try sub(u8_a, u8_b)).err() == .Some(.IntegerOverflow)
+    assert (try add(u8_a, u8_b)).err() == .Some(.IntegerOverflow)
+    let .Primitive(u8_sub) = sub_wrapping(u8_a, u8_b)? else { assert false; return }
+    assert u8_sub.u8_at(0u64) == 255u8 && u8_sub.u8_at(1u64) == 255u8 && u8_sub.u8_at(2u64) == 240u8
+    assert (try neg(u8_a)).err() == .Some(.UnsupportedType)
+    assert (try neg(arrow.Array.from_u8s([]))).err() == .Some(.UnsupportedType)
+    let .Primitive(u8_neg) = neg_wrapping(u8_a)? else { assert false; return }
+    assert u8_neg.u8_at(0u64) == 0u8 && u8_neg.u8_at(1u64) == 255u8 && u8_neg.u8_at(2u64) == 6u8
+    // All remaining integer & float widths: i16, i32, u16, u32, u64, f32
+    let bi16_a = arrow.Int16Builder.with_capacity(2u64); bi16_a.append(std.i16.MIN); bi16_a.append(30000i16)
+    let bi16_b = arrow.Int16Builder.with_capacity(2u64); bi16_b.append(-1i16); bi16_b.append(10000i16)
+    let ai16 = bi16_a.finish(); let bi16 = bi16_b.finish()
+    assert (try add(ai16, bi16)).err() == .Some(.IntegerOverflow)
+    let .Primitive(rem16) = rem(ai16, bi16)? else { assert false; return }
+    assert rem16.i16_at(0u64) == 0i16 && rem16.i16_at(1u64) == 0i16
+
+    let bu16_a = arrow.UInt16Builder.with_capacity(2u64); bu16_a.append(10u16); bu16_a.append(65535u16)
+    let bu16_b = arrow.UInt16Builder.with_capacity(2u64); bu16_b.append(3u16); bu16_b.append(1u16)
+    let au16 = bu16_a.finish(); let bu16 = bu16_b.finish()
+    let .Primitive(du16) = div(au16, bu16)? else { assert false; return }
+    assert du16.u16_at(0u64) == 3u16 && du16.u16_at(1u64) == 65535u16
+    assert (try neg(au16)).err() == .Some(.UnsupportedType)
+    let .Primitive(nwu16) = neg_wrapping(au16)? else { assert false; return }
+    assert nwu16.u16_at(0u64) == 65526u16 && nwu16.u16_at(1u64) == 1u16
+
+    let bu32_a = arrow.UInt32Builder.with_capacity(2u64); bu32_a.append(100u32); bu32_a.append(std.u32.MAX)
+    let bu32_b = arrow.UInt32Builder.with_capacity(2u64); bu32_b.append(7u32); bu32_b.append(1u32)
+    let au32 = bu32_a.finish(); let bu32 = bu32_b.finish()
+    let .Primitive(ru32) = rem(au32, bu32)? else { assert false; return }
+    assert ru32.u32_at(0u64) == 2u32 && ru32.u32_at(1u64) == 0u32
+    let .Primitive(awu32) = add_wrapping(au32, bu32)? else { assert false; return }
+    assert awu32.u32_at(0u64) == 107u32 && awu32.u32_at(1u64) == 0u32
+
+    let bu64_a = arrow.UInt64Builder.with_capacity(2u64); bu64_a.append(10u64); bu64_a.append(std.u64.MAX)
+    let bu64_b = arrow.UInt64Builder.with_capacity(2u64); bu64_b.append(3u64); bu64_b.append(1u64)
+    let au64 = bu64_a.finish(); let bu64 = bu64_b.finish()
+    let .Primitive(awu64) = add_wrapping(au64, bu64)? else { assert false; return }
+    assert awu64.u64_at(0u64) == 13u64 && awu64.u64_at(1u64) == 0u64
+    assert (try neg(au64)).err() == .Some(.UnsupportedType)
+
+    let bf32_a = arrow.Float32Builder.with_capacity(2u64); bf32_a.append(1.0f32); bf32_a.append(-7.0f32)
+    let bf32_b = arrow.Float32Builder.with_capacity(2u64); bf32_b.append(0.0f32); bf32_b.append(3.0f32)
+    let af32 = bf32_a.finish(); let bf32 = bf32_b.finish()
+    let .Primitive(df32) = div(af32, bf32)? else { assert false; return }
+    assert df32.f32_at(0u64) == std.f32.INFINITY
+    let .Primitive(rf32) = rem(af32, bf32)? else { assert false; return }
+    assert rf32.f32_at(0u64).is_nan() && rf32.f32_at(1u64) == -1.0f32
+    let .Primitive(nf32) = neg(af32)? else { assert false; return }
+    assert nf32.f32_at(0u64) == -1.0f32 && nf32.f32_at(1u64) == 7.0f32
+}
+
+test "null rows never trigger overflow or divide-by-zero in checked integer ops" {
+    // Slot 0: valid (10 / 2 = 5)
+    // Slot 1: lhs null, rhs = 0 (must produce null, NOT div-by-zero!)
+    // Slot 2: lhs = MIN, rhs null with raw 0 (must produce null, NOT div-by-zero!)
+    // Slot 3: lhs null with raw MIN, rhs = -1 (must produce null, NOT overflow!)
+    let lhs = arith_test_raw_i64([10i64, 99i64, std.i64.MIN, std.i64.MIN], [true, false, true, false])?
+    let rhs = arith_test_raw_i64([2i64, 0i64, 0i64, -1i64], [true, true, false, true])?
+
+    let .Primitive(q) = div(lhs, rhs)? else { assert false; return }
+    assert q.len() == 4u64 && q.null_count() == 3u64
+    assert q.is_valid(0u64) && q.i64_at(0u64) == 5i64
+    assert !q.is_valid(1u64) && !q.is_valid(2u64) && !q.is_valid(3u64)
+
+    let .Primitive(r) = rem(lhs, rhs)? else { assert false; return }
+    assert r.is_valid(0u64) && r.i64_at(0u64) == 0i64 && r.null_count() == 3u64
+
+    // Valid row with divisor 0 MUST error
+    let zero_valid = arith_test_raw_i64([10i64, 5i64], [true, true])?
+    let div_zero = arith_test_raw_i64([2i64, 0i64], [true, true])?
+    assert (try div(zero_valid, div_zero)).err() == .Some(.IntegerOverflow)
+    assert (try rem(zero_valid, div_zero)).err() == .Some(.IntegerOverflow)
+
+    // neg on nullable array with MIN in null slot succeeds, valid MIN fails
+    let neg_null_min = arith_test_raw_i64([std.i64.MIN, 42i64], [false, true])?
+    let .Primitive(ng) = neg(neg_null_min)? else { assert false; return }
+    assert !ng.is_valid(0u64) && ng.is_valid(1u64) && ng.i64_at(1u64) == -42i64
+    let neg_valid_min = arrow.Array.from_i64s([std.i64.MIN])
+    assert (try neg(neg_valid_min)).err() == .Some(.IntegerOverflow)
+    let .Primitive(ngw) = neg_wrapping(neg_valid_min)? else { assert false; return }
+    assert ngw.i64_at(0u64) == std.i64.MIN
+}
+
+test "floating-point arithmetic follows IEEE 754 for div/rem by zero, Inf, NaN, and signed zeros" {
+    let neg_zero: f64 = std.f64.from_bits(0x8000_0000_0000_0000u64)
+    let lhs = arrow.Array.from_f64s([1.0, -1.0, 1.0, 0.0, -7.0])
+    let rhs = arrow.Array.from_f64s([0.0, 0.0, neg_zero, 0.0, 3.0])
+
+    let .Primitive(d) = div(lhs, rhs)? else { assert false; return }
+    assert d.f64_at(0u64) == std.f64.INFINITY
+    assert d.f64_at(1u64) == std.f64.NEG_INFINITY
+    assert d.f64_at(2u64) == std.f64.NEG_INFINITY
+    assert d.f64_at(3u64).is_nan()
+
+    let .Primitive(r) = rem(lhs, rhs)? else { assert false; return }
+    assert r.f64_at(0u64).is_nan()
+    assert r.f64_at(3u64).is_nan()
+    assert r.f64_at(4u64) == -1.0
+
+    // neg flips sign bit of +0.0 and -0.0
+    let z = arrow.Array.from_f64s([0.0, neg_zero])
+    let .Primitive(nz) = neg(z)? else { assert false; return }
+    assert nz.f64_at(0u64).to_bits() == 0x8000_0000_0000_0000u64
+    assert nz.f64_at(1u64).to_bits() == 0x0000_0000_0000_0000u64
+
+    // Empty, length mismatch, type mismatch, unsupported types
+    assert add(arrow.Array.from_f64s([]), arrow.Array.from_f64s([]))?.is_empty()
+    assert (try add(arrow.Array.from_i32s([1i32]), arrow.Array.from_i64s([1i64]))).err() == .Some(.TypeMismatch)
+    assert (try add(arrow.Array.from_i32s([1i32]), arrow.Array.from_i32s([1i32, 2i32]))).err() == .Some(.LengthMismatch)
+    assert (try add(arrow.Array.from_strs(["a"])?, arrow.Array.from_strs(["b"])?)).err() == .Some(.UnsupportedType)
+}
+
+test "nullif handles primitives, booleans, strings, structs, NullArray, and large offsets" {
+    // Classic Arrow Rust example: [Some(15), None, Some(8), Some(1), Some(9)]
+    let a = arrow.Array.from_i64_options([.Some(15), .None, .Some(8), .Some(1), .Some(9)])
+    let mask = arith_test_make_bool_dirty([.Some(false), .None, .Some(true), .Some(false), .None], 0u64, 0u64)?
+    let .Primitive(res) = nullif(a, mask)? else { assert false; return }
+    assert res.len() == 5u64 && res.null_count() == 2u64
+    assert res.is_valid(0u64) && res.i64_at(0u64) == 15i64
+    assert !res.is_valid(1u64) && !res.is_valid(2u64)
+    assert res.is_valid(3u64) && res.i64_at(3u64) == 1i64
+    assert res.is_valid(4u64) && res.i64_at(4u64) == 9i64
+
+    // Large non-zero offsets on both left (>16) and right (>16)
+    let big_l: Vec<Option<i64>> = []
+    for i in 0u64..25u64 { big_l.push(if i == 16u64 { .None } else { .Some(i.to_i64()) }) }
+    let big_r: Vec<Option<bool>> = []
+    for i in 0u64..25u64 {
+        big_r.push(if i == 19u64 { .None } else if i == 20u64 { .Some(true) } else { .Some(false) })
+    }
+    let sl = arrow.Array.from_i64_options(big_l).into_slice(17u64, 4u64)?
+    let sr = arith_test_make_bool_dirty(big_r, 3u64, 5u64)?.into_slice(18u64, 4u64)?
+    let .Primitive(res2) = nullif(sl, sr)? else { assert false; return }
+    // sl = [17, 18, 19, 20], sr = [false, None, true, false] => [17, 18, None, 20]
+    assert res2.is_valid(0u64) && res2.i64_at(0u64) == 17i64
+    assert res2.is_valid(1u64) && res2.i64_at(1u64) == 18i64
+    assert !res2.is_valid(2u64)
+    assert res2.is_valid(3u64) && res2.i64_at(3u64) == 20i64
+
+    // Strings sliced
+    let s = arrow.Array.from_str_options([.Some("hello"), .None, .Some("world"), .Some("a"), .Some("b")]).into_slice(2u64, 3u64)?
+    let sm = arith_test_make_bool_dirty([.Some(true), .Some(false), .None], 2u64, 4u64)?
+    let .Binary(sb) = nullif(s, sm)? else { assert false; return }
+    assert sb.get_str(0u64)? == .None && sb.get_str(1u64)? == .Some("a") && sb.get_str(2u64)? == .Some("b")
+
+    // NullArray & empty & mismatch
+    assert nullif(arrow.Array.Null(arrow.NullArray.new(3u64)), sm)?.null_count() == 3u64
+    let empty_m = arith_test_make_bool_dirty([], 0u64, 0u64)?
+    assert nullif(arrow.Array.from_i64s([]), empty_m)?.is_empty()
+    assert (try nullif(arrow.Array.from_i64s([1i64]), empty_m)).err() == .Some(.LengthMismatch)
+}
+
+test "zip selects falsy on null mask entries across primitives, booleans, strings, and structs" {
+    let mask = arith_test_make_bool_dirty([.Some(true), .Some(true), .Some(false), .None, .Some(true)], 3u64, 7u64)?
+    let truthy = arrow.Array.from_i64_options([.Some(1), .None, .Some(3), .Some(4), .Some(5)])
+    let falsy = arrow.Array.from_i64_options([.Some(10), .Some(20), .Some(30), .Some(40), .Some(50)])
+    let .Primitive(out) = zip(mask, truthy, falsy)? else { assert false; return }
+    assert out.len() == 5u64 && out.null_count() == 1u64
+    assert out.i64_at(0u64) == 1i64
+    assert !out.is_valid(1u64)
+    assert out.i64_at(2u64) == 30i64
+    assert out.i64_at(3u64) == 40i64
+    assert out.i64_at(4u64) == 5i64
+
+    // Strings
+    let st = arrow.Array.from_str_options([.Some("t0"), .None, .Some("t2"), .Some("t3"), .Some("t4")])?
+    let sf = arrow.Array.from_str_options([.Some("f0"), .Some("f1"), .Some("f2"), .Some("f3"), .Some("f4")])?
+    let .Binary(so) = zip(mask, st, sf)? else { assert false; return }
+    assert so.get_str(0u64)? == .Some("t0")
+    assert so.get_str(1u64)? == .None
+    assert so.get_str(2u64)? == .Some("f2")
+    assert so.get_str(3u64)? == .Some("f3")
+    assert so.get_str(4u64)? == .Some("t4")
+
+    // Booleans with non-zero offsets
+    let bt = arrow.Array.Boolean(arith_test_make_bool_dirty([.Some(true), .None, .Some(true), .Some(true), .Some(false)], 5u64, 2u64)?)
+    let bf = arrow.Array.Boolean(arith_test_make_bool_dirty([.Some(false), .Some(false), .Some(false), .Some(false), .Some(true)], 11u64, 13u64)?)
+    let .Boolean(bo) = zip(mask, bt, bf)? else { assert false; return }
+    assert bo.get(0u64) == .Some(true)
+    assert bo.get(1u64) == .None
+    assert bo.get(2u64) == .Some(false)
+    assert bo.get(3u64) == .Some(false)
+    assert bo.get(4u64) == .Some(false)
+
+    // StructArray and FixedSizeBinary in nullif and zip
+    let sf0 = arrow.Field.new("a", .Int64, true)
+    let st_t = arrow.Array.Struct(arrow.StructArray.from_parts(
+        [sf0.clone()],
+        [arrow.Array.from_i64s([1i64, 2i64, 3i64])],
+        arrow.NullBuffer.none(3u64),
+        3u64,
+    )?)
+    let st_f = arrow.Array.Struct(arrow.StructArray.from_parts(
+        [move sf0],
+        [arrow.Array.from_i64s([10i64, 20i64, 30i64])],
+        arrow.NullBuffer.none(3u64),
+        3u64,
+    )?)
+    let st_mask = arith_test_make_bool_dirty([.Some(true), .None, .Some(false)], 1u64, 3u64)?
+    let .Struct(st_nif) = nullif(st_t, st_mask)? else { assert false; return }
+    assert !st_nif.is_valid(0u64) && st_nif.is_valid(1u64) && st_nif.is_valid(2u64)
+    let .Struct(st_zip) = zip(st_mask, st_t, st_f)? else { assert false; return }
+    assert st_zip.null_count() == 0u64
+    let .Primitive(st_col0) = st_zip.column(0u64) else { assert false; return }
+    assert st_col0.i64_at(0u64) == 1i64 && st_col0.i64_at(1u64) == 20i64 && st_col0.i64_at(2u64) == 30i64
+
+    let fsb_t = arrow.Array.FixedSizeBinary(arrow.FixedSizeBinaryArray.from_parts(
+        3i32,
+        arrow.Buffer.from_slice([1u8, 2u8, 3u8, 4u8, 5u8, 6u8, 7u8, 8u8, 9u8]),
+        arrow.NullBuffer.none(3u64),
+        0u64,
+        3u64,
+    )?)
+    let fsb_f = arrow.Array.FixedSizeBinary(arrow.FixedSizeBinaryArray.from_parts(
+        3i32,
+        arrow.Buffer.from_slice([11u8, 12u8, 13u8, 14u8, 15u8, 16u8, 17u8, 18u8, 19u8]),
+        arrow.NullBuffer.none(3u64),
+        0u64,
+        3u64,
+    )?)
+    let .FixedSizeBinary(fsb_z) = zip(st_mask, fsb_t, fsb_f)? else { assert false; return }
+    assert fsb_z.bytes_at(0u64)[0u64] == 1u8 && fsb_z.bytes_at(1u64)[0u64] == 14u8 && fsb_z.bytes_at(2u64)[0u64] == 17u8
+
+    // Empty, length mismatch, type mismatch
+    let empty_m = arith_test_make_bool_dirty([], 0u64, 0u64)?
+    assert zip(empty_m, arrow.Array.from_i64s([]), arrow.Array.from_i64s([]))?.is_empty()
+    assert (try zip(empty_m, arrow.Array.from_i32s([]), arrow.Array.from_i64s([]))).err() == .Some(.TypeMismatch)
+    assert (try zip(mask, arrow.Array.from_i64s([1i64]), arrow.Array.from_i64s([2i64]))).err() == .Some(.LengthMismatch)
+}
+
+test "arithmetic, nullif, and zip match scalar oracles on seeded sliced nullable inputs" (seed: u64) {
+    let h0 = std.hash.mix64(seed)
+    let len: u64 = h0 % 140u64
+    let lo_s: u64 = (h0 >> 8u64) % 9u64
+    let ro_s: u64 = (h0 >> 14u64) % 9u64
+    let mo_v: u64 = (h0 >> 20u64) % 13u64
+    let mo_n: u64 = (h0 >> 26u64) % 13u64
+
+    let lvals: Vec<i64> = Vec.with_capacity(len + lo_s)
+    let lvalid: Vec<bool> = Vec.with_capacity(len + lo_s)
+    let rvals: Vec<i64> = Vec.with_capacity(len + ro_s)
+    let rvalid: Vec<bool> = Vec.with_capacity(len + ro_s)
+    let mvals: Vec<Option<bool>> = Vec.with_capacity(len)
+    for i in 0u64..(len + lo_s) {
+        let h = std.hash.mix64(seed ^ (i * 3u64 + 1u64))
+        lvals.push((h.to_i64() % 10000i64))
+        lvalid.push((h % 5u64) != 0u64)
+    }
+    for i in 0u64..(len + ro_s) {
+        let h = std.hash.mix64(seed ^ (i * 3u64 + 2u64))
+        let valid: bool = (h % 5u64) != 0u64
+        // Deliberately inject 0 into null rhs slots, non-zero into valid rhs slots.
+        let v: i64 = if !valid { 0i64 } else {
+            let x: i64 = h.to_i64() % 97i64
+            if x == 0i64 { 1i64 } else { x }
+        }
+        rvals.push(v)
+        rvalid.push(valid)
+    }
+    for i in 0u64..len {
+        let h = std.hash.mix64(seed ^ (i * 3u64 + 3u64))
+        mvals.push(match h % 3u64 { 0u64 => .None, 1u64 => .Some(false), _ => .Some(true) })
+    }
+
+    let la = arith_test_raw_i64(lvals, lvalid)?.into_slice(lo_s, len)?
+    let ra = arith_test_raw_i64(rvals, rvalid)?.into_slice(ro_s, len)?
+    let ma = arith_test_make_bool_dirty(mvals, mo_v, mo_n)?
+
+    let .Primitive(r_add) = add(la, ra)? else { assert false; return }
+    let .Primitive(r_sub) = sub(la, ra)? else { assert false; return }
+    let .Primitive(r_mul) = mul(la, ra)? else { assert false; return }
+    let .Primitive(r_div) = div(la, ra)? else { assert false; return }
+    let .Primitive(r_rem) = rem(la, ra)? else { assert false; return }
+    let .Primitive(r_neg) = neg(la)? else { assert false; return }
+    let .Primitive(r_nif) = nullif(la, ma)? else { assert false; return }
+    let .Primitive(r_zip) = zip(ma, la, ra)? else { assert false; return }
+
+    for i in 0u64..len {
+        let lv: i64 = lvals[lo_s + i]
+        let lok: bool = lvalid[lo_s + i]
+        let rv: i64 = rvals[ro_s + i]
+        let rok: bool = rvalid[ro_s + i]
+        let both: bool = lok && rok
+
+        assert r_add.is_valid(i) == both
+        assert r_sub.is_valid(i) == both
+        assert r_mul.is_valid(i) == both
+        assert r_div.is_valid(i) == both
+        assert r_rem.is_valid(i) == both
+        if both {
+            assert r_add.i64_at(i) == lv + rv
+            assert r_sub.i64_at(i) == lv - rv
+            assert r_mul.i64_at(i) == lv * rv
+            assert r_div.i64_at(i) == lv / rv
+            assert r_rem.i64_at(i) == lv % rv
+        }
+
+        assert r_neg.is_valid(i) == lok
+        if lok { assert r_neg.i64_at(i) == -lv }
+
+        let sel_true: bool = match mvals[i] { .Some(true) => true, _ => false }
+        let nif_ok: bool = lok && !sel_true
+        assert r_nif.is_valid(i) == nif_ok
+        if nif_ok { assert r_nif.i64_at(i) == lv }
+
+        let zip_ok: bool = if sel_true { lok } else { rok }
+        assert r_zip.is_valid(i) == zip_ok
+        if zip_ok {
+            let want_z: i64 = if sel_true { lv } else { rv }
+            assert r_zip.i64_at(i) == want_z
+        }
+    }
+}

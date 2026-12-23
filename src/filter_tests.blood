@@ -1,5 +1,25 @@
 namespace bloodyarrow
 
+priv fn filter_test_bools(xs: [Option<bool>]) -> arrow.Array {
+    let b = arrow.BooleanBuilder.with_capacity(xs.len())
+    for x in xs { b.append_option(x) }
+    arrow.BooleanBuilder.finish(move b)
+}
+
+priv fn filter_test_nulls(valid: [bool]) -> arrow.NullBuffer {
+    let b = arrow.NullBuilder.with_capacity(valid.len())
+    for v in valid {
+        if v { b.append_valid() } else { b.append_null() }
+    }
+    arrow.NullBuilder.finish(move b)
+}
+
+priv fn filter_test_i32_offsets(xs: [i32]) -> arrow.Buffer {
+    let b = std.bytes.Bytes.with_capacity(xs.len() * 4)
+    for x in xs { b.push_u32_le(x.to_u32()) }
+    arrow.Buffer.from_bytes(move b)
+}
+
 test "nullable predicate drops nulls and trailing rows while preserving selected null values" {
     let bits = arrow.BooleanBuilder.new()
     bits.append(true)
@@ -62,6 +82,276 @@ test "sliced nullable masks agree with a scalar filter on decoded columns and Ar
             if expected[i] is .Some(v) {
                 assert values.is_valid(i) && values.i64_at(i) == v
             } else { assert !values.is_valid(i) }
+        }
+    }
+}
+
+test "filter and FilterPredicate.filter_array support all 9 Arrow array variants" {
+    let pred = filter_test_bools([.Some(false), .Some(true), .None, .Some(false), .Some(true), .Some(true)]).into_slice(1, 4)?
+    // Effective mask over 4 rows: [true, false(null), false, true] -> selects rows 0 and 3
+
+    // 1. Null
+    let f_null = filter(arrow.Array.Null(arrow.NullArray.new(4)), pred)?
+    assert f_null.data_type() == .Null && f_null.len() == 2 && f_null.null_count() == 2
+
+    // 2. Boolean (with non-zero bit offset)
+    let b_in = filter_test_bools([.Some(false), .Some(true), .Some(false), .Some(true), .None, .Some(true)]).into_slice(1, 4)?
+    let f_bool = filter(b_in, pred)?
+    let .Boolean(fb) = f_bool else { assert false; return }
+    assert fb.len() == 2 && fb.null_count() == 1 && fb.is_valid(0) && fb.value(0) && !fb.is_valid(1)
+
+    // 3. Primitive (Decimal128 + Timestamp)
+    let raw = std.bytes.Bytes.with_capacity(4 * 16)
+    raw.push_u64_le(10); raw.push_u64_le(0)
+    raw.push_u64_le(20); raw.push_u64_le(0)
+    raw.push_u64_le(30); raw.push_u64_le(0)
+    raw.push_u64_le(std.u64.MAX); raw.push_u64_le(std.u64.MAX)
+    let dec = arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(
+        .Decimal128 { precision: 38, scale: 2 },
+        arrow.Buffer.from_bytes(move raw),
+        arrow.NullBuffer.none(4),
+        0,
+        4,
+    )?)
+    let f_dec = filter(dec, pred)?
+    assert f_dec.data_type() == .Decimal128 { precision: 38, scale: 2 }
+    let .Primitive(fdp) = f_dec else { assert false; return }
+    assert fdp.len() == 2 && fdp.decimal128_at(0) == (10, 0) && fdp.decimal128_at(1) == (std.u64.MAX, -1)
+
+    // 4. Binary (Utf8 + LargeUtf8)
+    let u_in = arrow.Array.from_str_options([.Some("skip"), .Some("alpha"), .Some("beta"), .None, .Some("ω")] )?.into_slice(1, 4)?
+    let f_u = filter(u_in, pred)?
+    let .Binary(fub) = f_u else { assert false; return }
+    assert fub.len() == 2 && fub.get_str(0)? == .Some("alpha") && fub.get_str(1)? == .Some("ω")
+
+    // 5. FixedSizeBinary (width 3 and width 0)
+    let fsb_b = arrow.FixedSizeBinaryBuilder.with_capacity(3, 4)?
+    fsb_b.append([1, 2, 3])?; fsb_b.append([4, 5, 6])?; fsb_b.append([7, 8, 9])?; fsb_b.append_null()
+    let f_fsb = filter(arrow.FixedSizeBinaryBuilder.finish(move fsb_b), pred)?
+    let .FixedSizeBinary(ffb) = f_fsb else { assert false; return }
+    assert ffb.len() == 2 && ffb.is_valid(0) && ffb.bytes_at(0).eq([1, 2, 3]) && !ffb.is_valid(1)
+
+    let fsb0 = arrow.Array.FixedSizeBinary(arrow.FixedSizeBinaryArray.from_parts(0, arrow.Buffer.empty(), filter_test_nulls([true, false, true, false]), 0, 4)?)
+    let f_fsb0 = filter(fsb0, pred)?
+    assert f_fsb0.len() == 2 && f_fsb0.is_valid(0) && f_fsb0.is_null(1)
+
+    // 6. Dictionary
+    let dk_b = arrow.Int8Builder.with_capacity(4)
+    dk_b.append(1); dk_b.append(0); dk_b.append_null(); dk_b.append(2)
+    let dk_arr = arrow.Int8Builder.finish(move dk_b)
+    let .Primitive(dk) = move dk_arr else { assert false; return }
+    let dict = arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(.Int8, true, move dk, arrow.Array.from_strs(["a", "b", "c"])?)?)
+    let f_dict = filter(dict, pred)?
+    let .Dictionary(fdi) = f_dict else { assert false; return }
+    assert fdi.len() == 2 && fdi.values().len() == 3 && fdi.key_index(0) == 1 && fdi.key_index(1) == 2
+
+    // 7. List
+    let list = arrow.Array.List(arrow.ListArray.from_parts(
+        arrow.Field.new("item", .Int32, false),
+        false,
+        filter_test_i32_offsets([0, 2, 3, 3, 5]),
+        arrow.Array.from_i32s([1, 2, 3, 4, 5]),
+        filter_test_nulls([true, true, false, true]),
+        0,
+        4,
+    )?)
+    let f_list = filter(list, pred)?
+    let .List(fl) = f_list else { assert false; return }
+    assert fl.len() == 2 && fl.value_range(0) == (0, 2) && fl.value_range(1) == (2, 4)
+    let .Primitive(flc) = fl.values() else { assert false; return }
+    assert flc.i32_at(0) == 1 && flc.i32_at(1) == 2 && flc.i32_at(2) == 4 && flc.i32_at(3) == 5
+
+    // 8. FixedSizeList (non-nullable items with parent null selected!)
+    let fsl = arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(
+        arrow.Field.new("item", .Int32, false),
+        2,
+        arrow.Array.from_i32s([1, 2, 3, 4, 5, 6, 7, 8]),
+        filter_test_nulls([true, true, true, false]),
+        0,
+        4,
+    )?)
+    let f_fsl = filter(fsl, pred)?
+    let .FixedSizeList(ffsl) = f_fsl else { assert false; return }
+    assert ffsl.len() == 2 && ffsl.is_valid(0) && !ffsl.is_valid(1) && ffsl.values().null_count() == 0
+    let .Primitive(ffslc) = ffsl.values() else { assert false; return }
+    assert ffslc.i32_at(0) == 1 && ffslc.i32_at(1) == 2
+
+    // 9. Struct (with non-nullable field + parent null selected, and 0-field struct)
+    let st = arrow.Array.Struct(arrow.StructArray.from_parts(
+        [arrow.Field.new("a", .Int32, false), arrow.Field.new("b", .Utf8, true)],
+        [arrow.Array.from_i32s([10, 20, 30, 40]), arrow.Array.from_str_options([.Some("x"), .None, .Some("z"), .Some("w")])?],
+        filter_test_nulls([true, true, true, false]),
+        4,
+    )?)
+    let f_st = filter(st, pred)?
+    let .Struct(fst) = f_st else { assert false; return }
+    assert fst.len() == 2 && fst.is_valid(0) && !fst.is_valid(1) && fst.column(0).null_count() == 0
+
+    let st0 = arrow.Array.Struct(arrow.StructArray.from_parts([], [], filter_test_nulls([false, true, true, true]), 4)?)
+    let f_st0 = filter(st0, pred)?
+    assert f_st0.len() == 2 && f_st0.is_null(0) && f_st0.is_valid(1)
+
+    // FilterPredicate.filter_array agrees with top-level filter
+    let fp = FilterPredicate.from_mask(pred)?
+    assert fp.filter_array(st)?.len() == 2
+}
+
+test "filter and filter_record_batch enforce predicate type and length and handle edge cases" {
+    let vals = arrow.Array.from_i32s([5, 6, 7, 8, 9])
+    // Type mismatch on non-Boolean predicate
+    assert (try filter(vals, arrow.Array.from_i32s([1, 0, 1, 0, 1]))).err() == .Some(.TypeMismatch)
+    // Longer predicate fails LengthMismatch (even if all-false)
+    assert (try filter(vals, arrow.Array.from_bools([false, false, false, false, false, false]))).err() == .Some(.LengthMismatch)
+    // Shorter predicate drops trailing rows (matching Arrow Rust 60.2.0)
+    let short = filter(vals, arrow.Array.from_bools([true, false, true]))?
+    let .Primitive(sp) = short else { assert false; return }
+    assert sp.len() == 2 && sp.i32_at(0) == 5 && sp.i32_at(1) == 7
+    let short_all = filter(vals, arrow.Array.from_bools([true, true]))?
+    assert short_all.len() == 2
+
+    // All-true, all-false, all-null, empty
+    assert filter(vals, arrow.Array.from_bools([true, true, true, true, true]))?.len() == 5
+    assert filter(vals, arrow.Array.from_bools([false, false, false, false, false]))?.is_empty()
+    assert filter(vals, filter_test_bools([.None, .None, .None, .None, .None]))?.is_empty()
+    assert filter(arrow.Array.from_i32s([]), arrow.Array.from_bools([]))?.is_empty()
+
+    // Dictionary all-false returns empty values (matching Arrow Rust IterationStrategy::None)
+    let dk_b = arrow.UInt8Builder.with_capacity(2)
+    dk_b.append(0); dk_b.append(1)
+    let dk_arr = arrow.UInt8Builder.finish(move dk_b)
+    let .Primitive(dk) = move dk_arr else { assert false; return }
+    let dict = arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(.UInt8, false, move dk, arrow.Array.from_strs(["x", "y"])?)?)
+    let empty_dict = filter(dict, arrow.Array.from_bools([false, false]))?
+    let .Dictionary(ed) = empty_dict else { assert false; return }
+    assert ed.len() == 0 && ed.values().len() == 0
+
+    // filter_record_batch with multi-column batch, 0-column batch, short predicate, errors
+    let schema = arrow.Schema.new([
+        arrow.Field.new("a", .Int32, false),
+        arrow.Field.new("b", .Utf8, true),
+    ])
+    let batch = arrow.RecordBatch.new(move schema, [
+        arrow.Array.from_i32s([1, 2, 3, 4]),
+        arrow.Array.from_str_options([.Some("x"), .None, .Some("y"), .Some("z")])?,
+    ])?
+    let fb = filter_record_batch(batch, filter_test_bools([.Some(true), .None, .Some(true)]))?
+    assert fb.num_rows() == 2 && fb.num_columns() == 2
+    let .Primitive(fa) = fb.column(0) else { assert false; return }
+    assert fa.i32_at(0) == 1 && fa.i32_at(1) == 3
+    let .Binary(fb_col) = fb.column(1) else { assert false; return }
+    assert fb_col.get_str(0)? == .Some("x") && fb_col.get_str(1)? == .Some("y")
+
+    assert (try filter_record_batch(batch, arrow.Array.from_i32s([1, 0, 1, 0]))).err() == .Some(.TypeMismatch)
+    assert (try filter_record_batch(batch, arrow.Array.from_bools([false, false, false, false, false]))).err() == .Some(.LengthMismatch)
+
+    let empty_cols = arrow.RecordBatch.with_row_count(arrow.Schema.new([]), [], 10)?
+    assert filter_record_batch(empty_cols, filter_test_bools([.Some(true), .Some(true), .None]))?.num_rows() == 2
+}
+
+test "filter agrees with scalar reference across sliced nested arrays and multi-column batches" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let n = (rng.next() % 29) + 1
+    let off = rng.next() % 7
+    let total = n + off + (rng.next() % 5)
+    let p_off = rng.next() % 7
+    let p_len = rng.next() % (n + 1)
+
+    let p_all: Vec<Option<bool>> = []
+    for _ in 0..(p_off + p_len + 3) {
+        let r = rng.next() % 4
+        if r == 0 { p_all.push(.None) } else if r == 1 { p_all.push(.Some(false)) } else { p_all.push(.Some(true)) }
+    }
+    let pred = filter_test_bools(p_all.view_of()).into_slice(p_off, p_len)?
+    let kept: Vec<u64> = []
+    for i in 0..p_len {
+        if p_all[p_off + i] == .Some(true) { kept.push(i) }
+    }
+
+    // Build sliced Utf8, List<Int32>, FixedSizeList(2, Int32), Struct{k, v}
+    let vocab = ["", "a", "héllo", "🦀", "arrow"]
+    let s_all: Vec<Option<str>> = []
+    let p_valid: Vec<bool> = []
+    let ks: Vec<i32> = []
+    let fsl_vals: Vec<i32> = []
+    let l_vals: Vec<i32> = []
+    let l_offs: Vec<i32> = [0]
+    for i in 0..total {
+        let r = rng.next()
+        if r % 4 == 0 { s_all.push(.None) } else { s_all.push(.Some(vocab[r % vocab.len()].clone())) }
+        let v = rng.next() % 4 != 0
+        p_valid.push(v)
+        ks.push((rng.next() % 500).to_i32() - 250)
+        fsl_vals.push((i * 2).to_i32())
+        fsl_vals.push((i * 2 + 1).to_i32())
+        let seg = if v { rng.next() % 4 } else { 0 }
+        for j in 0..seg { l_vals.push((i * 10 + j).to_i32()) }
+        l_offs.push(l_vals.len().to_i32())
+    }
+
+    let u_arr = arrow.Array.from_str_options(s_all.view_of())?.into_slice(off, n)?
+    let l_arr = arrow.Array.List(arrow.ListArray.from_parts(
+        arrow.Field.new("item", .Int32, false),
+        false,
+        filter_test_i32_offsets(l_offs.view_of()),
+        arrow.Array.from_i32s(l_vals.view_of()),
+        filter_test_nulls(p_valid.view_of()),
+        0,
+        total,
+    )?).into_slice(off, n)?
+    let fsl_arr = arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(
+        arrow.Field.new("item", .Int32, false),
+        2,
+        arrow.Array.from_i32s(fsl_vals.view_of()),
+        filter_test_nulls(p_valid.view_of()),
+        0,
+        total,
+    )?).into_slice(off, n)?
+    let st_arr = arrow.Array.Struct(arrow.StructArray.from_parts(
+        [arrow.Field.new("k", .Int32, false), arrow.Field.new("v", .Utf8, true)],
+        [arrow.Array.from_i32s(ks.view_of()), arrow.Array.from_str_options(s_all.view_of())?],
+        filter_test_nulls(p_valid.view_of()),
+        total,
+    )?).into_slice(off, n)?
+
+    let schema = arrow.Schema.new([
+        arrow.Field.new("u", u_arr.data_type(), true),
+        arrow.Field.new("l", l_arr.data_type(), true),
+        arrow.Field.new("f", fsl_arr.data_type(), true),
+        arrow.Field.new("s", st_arr.data_type(), true),
+    ])
+    let batch = arrow.RecordBatch.new(move schema, [move u_arr, move l_arr, move fsl_arr, move st_arr])?
+    let out = filter_record_batch(batch, pred)?
+    assert out.num_rows() == kept.len()
+
+    let .Binary(uo) = out.column(0) else { assert false; return }
+    let .List(lo) = out.column(1) else { assert false; return }
+    let .FixedSizeList(fo) = out.column(2) else { assert false; return }
+    let .Struct(so) = out.column(3) else { assert false; return }
+    let .Primitive(loc) = lo.values() else { assert false; return }
+    let .Primitive(foc) = fo.values() else { assert false; return }
+    let .Primitive(sok) = so.column(0) else { assert false; return }
+    let .Binary(sov) = so.column(1) else { assert false; return }
+
+    for k in 0..kept.len() {
+        let src = off + kept[k]
+        assert uo.get_str(k)? == s_all[src]
+        assert lo.is_valid(k) == p_valid[src]
+        if p_valid[src] {
+            let (s0, e0) = lo.value_range(k)
+            let want_s = l_offs[src].to_u64()
+            let want_e = l_offs[src + 1].to_u64()
+            assert e0 - s0 == want_e - want_s
+            for j in 0..(e0 - s0) { assert loc.i32_at(s0 + j) == l_vals[want_s + j] }
+        }
+        assert fo.is_valid(k) == p_valid[src]
+        if p_valid[src] {
+            assert foc.i32_at(k * 2) == fsl_vals[src * 2]
+            assert foc.i32_at(k * 2 + 1) == fsl_vals[src * 2 + 1]
+        }
+        assert so.is_valid(k) == p_valid[src]
+        if p_valid[src] {
+            assert sok.i32_at(k) == ks[src]
+            assert sov.get_str(k)? == s_all[src]
         }
     }
 }

@@ -1,0 +1,511 @@
+namespace bloodyarrow
+
+priv fn agg_test_make_bool(vals: [Option<bool>], val_off: u64, null_off: u64) -> arrow.BooleanArray fails { arrow.Error } {
+    let n: u64 = vals.len()
+    let vb: arrow.BitmapBuilder = arrow.BitmapBuilder.with_capacity(val_off + n)
+    let nb: arrow.BitmapBuilder = arrow.BitmapBuilder.with_capacity(null_off + n)
+    for i in 0u64..val_off { vb.append((i & 1u64) == 0u64) }
+    for i in 0u64..null_off { nb.append((i & 1u64) == 1u64) }
+    let has_null: bool = false
+    for i in 0u64..n {
+        match vals[i] {
+            .Some(v) => { vb.append(v); nb.append(true) }
+            .None => { has_null = true; vb.append((i & 1u64) == 0u64); nb.append(false) }
+        }
+    }
+    let nulls: arrow.NullBuffer = if has_null {
+        arrow.NullBuffer.from_buffer(nb.finish_buffer(), null_off, n)?
+    } else {
+        arrow.NullBuffer.none(n)
+    }
+    arrow.BooleanArray.from_parts(vb.finish_buffer(), move nulls, val_off, n)?
+}
+
+priv fn agg_test_f64_array(bits: [u64], valid: [bool]) -> arrow.Array fails { arrow.Error } {
+    let n: u64 = bits.len()
+    let buf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(n * 8u64)
+    let nb: arrow.NullBuilder = arrow.NullBuilder.with_capacity(n)
+    for i in 0u64..n {
+        buf.push_u64_le(bits[i])
+        if valid[i] { nb.append_valid() } else { nb.append_null() }
+    }
+    arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(.Float64, arrow.Buffer.from_bytes(move buf), nb.finish(), 0u64, n)?)
+}
+
+priv fn agg_test_f32_array(bits: [u32], valid: [bool]) -> arrow.Array fails { arrow.Error } {
+    let n: u64 = bits.len()
+    let buf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(n * 4u64)
+    let nb: arrow.NullBuilder = arrow.NullBuilder.with_capacity(n)
+    for i in 0u64..n {
+        buf.push_u32_le(bits[i])
+        if valid[i] { nb.append_valid() } else { nb.append_null() }
+    }
+    arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(.Float32, arrow.Buffer.from_bytes(move buf), nb.finish(), 0u64, n)?)
+}
+
+test "wrapping integer sums cover all 8 widths, wrapping overflow, nulls, and slices" {
+    // i8 wrapping: 100 + 50 = -106 (i8)
+    let b_i8 = arrow.Int8Builder.with_capacity(4u64)
+    b_i8.append(10i8); b_i8.append(100i8); b_i8.append_null(); b_i8.append(50i8)
+    let a_i8 = b_i8.finish().into_slice(1u64, 3u64)?
+    assert sum_i8(a_i8)? == .Some(-106i8)
+
+    // i16 wrapping: 32767 + 2 = -32767
+    let b_i16 = arrow.Int16Builder.with_capacity(3u64)
+    b_i16.append(32767i16); b_i16.append_null(); b_i16.append(2i16)
+    assert sum_i16(b_i16.finish())? == .Some(-32767i16)
+
+    // i32 wrapping: i32.MAX + 1 = i32.MIN
+    let b_i32 = arrow.Int32Builder.with_capacity(3u64)
+    b_i32.append(std.i32.MAX); b_i32.append_null(); b_i32.append(1i32)
+    assert sum_i32(b_i32.finish())? == .Some(std.i32.MIN)
+
+    // i64 wrapping: i64.MAX + 1 = i64.MIN
+    let a_i64 = arrow.Array.from_i64_options([.Some(std.i64.MAX), .None, .Some(1i64)])
+    assert sum_i64(a_i64)? == .Some(std.i64.MIN)
+
+    // u8 wrapping: 200 + 100 = 44
+    let b_u8 = arrow.UInt8Builder.with_capacity(3u64)
+    b_u8.append(200u8); b_u8.append_null(); b_u8.append(100u8)
+    assert sum_u8(b_u8.finish())? == .Some(44u8)
+
+    // u16 wrapping: 65535 + 10 = 9
+    let b_u16 = arrow.UInt16Builder.with_capacity(2u64)
+    b_u16.append(65535u16); b_u16.append(10u16)
+    assert sum_u16(b_u16.finish())? == .Some(9u16)
+
+    // u32 wrapping: u32.MAX + 5 = 4
+    let b_u32 = arrow.UInt32Builder.with_capacity(2u64)
+    b_u32.append(std.u32.MAX); b_u32.append(5u32)
+    assert sum_u32(b_u32.finish())? == .Some(4u32)
+
+    // u64 wrapping: u64.MAX + 7 = 6
+    let b_u64 = arrow.UInt64Builder.with_capacity(3u64)
+    b_u64.append(std.u64.MAX); b_u64.append_null(); b_u64.append(7u64)
+    assert sum_u64(b_u64.finish())? == .Some(6u64)
+
+    // Empty and all-null return .None
+    assert sum_i64(arrow.Array.from_i64s([]))? == .None
+    assert sum_i64(arrow.Array.from_i64_options([.None, .None, .None]))? == .None
+    assert sum_i32(arrow.Array.from_i32s([]))? == .None
+    assert (try sum_i64(arrow.Array.from_i32s([1i32]))).err() == .Some(.TypeMismatch)
+}
+
+test "sum_checked detects valid-row overflow and ignores garbage in null slots" {
+    assert sum_checked_i64(arrow.Array.from_i64s([]))? == .None
+    assert sum_checked_i64(arrow.Array.from_i64_options([.None, .None]))? == .None
+    assert sum_checked_i64(arrow.Array.from_i64_options([.Some(10), .None, .Some(-3), .Some(5)]))? == .Some(12i64)
+    // Left-to-right overflow even though final mathematical sum would fit
+    assert (try sum_checked_i64(arrow.Array.from_i64s([std.i64.MAX, 1i64, -1i64]))).err() == .Some(.IntegerOverflow)
+    assert (try sum_checked_i64(arrow.Array.from_i64s([std.i64.MIN, -1i64]))).err() == .Some(.IntegerOverflow)
+
+    // Garbage i64.MAX in a null slot must NOT trigger overflow
+    let raw: std.bytes.Bytes = std.bytes.Bytes.with_capacity(16u64)
+    raw.push_u64_le(std.i64.MAX.to_u64())
+    raw.push_u64_le(std.i64.MAX.to_u64())
+    let nb = arrow.NullBuilder.with_capacity(2u64)
+    nb.append_valid(); nb.append_null()
+    let arr = arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(.Int64, arrow.Buffer.from_bytes(move raw), nb.finish(), 0u64, 2u64)?)
+    assert sum_checked_i64(arr)? == .Some(std.i64.MAX)
+
+    // sum_checked_i32
+    assert sum_checked_i32(arrow.Array.from_i32s([]))? == .None
+    assert sum_checked_i32(arrow.Array.from_i32s([100i32, -40i32]))? == .Some(60i32)
+    assert (try sum_checked_i32(arrow.Array.from_i32s([std.i32.MAX, 1i32]))).err() == .Some(.IntegerOverflow)
+    assert (try sum_checked_i32(arrow.Array.from_i32s([std.i32.MIN, -1i32]))).err() == .Some(.IntegerOverflow)
+    assert (try sum_checked_i32(arrow.Array.from_i64s([1i64]))).err() == .Some(.TypeMismatch)
+}
+
+test "float sum, min, max follow IEEE 754 totalOrder and ignore NaN in null slots" {
+    // Empty and all-null
+    assert sum_f64(arrow.Array.from_f64s([]))? == .None
+    assert min_f64(arrow.Array.from_f64s([]))? == .None
+    assert max_f64(arrow.Array.from_f64s([]))? == .None
+    assert sum_f64(arrow.Array.from_f64_options([.None, .None]))? == .None
+
+    // -0.0 < +0.0 under totalOrder
+    let neg_zero_bits: u64 = 0x8000_0000_0000_0000u64
+    let pos_zero_bits: u64 = 0x0000_0000_0000_0000u64
+    let zeros = agg_test_f64_array([pos_zero_bits, neg_zero_bits], [true, true])?
+    let .Some(zmin) = min_f64(zeros)? else { assert false; return }
+    let .Some(zmax) = max_f64(zeros)? else { assert false; return }
+    assert zmin.to_bits() == neg_zero_bits
+    assert zmax.to_bits() == pos_zero_bits
+
+    // -NaN < -Inf < finite < +Inf < +NaN
+    let pos_nan_bits: u64 = std.f64.NAN.to_bits()
+    let neg_nan_bits: u64 = pos_nan_bits | 0x8000_0000_0000_0000u64
+    let f64_mix = agg_test_f64_array(
+        [std.f64.NEG_INFINITY.to_bits(), pos_nan_bits, std.f64.INFINITY.to_bits(), neg_nan_bits],
+        [true, true, true, true],
+    )?
+    let .Some(mn) = min_f64(f64_mix)? else { assert false; return }
+    let .Some(mx) = max_f64(f64_mix)? else { assert false; return }
+    assert mn.to_bits() == neg_nan_bits && mx.to_bits() == pos_nan_bits
+
+    // Positive NaN with finite numbers: min = 1.0, max = +NaN
+    let f64_pos_nan = arrow.Array.from_f64s([std.f64.NAN, 1.0, 42.0])
+    assert min_f64(f64_pos_nan)? == .Some(1.0)
+    let .Some(mx2) = max_f64(f64_pos_nan)? else { assert false; return }
+    assert mx2.is_nan()
+
+    // NaN sitting inside a NULL slot must be ignored by sum_f64, min_f64, max_f64
+    let f64_null_nan = agg_test_f64_array(
+        [pos_nan_bits, (2.5f64).to_bits(), neg_nan_bits, (7.5f64).to_bits()],
+        [false, true, false, true],
+    )?
+    assert sum_f64(f64_null_nan)? == .Some(10.0)
+    assert min_f64(f64_null_nan)? == .Some(2.5)
+    assert max_f64(f64_null_nan)? == .Some(7.5)
+
+    // Extreme total-order NaN bit patterns (0x7fff.. and 0xffff..) as sole valid values
+    let max_tot = agg_test_f64_array([0x7fff_ffff_ffff_ffffu64, 0u64], [true, false])?
+    let .Some(mt_min) = min_f64(max_tot)? else { assert false; return }
+    assert mt_min.to_bits() == 0x7fff_ffff_ffff_ffffu64
+
+    // f32 totalOrder and sum
+    let f32_neg0: u32 = 0x8000_0000u32
+    let f32_pos0: u32 = 0x0000_0000u32
+    let f32_pnan: u32 = std.f32.NAN.to_bits()
+    let f32_nnan: u32 = f32_pnan | 0x8000_0000u32
+    let f32_zeros = agg_test_f32_array([f32_pos0, f32_neg0], [true, true])?
+    let .Some(zmin32) = min_f32(f32_zeros)? else { assert false; return }
+    let .Some(zmax32) = max_f32(f32_zeros)? else { assert false; return }
+    assert zmin32.to_bits() == f32_neg0 && zmax32.to_bits() == f32_pos0
+
+    let f32_mix = agg_test_f32_array([f32_pnan, (1.5f32).to_bits(), f32_nnan, (3.5f32).to_bits()], [false, true, false, true])?
+    assert sum_f32(f32_mix)? == .Some(5.0f32)
+    assert min_f32(f32_mix)? == .Some(1.5f32)
+    assert max_f32(f32_mix)? == .Some(3.5f32)
+}
+
+test "min and max for i64, i32, u64 handle extremes, nulls, and slices" {
+    let a64 = arrow.Array.from_i64_options([.Some(std.i64.MIN), .Some(5), .None, .Some(-9), .Some(std.i64.MAX)]).into_slice(1u64, 3u64)?
+    assert min_i64(a64)? == .Some(-9i64)
+    assert max_i64(a64)? == .Some(5i64)
+
+    let b32 = arrow.Int32Builder.with_capacity(4u64)
+    b32.append_null(); b32.append(std.i32.MAX); b32.append(std.i32.MIN); b32.append(0i32)
+    let a32 = b32.finish()
+    assert min_i32(a32)? == .Some(std.i32.MIN)
+    assert max_i32(a32)? == .Some(std.i32.MAX)
+
+    let bu64 = arrow.UInt64Builder.with_capacity(4u64)
+    bu64.append_null(); bu64.append(std.u64.MAX); bu64.append(0u64); bu64.append(42u64)
+    let au64 = bu64.finish()
+    assert min_u64(au64)? == .Some(0u64)
+    assert max_u64(au64)? == .Some(std.u64.MAX)
+}
+
+test "boolean aggregations handle empty, all-null, short-circuit, and non-zero bit offsets" {
+    assert min_boolean(agg_test_make_bool([], 0u64, 0u64)?) == .None
+    assert max_boolean(agg_test_make_bool([], 0u64, 0u64)?) == .None
+    assert bool_and(agg_test_make_bool([.None, .None, .None], 3u64, 5u64)?) == .None
+    assert bool_or(agg_test_make_bool([.None, .None, .None], 3u64, 5u64)?) == .None
+
+    let all_t = agg_test_make_bool([.None, .Some(true), .Some(true), .None, .Some(true)], 7u64, 11u64)?
+    assert min_boolean(all_t) == .Some(true) && max_boolean(all_t) == .Some(true)
+    assert bool_and(all_t) == .Some(true) && bool_or(all_t) == .Some(true)
+
+    let all_f = agg_test_make_bool([.None, .Some(false), .Some(false), .None], 5u64, 13u64)?
+    assert min_boolean(all_f) == .Some(false) && max_boolean(all_f) == .Some(false)
+    assert bool_and(all_f) == .Some(false) && bool_or(all_f) == .Some(false)
+
+    // Single false in the tail past 128 bits
+    let long_t: Vec<Option<bool>> = Vec.with_capacity(135u64)
+    for _ in 0u64..134u64 { long_t.push(.Some(true)) }
+    long_t.push(.Some(false))
+    let arr_t = agg_test_make_bool(long_t, 5u64, 0u64)?
+    assert min_boolean(arr_t) == .Some(false) && max_boolean(arr_t) == .Some(true)
+}
+
+test "min/max binary and string handle empty, nulls, slices, large offsets, and unsigned byte order" {
+    let strs = arrow.Array.from_str_options([.Some("zzz"), .None, .Some("beta"), .Some("alpha"), .Some(""), .Some("aaa")]).into_slice(1u64, 4u64)?
+    assert min_string(strs)? == .Some("")
+    assert max_string(strs)? == .Some("beta")
+    assert min_string(arrow.Array.from_strs([])?)? == .None
+    assert max_string(arrow.Array.from_str_options([.None, .None])?)? == .None
+
+    // LargeUtf8
+    let ls = arrow.LargeStringBuilder.with_capacity(3u64, 16u64)
+    ls.append_null(); ls.append("pear"); ls.append("apple")
+    let ls_arr = ls.finish()
+    assert min_string(ls_arr)? == .Some("apple")
+    assert max_string(ls_arr)? == .Some("pear")
+
+    // Binary with high bytes (0xff > 0x7f unsigned)
+    let bb = arrow.BinaryBuilder.with_capacity(4u64, 16u64)
+    bb.append([0xffu8, 0x00u8])?
+    bb.append_null()
+    bb.append([0x7fu8, 0xffu8])?
+    bb.append([0x7fu8])?
+    let bin_arr = bb.finish()
+    let .Some(bmin) = min_binary(bin_arr)? else { assert false; return }
+    let .Some(bmax) = max_binary(bin_arr)? else { assert false; return }
+    assert bmin.len() == 1u64 && bmin[0u64] == 0x7fu8
+    assert bmax.len() == 2u64 && bmax[0u64] == 0xffu8 && bmax[1u64] == 0x00u8
+
+    // LargeBinary and multibyte UTF-8
+    let lbin_offs = std.bytes.Bytes.new()
+    lbin_offs.push_u64_le(0u64); lbin_offs.push_u64_le(2u64); lbin_offs.push_u64_le(2u64); lbin_offs.push_u64_le(4u64)
+    let lbin_data = std.bytes.Bytes.new()
+    lbin_data.push_bytes([0x80u8, 0x01u8, 0x7fu8, 0xffu8])
+    let lbin_nb = arrow.NullBuilder.with_capacity(3u64)
+    lbin_nb.append_valid(); lbin_nb.append_null(); lbin_nb.append_valid()
+    let lbin = arrow.Array.Binary(arrow.BinaryArray.from_parts(
+        .LargeBinary,
+        arrow.Buffer.from_bytes(move lbin_offs),
+        arrow.Buffer.from_bytes(move lbin_data),
+        lbin_nb.finish(),
+        0u64,
+        3u64,
+    )?)
+    let .Some(lb_min) = min_binary(lbin)? else { assert false; return }
+    let .Some(lb_max) = max_binary(lbin)? else { assert false; return }
+    assert lb_min.len() == 2u64 && lb_min[0u64] == 0x7fu8 && lb_max[0u64] == 0x80u8
+
+    let utf8_multi = arrow.Array.from_strs(["éclair", "apple", "Ωmega", "banana"])?
+    assert min_string(utf8_multi)? == .Some("apple")
+    assert max_string(utf8_multi)? == .Some("Ωmega")
+
+    // Type mismatches
+    assert (try min_binary(strs)).err() == .Some(.TypeMismatch)
+    assert (try min_string(bin_arr)).err() == .Some(.TypeMismatch)
+}
+
+test "seeded aggregations cover all integer widths, f32, checked sums, and strings" (seed: u64) {
+    let h0 = std.hash.mix64(seed)
+    let len: u64 = (h0 % 140u64) + 1u64
+    let b_i8 = arrow.Int8Builder.with_capacity(len)
+    let b_i16 = arrow.Int16Builder.with_capacity(len)
+    let b_i32 = arrow.Int32Builder.with_capacity(len)
+    let b_u8 = arrow.UInt8Builder.with_capacity(len)
+    let b_u16 = arrow.UInt16Builder.with_capacity(len)
+    let b_u32 = arrow.UInt32Builder.with_capacity(len)
+    let b_u64 = arrow.UInt64Builder.with_capacity(len)
+    let b_f32 = arrow.Float32Builder.with_capacity(len)
+    let b_str = arrow.StringBuilder.with_capacity(len, len * 4u64)
+
+    let has: bool = false
+    let si8: i8 = 0i8
+    let si16: i16 = 0i16
+    let si32: i32 = 0i32
+    let su8: u8 = 0u8
+    let su16: u16 = 0u16
+    let su32: u32 = 0u32
+    let su64: u64 = 0u64
+    let mni32: i32 = std.i32.MAX
+    let mxi32: i32 = std.i32.MIN
+    let mnu64: u64 = std.u64.MAX
+    let mxu64: u64 = 0u64
+    let mn_str: str = ""
+    let mx_str: str = ""
+    let words: [str] = ["", "a", "aa", "ab", "b", "ba", "z", "zz"]
+
+    for i in 0u64..len {
+        let h = std.hash.mix64(seed ^ (i + 777u64))
+        if (h % 4u64) == 0u64 {
+            b_i8.append_null(); b_i16.append_null(); b_i32.append_null()
+            b_u8.append_null(); b_u16.append_null(); b_u32.append_null(); b_u64.append_null()
+            b_f32.append_null(); b_str.append_null()
+        } else {
+            let v8: i8 = (h & 0xffu64).to_i8()
+            let v16: i16 = (h & 0xffffu64).to_i16()
+            let v32: i32 = ((h % 2000u64).to_i32()) - 1000i32
+            let vu8: u8 = (h & 0xffu64).to_u8()
+            let vu16: u16 = (h & 0xffffu64).to_u16()
+            let vu32: u32 = (h & 0xffff_ffffu64).to_u32()
+            let vu64: u64 = h
+            let vf32: f32 = ((h % 100u64).to_i32() - 50i32).to_f32()
+            let vs: str = words[h % words.len()]
+            b_i8.append(v8); b_i16.append(v16); b_i32.append(v32)
+            b_u8.append(vu8); b_u16.append(vu16); b_u32.append(vu32); b_u64.append(vu64)
+            b_f32.append(vf32); b_str.append(vs)?
+
+            si8 = si8.wrapping_add(v8)
+            si16 = si16.wrapping_add(v16)
+            si32 = si32.wrapping_add(v32)
+            su8 = su8.wrapping_add(vu8)
+            su16 = su16.wrapping_add(vu16)
+            su32 = su32.wrapping_add(vu32)
+            su64 = su64.wrapping_add(vu64)
+            if !has {
+                has = true
+                mni32 = v32; mxi32 = v32
+                mnu64 = vu64; mxu64 = vu64
+                mn_str = vs.clone(); mx_str = vs.clone()
+            } else {
+                if v32 < mni32 { mni32 = v32 }
+                if v32 > mxi32 { mxi32 = v32 }
+                if vu64 < mnu64 { mnu64 = vu64 }
+                if vu64 > mxu64 { mxu64 = vu64 }
+                if vs < mn_str { mn_str = vs.clone() }
+                if vs > mx_str { mx_str = vs.clone() }
+            }
+        }
+    }
+
+    let a_i8 = b_i8.finish()
+    let a_i16 = b_i16.finish()
+    let a_i32 = b_i32.finish()
+    let a_u8 = b_u8.finish()
+    let a_u16 = b_u16.finish()
+    let a_u32 = b_u32.finish()
+    let a_u64 = b_u64.finish()
+    let a_f32 = b_f32.finish()
+    let a_str = b_str.finish()
+
+    if !has {
+        assert sum_i8(a_i8)? == .None && sum_i16(a_i16)? == .None && sum_i32(a_i32)? == .None
+        assert sum_u8(a_u8)? == .None && sum_u16(a_u16)? == .None && sum_u32(a_u32)? == .None && sum_u64(a_u64)? == .None
+        assert sum_checked_i32(a_i32)? == .None && min_i32(a_i32)? == .None && max_i32(a_i32)? == .None
+        assert min_u64(a_u64)? == .None && max_u64(a_u64)? == .None
+        assert sum_f32(a_f32)? == .None && min_string(a_str)? == .None && max_string(a_str)? == .None
+    } else {
+        assert sum_i8(a_i8)? == .Some(si8)
+        assert sum_i16(a_i16)? == .Some(si16)
+        assert sum_i32(a_i32)? == .Some(si32)
+        assert sum_checked_i32(a_i32)? == .Some(si32)
+        assert sum_u8(a_u8)? == .Some(su8)
+        assert sum_u16(a_u16)? == .Some(su16)
+        assert sum_u32(a_u32)? == .Some(su32)
+        assert sum_u64(a_u64)? == .Some(su64)
+        assert min_i32(a_i32)? == .Some(mni32)
+        assert max_i32(a_i32)? == .Some(mxi32)
+        assert min_u64(a_u64)? == .Some(mnu64)
+        assert max_u64(a_u64)? == .Some(mxu64)
+        assert min_string(a_str)? == .Some(mn_str)
+        assert max_string(a_str)? == .Some(mx_str)
+    }
+}
+
+test "bitwise aggregations bit_and_i64, bit_or_i64, bit_xor_i64" {
+    assert bit_and_i64(arrow.Array.from_i64s([]))? == .None
+    assert bit_or_i64(arrow.Array.from_i64_options([.None, .None]))? == .None
+    assert bit_xor_i64(arrow.Array.from_i64_options([.None]))? == .None
+
+    let a = arrow.Array.from_i64_options([.None, .Some(6i64), .Some(3i64), .None, .Some(7i64)])
+    assert bit_and_i64(a)? == .Some(2i64)
+    assert bit_or_i64(a)? == .Some(7i64)
+    assert bit_xor_i64(a)? == .Some(2i64)
+
+    let neg = arrow.Array.from_i64s([-1i64, -2i64, -5i64]).into_slice(1u64, 2u64)?
+    assert bit_and_i64(neg)? == .Some(-2i64 & -5i64)
+    assert bit_or_i64(neg)? == .Some(-2i64 | -5i64)
+    assert bit_xor_i64(neg)? == .Some(-2i64 ^ -5i64)
+}
+
+test "aggregations match scalar reference oracle across seeded sliced nullable arrays" (seed: u64) {
+    let h0 = std.hash.mix64(seed)
+    let full_len: u64 = 160u64
+    let slice_off: u64 = h0 % 23u64
+    let slice_len: u64 = (h0 >> 8u64) % (full_len - slice_off)
+
+    let vals: Vec<Option<i64>> = Vec.with_capacity(full_len)
+    let bvals: Vec<Option<bool>> = Vec.with_capacity(full_len)
+    let fbits: Vec<u64> = Vec.with_capacity(full_len)
+    let fvalid: Vec<bool> = Vec.with_capacity(full_len)
+    for i in 0u64..full_len {
+        let h = std.hash.mix64(seed ^ (i + 1u64))
+        if (h % 5u64) == 0u64 {
+            vals.push(.None)
+            bvals.push(.None)
+            fbits.push(std.f64.NAN.to_bits())
+            fvalid.push(false)
+        } else {
+            vals.push(.Some(h.to_i64()))
+            bvals.push(.Some((h & 1u64) != 0u64))
+            let fb: u64 = match h % 11u64 {
+                0u64 => 0x8000_0000_0000_0000u64
+                1u64 => 0x0000_0000_0000_0000u64
+                2u64 => std.f64.INFINITY.to_bits()
+                3u64 => std.f64.NEG_INFINITY.to_bits()
+                4u64 => std.f64.NAN.to_bits()
+                5u64 => std.f64.NAN.to_bits() | 0x8000_0000_0000_0000u64
+                _ => ((h.to_i64() % 1000i64).to_f64() * 0.25).to_bits()
+            }
+            fbits.push(fb)
+            fvalid.push(true)
+        }
+    }
+
+    let arr64 = arrow.Array.from_i64_options(vals).into_slice(slice_off, slice_len)?
+    let arr_bool = agg_test_make_bool(bvals, 0u64, 0u64)?.into_slice(slice_off, slice_len)?
+    let arr_f64 = agg_test_f64_array(fbits, fvalid)?.into_slice(slice_off, slice_len)?
+
+    let has: bool = false
+    let ref_sum: i64 = 0i64
+    let ref_min: i64 = std.i64.MAX
+    let ref_max: i64 = std.i64.MIN
+    let ref_and: i64 = -1i64
+    let ref_or: i64 = 0i64
+    let ref_xor: i64 = 0i64
+    let ref_bmin: bool = true
+    let ref_bmax: bool = false
+    let ref_fmin_bits: u64 = 0u64
+    let ref_fmax_bits: u64 = 0u64
+    let ref_fmin_key: i64 = std.i64.MAX
+    let ref_fmax_key: i64 = std.i64.MIN
+    for j in 0u64..slice_len {
+        let idx: u64 = slice_off + j
+        match vals[idx] {
+            .None => ()
+            .Some(v) => {
+                if !has {
+                    has = true
+                    ref_min = v
+                    ref_max = v
+                    ref_fmin_bits = fbits[idx]
+                    ref_fmax_bits = fbits[idx]
+                    ref_fmin_key = agg_f64_total_key(fbits[idx])
+                    ref_fmax_key = agg_f64_total_key(fbits[idx])
+                } else {
+                    if v < ref_min { ref_min = v }
+                    if v > ref_max { ref_max = v }
+                    let fk: i64 = agg_f64_total_key(fbits[idx])
+                    if fk < ref_fmin_key { ref_fmin_key = fk; ref_fmin_bits = fbits[idx] }
+                    if fk > ref_fmax_key { ref_fmax_key = fk; ref_fmax_bits = fbits[idx] }
+                }
+                ref_sum = ref_sum.wrapping_add(v)
+                ref_and = ref_and & v
+                ref_or = ref_or | v
+                ref_xor = ref_xor ^ v
+            }
+        }
+        match bvals[idx] {
+            .None => ()
+            .Some(bv) => {
+                if !bv { ref_bmin = false }
+                if bv { ref_bmax = true }
+            }
+        }
+    }
+
+    if !has {
+        assert sum_i64(arr64)? == .None
+        assert min_i64(arr64)? == .None
+        assert max_i64(arr64)? == .None
+        assert bit_and_i64(arr64)? == .None
+        assert bit_or_i64(arr64)? == .None
+        assert bit_xor_i64(arr64)? == .None
+        assert min_boolean(arr_bool) == .None
+        assert max_boolean(arr_bool) == .None
+        assert min_f64(arr_f64)? == .None
+        assert max_f64(arr_f64)? == .None
+    } else {
+        assert sum_i64(arr64)? == .Some(ref_sum)
+        assert min_i64(arr64)? == .Some(ref_min)
+        assert max_i64(arr64)? == .Some(ref_max)
+        assert bit_and_i64(arr64)? == .Some(ref_and)
+        assert bit_or_i64(arr64)? == .Some(ref_or)
+        assert bit_xor_i64(arr64)? == .Some(ref_xor)
+        assert min_boolean(arr_bool) == .Some(ref_bmin)
+        assert max_boolean(arr_bool) == .Some(ref_bmax)
+        assert bool_and(arr_bool) == .Some(ref_bmin)
+        assert bool_or(arr_bool) == .Some(ref_bmax)
+        let .Some(got_fmin) = min_f64(arr_f64)? else { assert false; return }
+        let .Some(got_fmax) = max_f64(arr_f64)? else { assert false; return }
+        assert got_fmin.to_bits() == ref_fmin_bits
+        assert got_fmax.to_bits() == ref_fmax_bits
+    }
+}

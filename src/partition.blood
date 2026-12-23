@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: Apache-2.0
+// Adapted from Apache Arrow Rust 60.2.0, arrow-ord/src/partition.rs.
+// Copyright 2016-2026 The Apache Software Foundation. See NOTICE.
+namespace bloodyarrow
+
+/// Half-open contiguous row range `[start, end)` of consecutive equal rows.
+@derive(Copy, Eq, Show)
+pub struct PartitionRange {
+    pub start: u64
+    pub end: u64
+}
+
+/// Mark bit `i` in `boundaries` whenever row `i` and row `i + 1` of `col` differ
+/// in logical nullability or value. Existing set bits are preserved (OR semantics).
+priv fn part_find_boundaries(col: arrow.Array, mut boundaries: [u8]) fails { arrow.Error } {
+    let n: u64 = col.len()
+    if n < 2u64 { return }
+    let slice_len: u64 = n - 1u64
+    match col {
+        .Null(_) => ()
+        .Boolean(b) => {
+            let has_nulls: bool = b.null_count() > 0u64
+            for i in 0u64..slice_len {
+                if arrow.get_bit(boundaries, i) { continue }
+                let diff: bool = if has_nulls {
+                    let v0: bool = b.is_valid(i)
+                    let v1: bool = b.is_valid(i + 1u64)
+                    if !v0 && !v1 { false }
+                    else if v0 != v1 { true }
+                    else { b.value(i) != b.value(i + 1u64) }
+                } else {
+                    b.value(i) != b.value(i + 1u64)
+                }
+                if diff { arrow.set_bit(mut boundaries, i, true) }
+            }
+        }
+        .Primitive(p) => {
+            let has_nulls: bool = p.null_count() > 0u64
+            let width: u64 = p.byte_width()
+            let raw: [u8] = p.raw_values()
+            for i in 0u64..slice_len {
+                if arrow.get_bit(boundaries, i) { continue }
+                if has_nulls {
+                    let v0: bool = p.is_valid(i)
+                    let v1: bool = p.is_valid(i + 1u64)
+                    if !v0 && !v1 { continue }
+                    if v0 != v1 {
+                        arrow.set_bit(mut boundaries, i, true)
+                        continue
+                    }
+                }
+                // All primitive types in Arrow Rust use bitwise equality under totalOrder
+                // (including Float32/Float64 via total_cmp and Decimal128 two's-complement).
+                let off0: u64 = i * width
+                let off1: u64 = off0 + width
+                let diff: bool = match width {
+                    1u64 => raw[off0] != raw[off1]
+                    2u64 => std.bytes.load_u16_le(raw, off0) != std.bytes.load_u16_le(raw, off1)
+                    4u64 => std.bytes.load_u32_le(raw, off0) != std.bytes.load_u32_le(raw, off1)
+                    8u64 => std.bytes.load_u64_le(raw, off0) != std.bytes.load_u64_le(raw, off1)
+                    _ => !std.slice.eq(raw[off0..off1], raw[off1..off1 + width])
+                }
+                if diff { arrow.set_bit(mut boundaries, i, true) }
+            }
+        }
+        .Binary(b) => {
+            let has_nulls: bool = b.null_count() > 0u64
+            for i in 0u64..slice_len {
+                if arrow.get_bit(boundaries, i) { continue }
+                if has_nulls {
+                    let v0: bool = b.is_valid(i)
+                    let v1: bool = b.is_valid(i + 1u64)
+                    if !v0 && !v1 { continue }
+                    if v0 != v1 {
+                        arrow.set_bit(mut boundaries, i, true)
+                        continue
+                    }
+                }
+                if !std.slice.eq(b.bytes_at(i), b.bytes_at(i + 1u64)) {
+                    arrow.set_bit(mut boundaries, i, true)
+                }
+            }
+        }
+        .FixedSizeBinary(f) => {
+            let has_nulls: bool = f.null_count() > 0u64
+            for i in 0u64..slice_len {
+                if arrow.get_bit(boundaries, i) { continue }
+                if has_nulls {
+                    let v0: bool = f.is_valid(i)
+                    let v1: bool = f.is_valid(i + 1u64)
+                    if !v0 && !v1 { continue }
+                    if v0 != v1 {
+                        arrow.set_bit(mut boundaries, i, true)
+                        continue
+                    }
+                }
+                if !std.slice.eq(f.bytes_at(i), f.bytes_at(i + 1u64)) {
+                    arrow.set_bit(mut boundaries, i, true)
+                }
+            }
+        }
+        .Dictionary(_) | .List(_) | .FixedSizeList(_) | .Struct(_) => {
+            let opts: SortOptions = SortOptions { descending: false, nulls_first: true }
+            for i in 0u64..slice_len {
+                if arrow.get_bit(boundaries, i) { continue }
+                let ord: std.Ordering = compare_array_values(col, i, col, i + 1u64, opts)?
+                if !(ord is .Equal) {
+                    arrow.set_bit(mut boundaries, i, true)
+                }
+            }
+        }
+    }
+}
+
+priv fn part_ranges_from_boundaries(boundaries: [u8], num_rows: u64) -> Vec<PartitionRange> {
+    let slice_len: u64 = num_rows - 1u64
+    let out: Vec<PartitionRange> = []
+    let current: u64 = 0u64
+    let byte_idx: u64 = 0u64
+    let num_bytes: u64 = boundaries.len()
+    while byte_idx < num_bytes {
+        let b: u8 = boundaries[byte_idx]
+        if b != 0u8 {
+            let base: u64 = byte_idx << 3u64
+            let m: u8 = b
+            while m != 0u8 {
+                let bit: u64 = m.trailing_zeros().to_u64()
+                let idx: u64 = base + bit
+                if idx < slice_len {
+                    let next: u64 = idx + 1u64
+                    out.push(PartitionRange { start: current, end: next })
+                    current = next
+                }
+                m = m & (m - 1u8)
+            }
+        }
+        byte_idx += 1u64
+    }
+    if current != num_rows {
+        out.push(PartitionRange { start: current, end: num_rows })
+    }
+    out
+}
+
+/// Partition lexicographically sorted `columns` into contiguous half-open ranges
+/// where all columns have equal consecutive values (and equal logical nullability).
+///
+/// Fails with `ColumnCountMismatch` if `columns` is empty or `LengthMismatch` if
+/// columns have differing row counts.
+pub fn partition(columns: [arrow.Array]) -> Vec<PartitionRange> fails { arrow.Error } {
+    if columns.is_empty() {
+        fail arrow.Error.ColumnCountMismatch
+    }
+    let num_rows: u64 = columns[0u64].len()
+    for c in 1u64..columns.len() {
+        if columns[c].len() != num_rows {
+            fail arrow.Error.LengthMismatch
+        }
+    }
+    if num_rows == 0u64 {
+        return []
+    }
+    if num_rows == 1u64 {
+        return [PartitionRange { start: 0u64, end: 1u64 }]
+    }
+    let boundary_bytes: u64 = arrow.bit_ceil_bytes(num_rows - 1u64)
+    let boundaries: std.bytes.Bytes = std.bytes.Bytes.zeroed(boundary_bytes)
+    let bslice: [u8] = boundaries.slice_mut(0u64, boundary_bytes)
+    for c in 0u64..columns.len() {
+        part_find_boundaries(columns[c], mut bslice)?
+    }
+    part_ranges_from_boundaries(boundaries.view_of(), num_rows)
+}

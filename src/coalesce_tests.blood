@@ -1,0 +1,314 @@
+// SPDX-License-Identifier: Apache-2.0
+namespace bloodyarrow
+
+priv fn coalesce_test_i32_batch(start: i32, count: u64) -> arrow.RecordBatch fails { arrow.Error } {
+    let schema = arrow.Schema.new([arrow.Field.new("a", .Int32, false)])
+    let b = arrow.Int32Builder.with_capacity(count)
+    for i in 0..count {
+        b.append(start + i.to_i32())
+    }
+    arrow.RecordBatch.new(move schema, [b.finish()])?
+}
+
+priv fn coalesce_test_drain(mut c: BatchCoalescer) -> Vec<arrow.RecordBatch> {
+    let out: Vec<arrow.RecordBatch> = []
+    loop {
+        match c.next_completed_batch() {
+            .Some(b) => out.push(move b)
+            .None => break
+        }
+    }
+    out
+}
+
+test "BatchCoalescer basic coalescing, exact target boundary, and getters" {
+    let schema = arrow.Schema.new([arrow.Field.new("a", .Int32, false)])
+    let c = BatchCoalescer.new(schema, 4)
+    assert c.schema() == schema
+    assert c.target_batch_size() == 4
+    assert c.buffered_rows() == 0
+    assert !c.is_completed()
+    assert !c.has_completed_batch()
+    assert c.is_empty()
+
+    // 3 rows buffered (< target 4)
+    assert c.push_batch(coalesce_test_i32_batch(1, 3)?)? == .Continue
+    assert c.buffered_rows() == 3 && !c.has_completed_batch() && !c.is_empty()
+    assert c.next_completed_batch().is_none()
+
+    // +2 rows -> 1 completed batch of 4 rows, 1 row still buffered
+    assert c.push_batch(coalesce_test_i32_batch(4, 2)?)? == .Continue
+    assert c.buffered_rows() == 1 && c.has_completed_batch()
+    let .Some(b0) = c.next_completed_batch() else { assert false; return }
+    assert b0.num_rows() == 4
+    let .Primitive(p0) = b0.column(0) else { assert false; return }
+    assert p0.i32_at(0) == 1 && p0.i32_at(1) == 2 && p0.i32_at(2) == 3 && p0.i32_at(3) == 4
+    assert c.next_completed_batch().is_none()
+
+    // +3 rows -> exact target boundary (1 + 3 == 4), leaves buffered_rows == 0
+    assert c.push_batch(coalesce_test_i32_batch(6, 3)?)? == .Continue
+    assert c.buffered_rows() == 0 && c.has_completed_batch()
+    let .Some(b1) = c.next_completed_batch() else { assert false; return }
+    assert b1.num_rows() == 4
+    let .Primitive(p1) = b1.column(0) else { assert false; return }
+    assert p1.i32_at(0) == 5 && p1.i32_at(3) == 8
+
+    // finish_buffered_batch with 0 buffered rows emits nothing
+    c.finish_buffered_batch()?
+    assert c.next_completed_batch().is_none() && c.is_empty()
+}
+
+test "BatchCoalescer handles 0-row batches and oversized batches" {
+    let schema = arrow.Schema.new([arrow.Field.new("a", .Int32, false)])
+    let c = BatchCoalescer.new(schema, 4)
+
+    // Leading 0-row batch is a no-op
+    assert c.push_batch(coalesce_test_i32_batch(0, 0)?)? == .Continue
+    assert c.buffered_rows() == 0 && !c.has_completed_batch()
+
+    // Single oversized batch of 11 rows -> [4, 4] completed + 3 buffered
+    assert c.push_batch(coalesce_test_i32_batch(0, 11)?)? == .Continue
+    assert c.buffered_rows() == 3
+
+    // Interleaved 0-row batch does not flush or alter buffered rows
+    assert c.push_batch(coalesce_test_i32_batch(999, 0)?)? == .Continue
+    assert c.buffered_rows() == 3
+
+    // Another oversized batch of 9 rows (3 + 9 = 12) -> 3 more completed batches of 4, 0 buffered
+    assert c.push_batch(coalesce_test_i32_batch(11, 9)?)? == .Continue
+    assert c.buffered_rows() == 0
+
+    let batches = coalesce_test_drain(mut c)
+    assert batches.len() == 5
+    for i in 0..5 {
+        assert batches[i].num_rows() == 4
+        let .Primitive(p) = batches[i].column(0) else { assert false; return }
+        for j in 0..4 {
+            assert p.i32_at(j) == (i * 4 + j).to_i32()
+        }
+    }
+}
+
+test "BatchCoalescer handles 0-column batches with nonzero row counts" {
+    let empty_schema = arrow.Schema.new([])
+    let c = BatchCoalescer.new(empty_schema, 4)
+
+    assert c.push_batch(arrow.RecordBatch.with_row_count(empty_schema.clone(), [], 0)?)? == .Continue
+    assert c.buffered_rows() == 0
+
+    assert c.push_batch(arrow.RecordBatch.with_row_count(empty_schema.clone(), [], 3)?)? == .Continue
+    assert c.buffered_rows() == 3 && !c.has_completed_batch()
+
+    assert c.push_batch(arrow.RecordBatch.with_row_count(empty_schema.clone(), [], 10)?)? == .Continue
+    assert c.buffered_rows() == 1
+    c.finish_buffered_batch()?
+
+    let out = coalesce_test_drain(mut c)
+    assert out.len() == 4
+    assert out[0].num_columns() == 0 && out[0].num_rows() == 4
+    assert out[1].num_columns() == 0 && out[1].num_rows() == 4
+    assert out[2].num_columns() == 0 && out[2].num_rows() == 4
+    assert out[3].num_columns() == 0 && out[3].num_rows() == 1
+}
+
+test "BatchCoalescer with_fetch including fetch == Some(0) and exact/partial boundaries" {
+    let schema = arrow.Schema.new([arrow.Field.new("a", .Int32, false)])
+
+    // fetch == Some(0): immediately completed, accepts 0 rows
+    let c0 = BatchCoalescer.new(schema, 4).with_fetch(.Some(0))
+    assert c0.is_completed() && c0.buffered_rows() == 0
+    assert c0.push_batch(coalesce_test_i32_batch(0, 0)?)? == .LimitReached
+    assert c0.push_batch(coalesce_test_i32_batch(0, 10)?)? == .LimitReached
+    c0.finish_buffered_batch()?
+    assert c0.next_completed_batch().is_none()
+
+    // fetch == Some(6) with target 4: push 3, push 10 -> outputs [4, 2] and stops
+    let c6 = BatchCoalescer.new(schema, 4).with_fetch(.Some(6))
+    assert !c6.is_completed()
+    assert c6.push_batch(coalesce_test_i32_batch(10, 3)?)? == .Continue
+    assert !c6.is_completed() && c6.buffered_rows() == 3
+    assert c6.push_batch(coalesce_test_i32_batch(13, 10)?)? == .LimitReached
+    assert c6.is_completed() && c6.buffered_rows() == 0
+    // Further pushes are ignored
+    assert c6.push_batch(coalesce_test_i32_batch(99, 5)?)? == .LimitReached
+    c6.finish_buffered_batch()?
+
+    let out6 = coalesce_test_drain(mut c6)
+    assert out6.len() == 2 && out6[0].num_rows() == 4 && out6[1].num_rows() == 2
+    let combined6 = concat_batches(schema, out6.view_of())?
+    let .Primitive(p6) = combined6.column(0) else { assert false; return }
+    for i in 0..6 {
+        assert p6.i32_at(i) == 10i32 + i.to_i32()
+    }
+
+    // fetch == Some(4) with target 4 (exact boundary)
+    let c4 = BatchCoalescer.new(schema, 4).with_fetch(.Some(4))
+    assert c4.push_batch(coalesce_test_i32_batch(0, 4)?)? == .LimitReached
+    assert c4.is_completed() && c4.buffered_rows() == 0
+    let out4 = coalesce_test_drain(mut c4)
+    assert out4.len() == 1 && out4[0].num_rows() == 4
+
+    // fetch with 0-column batches
+    let zschema = arrow.Schema.new([])
+    let cz = BatchCoalescer.new(zschema, 3).with_fetch(.Some(5))
+    assert cz.push_batch(arrow.RecordBatch.with_row_count(zschema.clone(), [], 2)?)? == .Continue
+    assert cz.push_batch(arrow.RecordBatch.with_row_count(zschema.clone(), [], 10)?)? == .LimitReached
+    let outz = coalesce_test_drain(mut cz)
+    assert outz.len() == 2 && outz[0].num_rows() == 3 && outz[1].num_rows() == 2
+}
+
+test "BatchCoalescer validates schema, target size, and handles dictionary overflow atomically" {
+    let schema = arrow.Schema.new([
+        arrow.Field.new("a", .Int32, false),
+        arrow.Field.new("b", .Utf8, true),
+    ])
+    let c_zero = BatchCoalescer.new(schema, 0)
+    assert (try c_zero.push_batch(arrow.RecordBatch.new(schema.clone(), [arrow.Array.from_i32s([1]), arrow.Array.from_strs(["x"])?])?)).err() == .Some(.SizeLimit)
+
+    let c = BatchCoalescer.new(schema, 4)
+    assert (try c.push_batch(coalesce_test_i32_batch(0, 2)?)).err() == .Some(.ColumnCountMismatch)
+    let wrong_t = arrow.RecordBatch.new(
+        arrow.Schema.new([arrow.Field.new("a", .Int64, false), arrow.Field.new("b", .Utf8, true)]),
+        [arrow.Array.from_i64s([1]), arrow.Array.from_strs(["x"])?],
+    )?
+    assert (try c.push_batch(wrong_t)).err() == .Some(.TypeMismatch)
+    assert c.buffered_rows() == 0 && c.is_empty()
+
+    // Non-nullable check respects fetch cutoff: null at row 2 is ignored when fetch == Some(2)
+    let nullable_schema = arrow.Schema.new([arrow.Field.new("a", .Int32, true)])
+    let non_null_schema = arrow.Schema.new([arrow.Field.new("a", .Int32, false)])
+    let b_builder = arrow.Int32Builder.new()
+    b_builder.append(1); b_builder.append(2); b_builder.append_null()
+    let batch_with_tail_null = arrow.RecordBatch.new(move nullable_schema, [b_builder.finish()])?
+    let c_lim = BatchCoalescer.new(non_null_schema, 4).with_fetch(.Some(2))
+    assert c_lim.push_batch(batch_with_tail_null.slice(0, 3)?)? == .LimitReached
+    let .Some(res_lim) = c_lim.next_completed_batch() else { assert false; return }
+    assert res_lim.num_rows() == 2
+
+    let c_nolim = BatchCoalescer.new(non_null_schema, 4)
+    assert (try c_nolim.push_batch(batch_with_tail_null)).err() == .Some(.NullabilityViolation)
+
+    // Dictionary key overflow on flush fails closed and leaves buffered_rows intact
+    let dict_dt = arrow.DataType.Dictionary {
+        key_type: .UInt8,
+        value_type: Box.new(.FixedSizeBinary { byte_width: 8i32 }),
+        ordered: false,
+    }
+    let dschema = arrow.Schema.new([arrow.Field.new("d", move dict_dt, false)])
+    let dc = BatchCoalescer.new(dschema, 258)
+    let db1 = arrow.RecordBatch.new(dschema.clone(), [concat_test_make_dict_u8_fsb8(0, 128)?])?
+    let db2 = arrow.RecordBatch.new(dschema.clone(), [concat_test_make_dict_u8_fsb8(128, 128)?])?
+    let db3 = arrow.RecordBatch.new(dschema.clone(), [concat_test_make_dict_u8_fsb8(256, 1)?])?
+    assert dc.push_batch(db1)? == .Continue
+    assert dc.push_batch(db2)? == .Continue
+    assert dc.push_batch(db3)? == .Continue
+    assert dc.buffered_rows() == 257
+    assert (try dc.finish_buffered_batch()).err() == .Some(.IntegerOverflow)
+    assert dc.buffered_rows() == 257
+
+    // Dictionary key overflow inside push_batch (when hitting target) rolls back pushed chunk cleanly
+    let dc2 = BatchCoalescer.new(dschema, 257)
+    let db4 = arrow.RecordBatch.new(dschema.clone(), [concat_test_make_dict_u8_fsb8(0, 128)?])?
+    let db5 = arrow.RecordBatch.new(dschema.clone(), [concat_test_make_dict_u8_fsb8(128, 128)?])?
+    let db6 = arrow.RecordBatch.new(dschema.clone(), [concat_test_make_dict_u8_fsb8(256, 1)?])?
+    assert dc2.push_batch(db4)? == .Continue
+    assert dc2.push_batch(db5)? == .Continue
+    assert dc2.buffered_rows() == 256
+    assert (try dc2.push_batch(db6)).err() == .Some(.IntegerOverflow)
+    assert dc2.buffered_rows() == 256
+}
+
+test "BatchCoalescer matches concat_batches on random batch streams, targets, and fetch limits" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let target = 1 + (rng.next() % 13)
+    let fetch_choice = rng.next() % 4
+    let fetch: Option<u64> = if fetch_choice == 0 {
+        .None
+    } else if fetch_choice == 1 {
+        .Some(0u64)
+    } else {
+        .Some(rng.next() % 45)
+    }
+
+    let schema = arrow.Schema.new([
+        arrow.Field.new("i", .Int64, true),
+        arrow.Field.new("b", .Boolean, true),
+        arrow.Field.new("s", .Utf8, true),
+    ])
+    let vocab: [str; 5] = ["a", "bb", "ccc", "", "é"]
+    let num_inputs = rng.next() % 12
+    let inputs: Vec<arrow.RecordBatch> = []
+    let total_input_rows = 0u64
+
+    for _ in 0..num_inputs {
+        let raw_len = rng.next() % 20
+        let lead = if raw_len == 0 { 0u64 } else { rng.next() % raw_len }
+        let slice_len = rng.next() % (raw_len - lead + 1)
+        let ib = arrow.Int64Builder.with_capacity(raw_len)
+        let bb = arrow.BooleanBuilder.with_capacity(raw_len)
+        let sb = arrow.StringBuilder.with_capacity(raw_len, raw_len * 4)
+        for _ in 0..raw_len {
+            if rng.next() % 4 == 0 { ib.append_null() } else { ib.append(rng.range_i64(-1000, 1000)) }
+            let bc = rng.next() % 3
+            if bc == 0 { bb.append_null() } else { bb.append(bc == 1) }
+            let sc = rng.next() % 6
+            if sc >= 5 { sb.append_null() } else { sb.append(vocab[sc])? }
+        }
+        let batch = arrow.RecordBatch.new(schema.clone(), [ib.finish(), bb.finish(), sb.finish()])?.into_slice(lead, slice_len)?
+        total_input_rows += slice_len
+        inputs.push(move batch)
+    }
+
+    let c = BatchCoalescer.new(schema, target).with_fetch(fetch)
+    let outputs: Vec<arrow.RecordBatch> = []
+    for i in 0..inputs.len() {
+        let status = c.push_batch(inputs[i])?
+        while c.has_completed_batch() {
+            if c.next_completed_batch() is .Some(b) {
+                outputs.push(move b)
+            }
+        }
+        if status == .LimitReached {
+            assert c.is_completed()
+            break
+        }
+    }
+    c.finish_buffered_batch()?
+    while c.has_completed_batch() {
+        if c.next_completed_batch() is .Some(b) {
+            outputs.push(move b)
+        }
+    }
+    assert c.buffered_rows() == 0 && c.is_empty()
+
+    let expected_rows = match fetch {
+        .Some(f) => if f < total_input_rows { f } else { total_input_rows }
+        .None => total_input_rows
+    }
+    // Every non-final output batch must have exact `target_batch_size` rows
+    if outputs.len() > 0 {
+        for i in 0..(outputs.len() - 1) {
+            assert outputs[i].num_rows() == target
+        }
+        assert outputs[outputs.len() - 1].num_rows() > 0 && outputs[outputs.len() - 1].num_rows() <= target
+    }
+
+    let got = concat_batches(schema, outputs.view_of())?
+    let all_in = concat_batches(schema, inputs.view_of())?
+    let expected = all_in.slice(0, expected_rows)?
+    assert got.num_rows() == expected.num_rows()
+    let .Primitive(gi) = got.column(0) else { assert false; return }
+    let .Primitive(ei) = expected.column(0) else { assert false; return }
+    let .Boolean(gb) = got.column(1) else { assert false; return }
+    let .Boolean(eb) = expected.column(1) else { assert false; return }
+    let .Binary(gs) = got.column(2) else { assert false; return }
+    let .Binary(es) = expected.column(2) else { assert false; return }
+    for r in 0..expected_rows {
+        assert gi.is_valid(r) == ei.is_valid(r)
+        if gi.is_valid(r) { assert gi.i64_at(r) == ei.i64_at(r) }
+        assert gb.is_valid(r) == eb.is_valid(r)
+        if gb.is_valid(r) { assert gb.value(r) == eb.value(r) }
+        assert gs.is_valid(r) == es.is_valid(r)
+        if gs.is_valid(r) { assert gs.get_str(r)? == es.get_str(r)? }
+    }
+}

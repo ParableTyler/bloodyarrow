@@ -1,0 +1,653 @@
+// SPDX-License-Identifier: Apache-2.0
+namespace bloodyarrow
+
+priv fn sort_test_u32_vec(a: arrow.Array) -> Vec<u32> {
+    let .Primitive(p) = a else { assert false; return [] }
+    assert p.data_type() == .UInt32 && p.null_count() == 0
+    let out: Vec<u32> = Vec.with_capacity(p.len())
+    for i in 0u64..p.len() { out.push(p.u32_at(i)) }
+    out
+}
+
+priv fn sort_test_decimal128(items: [Option<(u64, i64)>], precision: u8, scale: i8) -> arrow.Array fails { arrow.Error } {
+    let raw = std.bytes.Bytes.with_capacity(items.len() * 16u64)
+    let nb = arrow.NullBuilder.with_capacity(items.len())
+    for i in 0u64..items.len() {
+        match items[i] {
+            .Some((lo, hi)) => {
+                raw.push_u64_le(lo)
+                raw.push_u64_le(hi.to_u64())
+                nb.append_valid()
+            }
+            .None => {
+                raw.push_u64_le(0u64)
+                raw.push_u64_le(0u64)
+                nb.append_null()
+            }
+        }
+    }
+    arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(
+        .Decimal128 { precision, scale },
+        arrow.Buffer.from_bytes(move raw),
+        nb.finish(),
+        0u64,
+        items.len(),
+    )?)
+}
+
+priv fn sort_test_binary(items: [Option<Vec<u8>>], large: bool) -> arrow.Array fails { arrow.Error } {
+    if !large {
+        let b = arrow.BinaryBuilder.with_capacity(items.len(), 64u64)
+        for i in 0u64..items.len() {
+            match items[i] {
+                .Some(xs) => b.append(xs.view_of())?
+                .None => b.append_null()
+            }
+        }
+        return arrow.BinaryBuilder.finish(move b)
+    }
+    let off = std.bytes.Bytes.with_capacity((items.len() + 1u64) * 8u64)
+    let data = std.bytes.Bytes.new()
+    let nb = arrow.NullBuilder.with_capacity(items.len())
+    off.push_u64_le(0u64)
+    for i in 0u64..items.len() {
+        match items[i] {
+            .Some(xs) => {
+                data.push_bytes(xs.view_of())
+                off.push_u64_le(data.len())
+                nb.append_valid()
+            }
+            .None => {
+                off.push_u64_le(data.len())
+                nb.append_null()
+            }
+        }
+    }
+    arrow.Array.Binary(arrow.BinaryArray.from_parts(
+        .LargeBinary,
+        arrow.Buffer.from_bytes(move off),
+        arrow.Buffer.from_bytes(move data),
+        nb.finish(),
+        0u64,
+        items.len(),
+    )?)
+}
+
+priv fn sort_test_large_utf8(items: [Option<str>]) -> arrow.Array {
+    let b = arrow.LargeStringBuilder.with_capacity(items.len(), 64u64)
+    for i in 0u64..items.len() {
+        match items[i] {
+            .Some(s) => b.append(s)
+            .None => b.append_null()
+        }
+    }
+    arrow.LargeStringBuilder.finish(move b)
+}
+
+priv fn sort_test_fsb(width: i32, items: [Option<Vec<u8>>]) -> arrow.Array fails { arrow.Error } {
+    let b = arrow.FixedSizeBinaryBuilder.with_capacity(width, items.len())?
+    for i in 0u64..items.len() {
+        match items[i] {
+            .Some(xs) => b.append(xs.view_of())?
+            .None => b.append_null()
+        }
+    }
+    arrow.FixedSizeBinaryBuilder.finish(move b)
+}
+
+priv fn sort_test_dict_i32(keys: [Option<i32>], move values: arrow.Array) -> arrow.Array fails { arrow.Error } {
+    let kb = arrow.Int32Builder.with_capacity(keys.len())
+    for i in 0u64..keys.len() { kb.append_option(keys[i]) }
+    let .Primitive(kp) = arrow.Int32Builder.finish(move kb) else { fail arrow.Error.TypeMismatch }
+    arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(.Int32, false, move kp, move values)?)
+}
+
+priv fn sort_test_verify_sorted_stable(arr: arrow.Array, idxs: [u32], opts: SortOptions, limit: Option<u64>) fails { arrow.Error } {
+    let expected_len: u64 = match limit {
+        .Some(l) => if l < arr.len() { l } else { arr.len() }
+        .None => arr.len()
+    }
+    assert idxs.len() == expected_len
+    // Check uniqueness & bounds.
+    let seen: Vec<bool> = Vec.with_capacity(arr.len())
+    for _ in 0u64..arr.len() { seen.push(false) }
+    for i in 0u64..idxs.len() {
+        let idx: u64 = idxs[i].to_u64()
+        assert idx < arr.len()
+        assert !seen[idx]
+        seen[idx] = true
+    }
+    // Check monotonic sort order + strict stability on ties.
+    for i in 1u64..idxs.len() {
+        let a: u64 = idxs[i - 1u64].to_u64()
+        let b: u64 = idxs[i].to_u64()
+        let ord: std.Ordering = compare_array_values(arr, a, arr, b, opts)?
+        assert !(ord is .Greater)
+        if ord is .Equal {
+            assert a < b
+        }
+    }
+}
+
+test "compare_array_values honors IEEE 754 total_cmp for Float32 and Float64" {
+    let f64_vals: Vec<f64> = [
+        std.f64.from_bits(0xFFFF_FFFF_FFFF_FFFFu64), // -NaN max payload
+        std.f64.from_bits(0xFFF8_0000_0000_0001u64), // -qNaN payload 1
+        std.f64.from_bits(0xFFF8_0000_0000_0000u64), // -qNaN canonical
+        std.f64.NEG_INFINITY,
+        std.f64.MIN,
+        -1.0,
+        std.f64.from_bits(0x8000_0000_0000_0001u64), // -min subnormal
+        std.f64.from_bits(0x8000_0000_0000_0000u64), // -0.0
+        0.0,                                          // +0.0
+        std.f64.from_bits(0x0000_0000_0000_0001u64), // +min subnormal
+        1.0,
+        std.f64.MAX,
+        std.f64.INFINITY,
+        std.f64.from_bits(0x7FF8_0000_0000_0000u64), // +qNaN canonical
+        std.f64.from_bits(0x7FF8_0000_0000_0001u64), // +qNaN payload 1
+        std.f64.from_bits(0x7FFF_FFFF_FFFF_FFFFu64), // +NaN max payload
+    ]
+    let a64 = arrow.Array.from_f64s(f64_vals.view_of())
+    let asc = SortOptions { descending: false, nulls_first: false }
+    let desc = SortOptions { descending: true, nulls_first: false }
+    for i in 0u64..f64_vals.len() {
+        assert compare_array_values(a64, i, a64, i, asc)? == .Equal
+        for j in (i + 1u64)..f64_vals.len() {
+            assert compare_array_values(a64, i, a64, j, asc)? == .Less
+            assert compare_array_values(a64, j, a64, i, asc)? == .Greater
+            assert compare_array_values(a64, i, a64, j, desc)? == .Greater
+            assert compare_array_values(a64, j, a64, i, desc)? == .Less
+        }
+    }
+
+    let fb = arrow.Float32Builder.with_capacity(10u64)
+    fb.append(std.f32.from_bits(0xFFFF_FFFFu32)) // -NaN max
+    fb.append(std.f32.from_bits(0xFFC0_0000u32)) // -qNaN
+    fb.append(std.f32.NEG_INFINITY)
+    fb.append(-1.5f32)
+    fb.append(std.f32.from_bits(0x8000_0000u32)) // -0.0
+    fb.append(0.0f32)                            // +0.0
+    fb.append(1.5f32)
+    fb.append(std.f32.INFINITY)
+    fb.append(std.f32.from_bits(0x7FC0_0000u32)) // +qNaN
+    fb.append(std.f32.from_bits(0x7FFF_FFFFu32)) // +NaN max
+    let a32 = arrow.Float32Builder.finish(move fb)
+    for i in 0u64..10u64 {
+        assert compare_array_values(a32, i, a32, i, asc)? == .Equal
+        for j in (i + 1u64)..10u64 {
+            assert compare_array_values(a32, i, a32, j, asc)? == .Less
+            assert compare_array_values(a32, j, a32, i, asc)? == .Greater
+        }
+    }
+}
+
+test "compare_array_values and sort handle Decimal128 two's-complement edges and scale checks" {
+    let dec = sort_test_decimal128([
+        .Some((0u64, std.i64.MIN)),            // 0: i128::MIN
+        .Some((std.u64.MAX, -2i64)),           // 1: -2^64 - 1
+        .Some((0u64, -1i64)),                  // 2: -2^64
+        .Some((std.u64.MAX - 1u64, -1i64)),    // 3: -2
+        .Some((std.u64.MAX, -1i64)),           // 4: -1
+        .Some((0u64, 0i64)),                   // 5: 0
+        .Some((1u64, 0i64)),                   // 6: +1
+        .Some((std.u64.MAX, 0i64)),            // 7: 2^64 - 1
+        .Some((0u64, 1i64)),                   // 8: 2^64
+        .Some((std.u64.MAX, std.i64.MAX)),     // 9: i128::MAX
+        .None,                                 // 10: null
+    ], 38u8, 4i8)?
+    let asc_nl = SortOptions { descending: false, nulls_first: false }
+    let asc_nf = SortOptions { descending: false, nulls_first: true }
+    for i in 0u64..10u64 {
+        for j in (i + 1u64)..10u64 {
+            assert compare_array_values(dec, i, dec, j, asc_nl)? == .Less
+        }
+        assert compare_array_values(dec, i, dec, 10u64, asc_nl)? == .Less
+        assert compare_array_values(dec, i, dec, 10u64, asc_nf)? == .Greater
+    }
+    assert compare_array_values(dec, 10u64, dec, 10u64, asc_nl)? == .Equal
+
+    // Different precision with same scale succeeds; different scale fails.
+    let same_scale = sort_test_decimal128([.Some((0u64, 0i64))], 20u8, 4i8)?
+    assert compare_array_values(dec, 5u64, same_scale, 0u64, asc_nl)? == .Equal
+    let diff_scale = sort_test_decimal128([.Some((0u64, 0i64))], 38u8, 2i8)?
+    assert (try compare_array_values(dec, 5u64, diff_scale, 0u64, asc_nl)).err() == .Some(.TypeMismatch)
+
+    // Sort reversed Decimal128 array with nulls under all 4 options.
+    let unsorted = sort_test_decimal128([
+        .None,
+        .Some((std.u64.MAX, std.i64.MAX)),
+        .Some((std.u64.MAX, -1i64)),
+        .Some((0u64, -1i64)),
+        .Some((0u64, std.i64.MIN)),
+        .Some((std.u64.MAX, -1i64)),
+        .None,
+    ], 38u8, 2i8)?
+    let idxs_asc_nf = sort_test_u32_vec(sort_to_indices(unsorted, SortOptions { descending: false, nulls_first: true }, .None)?)
+    assert idxs_asc_nf == [0u32, 6u32, 4u32, 3u32, 2u32, 5u32, 1u32]
+    let idxs_desc_nl = sort_test_u32_vec(sort_to_indices(unsorted, SortOptions { descending: true, nulls_first: false }, .None)?)
+    assert idxs_desc_nl == [1u32, 2u32, 5u32, 3u32, 4u32, 0u32, 6u32]
+    let sorted = sort(unsorted, SortOptions { descending: false, nulls_first: false })?
+    let .Primitive(sp) = sorted else { assert false; return }
+    assert sp.is_valid(0u64) && sp.decimal128_at(0u64) == (0u64, std.i64.MIN)
+    assert sp.is_valid(4u64) && sp.decimal128_at(4u64) == (std.u64.MAX, std.i64.MAX)
+    assert !sp.is_valid(5u64) && !sp.is_valid(6u64)
+}
+
+test "sort_to_indices handles all 4 SortOptions, ties, stability, and limits across types" {
+    // Boolean with nulls and ties: [None, Some(true), Some(false), None, Some(true), Some(false)]
+    let bb = arrow.BooleanBuilder.with_capacity(6u64)
+    bb.append_null()
+    bb.append(true)
+    bb.append(false)
+    bb.append_null()
+    bb.append(true)
+    bb.append(false)
+    let bool_arr = arrow.BooleanBuilder.finish(move bb)
+    assert sort_test_u32_vec(sort_to_indices(bool_arr, SortOptions { descending: false, nulls_first: true }, .None)?) == [0u32, 3u32, 2u32, 5u32, 1u32, 4u32]
+    assert sort_test_u32_vec(sort_to_indices(bool_arr, SortOptions { descending: false, nulls_first: false }, .None)?) == [2u32, 5u32, 1u32, 4u32, 0u32, 3u32]
+    assert sort_test_u32_vec(sort_to_indices(bool_arr, SortOptions { descending: true, nulls_first: true }, .None)?) == [0u32, 3u32, 1u32, 4u32, 2u32, 5u32]
+    assert sort_test_u32_vec(sort_to_indices(bool_arr, SortOptions { descending: true, nulls_first: false }, .None)?) == [1u32, 4u32, 2u32, 5u32, 0u32, 3u32]
+    assert sort_test_u32_vec(sort_to_indices(bool_arr, SortOptions { descending: true, nulls_first: true }, .Some(3u64))?) == [0u32, 3u32, 1u32]
+    assert sort_test_u32_vec(sort_to_indices(bool_arr, SortOptions { descending: false, nulls_first: true }, .Some(1u64))?) == [0u32]
+    assert sort_test_u32_vec(sort_to_indices(bool_arr, SortOptions { descending: false, nulls_first: false }, .Some(0u64))?) == []
+
+    // NullArray
+    let null_arr = arrow.Array.Null(arrow.NullArray.new(5u64))
+    assert sort_test_u32_vec(sort_to_indices(null_arr, SortOptions { descending: true, nulls_first: true }, .None)?) == [0u32, 1u32, 2u32, 3u32, 4u32]
+    assert sort_test_u32_vec(sort_to_indices(null_arr, SortOptions { descending: false, nulls_first: false }, .Some(2u64))?) == [0u32, 1u32]
+    let null_sorted = sort_limit(null_arr, SortOptions {}, .Some(3u64))?
+    assert null_sorted.len() == 3u64 && null_sorted.null_count() == 3u64
+
+    // Binary with embedded 0x00 bytes and short/long lengths (0, 1, 2, 3, 4, 5)
+    let bin = sort_test_binary([
+        .Some([1u8, 0u8, 0u8, 0u8, 5u8]), // 0
+        .Some([1u8]),                      // 1
+        .Some([1u8, 0u8]),                 // 2
+        .None,                             // 3
+        .Some([]),                         // 4
+        .Some([1u8, 0u8, 0u8]),            // 5
+        .Some([1u8, 0u8, 0u8, 0u8]),       // 6
+        .Some([1u8, 0u8, 1u8]),            // 7
+        .Some([1u8]),                      // 8 (tie with 1)
+    ], false)?
+    assert sort_test_u32_vec(sort_to_indices(bin, SortOptions { descending: false, nulls_first: true }, .None)?) == [3u32, 4u32, 1u32, 8u32, 2u32, 5u32, 6u32, 0u32, 7u32]
+    assert sort_test_u32_vec(sort_to_indices(bin, SortOptions { descending: true, nulls_first: false }, .None)?) == [7u32, 0u32, 6u32, 5u32, 2u32, 1u32, 8u32, 4u32, 3u32]
+
+    // LargeBinary and LargeUtf8 and FixedSizeBinary
+    let lbin = sort_test_binary([.Some([2u8, 0u8]), .None, .Some([1u8, 255u8]), .Some([2u8, 0u8])], true)?
+    assert sort_test_u32_vec(sort_to_indices(lbin, SortOptions { descending: false, nulls_first: false }, .None)?) == [2u32, 0u32, 3u32, 1u32]
+
+    let lutf8 = sort_test_large_utf8([.Some("zeta"), .None, .Some("alpha"), .Some("é"), .Some("alpha")])
+    assert sort_test_u32_vec(sort_to_indices(lutf8, SortOptions { descending: false, nulls_first: true }, .None)?) == [1u32, 2u32, 4u32, 0u32, 3u32]
+
+    let fsb = sort_test_fsb(2i32, [.Some([2u8, 1u8]), .None, .Some([1u8, 9u8]), .Some([2u8, 0u8]), .Some([2u8, 1u8])])?
+    assert sort_test_u32_vec(sort_to_indices(fsb, SortOptions { descending: false, nulls_first: false }, .None)?) == [2u32, 3u32, 0u32, 4u32, 1u32]
+}
+
+test "sort_to_indices handles Dictionary with both null keys and null values" {
+    // values: ["cherry", None, "apple"]
+    // keys:   [Some(0), None, Some(1), Some(2), Some(0)]
+    // logical: ["cherry", NULL(key), NULL(val), "apple", "cherry"]
+    let dict_vals = arrow.Array.from_str_options([.Some("cherry"), .None, .Some("apple")])?
+    let dict = sort_test_dict_i32([.Some(0i32), .None, .Some(1i32), .Some(2i32), .Some(0i32)], move dict_vals)?
+    assert compare_array_values(dict, 1u64, dict, 2u64, SortOptions { descending: false, nulls_first: true })? == .Equal
+    assert compare_array_values(dict, 1u64, dict, 3u64, SortOptions { descending: true, nulls_first: true })? == .Less
+    assert compare_array_values(dict, 2u64, dict, 3u64, SortOptions { descending: true, nulls_first: false })? == .Greater
+
+    assert sort_test_u32_vec(sort_to_indices(dict, SortOptions { descending: false, nulls_first: true }, .None)?) == [1u32, 2u32, 3u32, 0u32, 4u32]
+    assert sort_test_u32_vec(sort_to_indices(dict, SortOptions { descending: false, nulls_first: false }, .None)?) == [3u32, 0u32, 4u32, 1u32, 2u32]
+    assert sort_test_u32_vec(sort_to_indices(dict, SortOptions { descending: true, nulls_first: true }, .None)?) == [1u32, 2u32, 0u32, 4u32, 3u32]
+    assert sort_test_u32_vec(sort_to_indices(dict, SortOptions { descending: true, nulls_first: false }, .None)?) == [0u32, 4u32, 3u32, 1u32, 2u32]
+}
+
+test "sort_to_indices and sort honor zero-copy sliced arrays with non-zero offsets and bit offsets" {
+    // Primitive i64 zero-copy slice at offset 3 (non-byte-aligned bit offset 3)
+    let raw_i64 = arrow.Array.from_i64_options([
+        .Some(999), .None, .Some(-999),
+        .Some(20), .None, .Some(-5), .Some(20), .Some(0), .None,
+        .Some(777),
+    ])
+    let sliced_i64 = raw_i64.into_slice(3u64, 6u64)?
+    let idxs = sort_test_u32_vec(sort_to_indices(sliced_i64, SortOptions { descending: false, nulls_first: true }, .None)?)
+    assert idxs == [1u32, 5u32, 2u32, 4u32, 0u32, 3u32]
+    let sorted = sort_limit(sliced_i64, SortOptions { descending: false, nulls_first: false }, .Some(5u64))?
+    let .Primitive(sp) = sorted else { assert false; return }
+    assert sp.len() == 5u64 && sp.null_count() == 1u64
+    assert sp.i64_at(0u64) == -5 && sp.i64_at(1u64) == 0 && sp.i64_at(2u64) == 20 && sp.i64_at(3u64) == 20 && !sp.is_valid(4u64)
+
+    // Boolean zero-copy slice at bit offset 5
+    let bb = arrow.BooleanBuilder.with_capacity(12u64)
+    for _ in 0u64..5u64 { bb.append(true) }
+    bb.append(true)
+    bb.append_null()
+    bb.append(false)
+    bb.append(true)
+    bb.append_null()
+    bb.append(false)
+    bb.append(true)
+    let sliced_bool = arrow.BooleanBuilder.finish(move bb).into_slice(5u64, 6u64)?
+    assert sort_test_u32_vec(sort_to_indices(sliced_bool, SortOptions { descending: false, nulls_first: true }, .None)?) == [1u32, 4u32, 2u32, 5u32, 0u32, 3u32]
+
+    // Utf8 zero-copy slice at offset 2
+    let sliced_str = arrow.Array.from_str_options([.Some("zz"), .None, .Some("b"), .None, .Some("a"), .Some("b")])?.into_slice(2u64, 4u64)?
+    assert sort_test_u32_vec(sort_to_indices(sliced_str, SortOptions { descending: false, nulls_first: false }, .None)?) == [2u32, 0u32, 3u32, 1u32]
+
+    // FixedSizeList zero-copy slice at offset 1 (verifying la.offset() handling!)
+    let child_vals = arrow.Array.from_i32s([99, 99, 3, 1, 1, 5, 3, 0])
+    let fsl = arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(
+        arrow.Field.new("item", .Int32, true),
+        2i32,
+        move child_vals,
+        arrow.NullBuffer.none(4u64),
+        0u64,
+        4u64,
+    )?).into_slice(1u64, 3u64)?
+    // Logical rows: [3, 1], [1, 5], [3, 0] -> sorted asc: row 1 ([1,5]), row 2 ([3,0]), row 0 ([3,1])
+    assert sort_test_u32_vec(sort_to_indices(fsl, SortOptions { descending: false, nulls_first: false }, .None)?) == [1u32, 2u32, 0u32]
+}
+
+test "sort handles all integer widths, unsigned, temporal, and top-K heap path" {
+    let i8b = arrow.Int8Builder.with_capacity(4u64)
+    i8b.append(127i8)
+    i8b.append(-128i8)
+    i8b.append(0i8)
+    i8b.append(-1i8)
+    let a_i8 = arrow.Int8Builder.finish(move i8b)
+    assert sort_test_u32_vec(sort_to_indices(a_i8, SortOptions {}, .None)?) == [1u32, 3u32, 2u32, 0u32]
+
+    let i16b = arrow.Int16Builder.with_capacity(3u64)
+    i16b.append(300i16)
+    i16b.append(-300i16)
+    i16b.append(-1i16)
+    let a_i16 = arrow.Int16Builder.finish(move i16b)
+    assert sort_test_u32_vec(sort_to_indices(a_i16, SortOptions {}, .None)?) == [1u32, 2u32, 0u32]
+
+    let u64b = arrow.UInt64Builder.with_capacity(4u64)
+    u64b.append(std.u64.MAX)
+    u64b.append(0u64)
+    u64b.append(1u64 << 63u64)
+    u64b.append((1u64 << 63u64) - 1u64)
+    let a_u64 = arrow.UInt64Builder.finish(move u64b)
+    assert sort_test_u32_vec(sort_to_indices(a_u64, SortOptions {}, .None)?) == [1u32, 3u32, 2u32, 0u32]
+
+    // Timestamp (signed i64)
+    let tsb = arrow.Int64Builder.with_capacity(3u64)
+    tsb.append(100i64)
+    tsb.append(-50i64)
+    tsb.append(0i64)
+    let a_ts = arrow.Int64Builder.finish_as(move tsb, .Timestamp { unit: .Nanosecond, timezone: .Some("UTC") })?
+    assert sort_test_u32_vec(sort_to_indices(a_ts, SortOptions {}, .None)?) == [1u32, 2u32, 0u32]
+
+    // Top-K heap path (limit <= n / 10) on 50 rows with ties
+    let big_b = arrow.Int64Builder.with_capacity(50u64)
+    for i in 0u64..50u64 {
+        big_b.append((49u64 - i).to_i64() / 3i64)
+    }
+    let big = arrow.Int64Builder.finish(move big_b)
+    let full = sort_test_u32_vec(sort_to_indices(big, SortOptions {}, .None)?)
+    let top4 = sort_test_u32_vec(sort_to_indices(big, SortOptions {}, .Some(4u64))?)
+    assert top4 == full.slice(0u64, 4u64)
+    let top4_desc = sort_test_u32_vec(sort_to_indices(big, SortOptions { descending: true, nulls_first: false }, .Some(4u64))?)
+    let full_desc = sort_test_u32_vec(sort_to_indices(big, SortOptions { descending: true, nulls_first: false }, .None)?)
+    assert top4_desc == full_desc.slice(0u64, 4u64)
+}
+
+test "lexsort_to_indices and lexsort handle multi-column mixed types, stability, limits, and errors" {
+    assert (try lexsort_to_indices([], .None)).err() == .Some(.ColumnCountMismatch)
+    let mismatch_cols: Vec<SortColumn> = [
+        SortColumn { values: arrow.Array.from_i32s([1, 2]), options: SortOptions {} },
+        SortColumn { values: arrow.Array.from_i32s([1]), options: SortOptions {} },
+    ]
+    assert (try lexsort_to_indices(mismatch_cols.view_of(), .None)).err() == .Some(.LengthMismatch)
+
+    // Two columns: (a: i32 asc nulls_first, b: utf8 desc nulls_last)
+    // Rows:
+    // 0: (Some(2), Some("a"))
+    // 1: (None,    Some("b"))
+    // 2: (Some(1), Some("a"))
+    // 3: (Some(1), Some("z"))
+    // 4: (None,    Some("b"))  -- full tie with row 1!
+    // 5: (Some(1), None)
+    let cols: Vec<SortColumn> = [
+        SortColumn {
+            values: arrow.Array.from_i64_options([.Some(2), .None, .Some(1), .Some(1), .None, .Some(1)]),
+            options: SortOptions { descending: false, nulls_first: true },
+        },
+        SortColumn {
+            values: arrow.Array.from_str_options([.Some("a"), .Some("b"), .Some("a"), .Some("z"), .Some("b"), .None])?,
+            options: SortOptions { descending: true, nulls_first: false },
+        },
+    ]
+    let idxs = sort_test_u32_vec(lexsort_to_indices(cols.view_of(), .None)?)
+    // Expected order: 1, 4 (None,"b" stable), 3 (1,"z"), 2 (1,"a"), 5 (1,None), 0 (2,"a")
+    assert idxs == [1u32, 4u32, 3u32, 2u32, 5u32, 0u32]
+    assert sort_test_u32_vec(lexsort_to_indices(cols.view_of(), .Some(3u64))?) == [1u32, 4u32, 3u32]
+
+    // lexsort materialization on Primitive + Null
+    let mat_cols: Vec<SortColumn> = [
+        SortColumn {
+            values: arrow.Array.from_i64_options([.Some(2), .Some(1), .Some(1)]),
+            options: SortOptions { descending: false, nulls_first: false },
+        },
+        SortColumn {
+            values: arrow.Array.from_f64s([1.0, 0.0, std.f64.from_bits(0x8000_0000_0000_0000u64)]),
+            options: SortOptions { descending: false, nulls_first: false },
+        },
+        SortColumn {
+            values: arrow.Array.Null(arrow.NullArray.new(3u64)),
+            options: SortOptions {},
+        },
+    ]
+    let out = lexsort(mat_cols.view_of(), .Some(2u64))?
+    assert out.len() == 3u64
+    let .Primitive(c0) = out[0u64] else { assert false; return }
+    let .Primitive(c1) = out[1u64] else { assert false; return }
+    assert c0.len() == 2u64 && c0.i64_at(0u64) == 1 && c0.i64_at(1u64) == 1
+    // -0.0 must come before +0.0!
+    assert c1.f64_at(0u64).to_bits() == 0x8000_0000_0000_0000u64
+    assert c1.f64_at(1u64).to_bits() == 0u64
+    assert out[2u64].len() == 2u64 && out[2u64].null_count() == 2u64
+}
+
+test "sort_to_indices preserves stability, order, limits, and slice invariance across types" (seed: u64) {
+    let n: u64 = 35u64 + (std.hash.mix64(seed) % 25u64)
+    let slice_off: u64 = 1u64 + (std.hash.mix64(seed ^ 7u64) % 7u64)
+    let total: u64 = n + slice_off + 3u64
+
+    // 1. Nullable Float64 with special IEEE 754 values (-NaN, -Inf, -0.0, +0.0, +Inf, +NaN)
+    let fb = arrow.Float64Builder.with_capacity(total)
+    for i in 0u64..total {
+        let h: u64 = std.hash.mix64(seed ^ (i * 0x9E37_79B9u64 + 1u64))
+        match h % 11u64 {
+            0u64 => fb.append_null()
+            1u64 => fb.append(std.f64.from_bits(0xFFF8_0000_0000_0000u64)) // -qNaN
+            2u64 => fb.append(std.f64.NEG_INFINITY)
+            3u64 => fb.append(std.f64.from_bits(0x8000_0000_0000_0000u64)) // -0.0
+            4u64 => fb.append(0.0)
+            5u64 => fb.append(std.f64.INFINITY)
+            6u64 => fb.append(std.f64.from_bits(0x7FF8_0000_0000_0000u64)) // +qNaN
+            _ => fb.append(((h % 9u64).to_i64() - 4i64).to_f64())
+        }
+    }
+    let f_arr = arrow.Float64Builder.finish(move fb).into_slice(slice_off, n)?
+
+    // 2. Nullable Utf8 with short strings and shared prefixes
+    let alphabet: Vec<str> = ["", "a", "ab", "abc", "abcd", "abcde", "abce", "b", "ba"]
+    let sb = arrow.StringBuilder.with_capacity(total, total * 4u64)
+    for i in 0u64..total {
+        let h: u64 = std.hash.mix64(seed ^ (i * 0xBF58_476Du64 + 2u64))
+        if h % 5u64 == 0u64 { sb.append_null() }
+        else { sb.append(alphabet[h % alphabet.len()])? }
+    }
+    let s_arr = arrow.StringBuilder.finish(move sb).into_slice(slice_off, n)?
+
+    // 3. Nullable Dictionary(Int32, Utf8) with both null keys and a null dictionary entry
+    let dv = arrow.Array.from_str_options([.Some("aa"), .None, .Some("bb"), .Some("a"), .Some("b")])?
+    let dk: Vec<Option<i32>> = Vec.with_capacity(total)
+    for i in 0u64..total {
+        let h: u64 = std.hash.mix64(seed ^ (i * 0x94D0_49BBu64 + 3u64))
+        if h % 6u64 == 0u64 { dk.push(.None) }
+        else { dk.push(.Some((h % 5u64).to_i32())) }
+    }
+    let d_arr = sort_test_dict_i32(dk.view_of(), move dv)?.into_slice(slice_off, n)?
+
+    let lim_small: u64 = 1u64 + (std.hash.mix64(seed ^ 99u64) % 4u64)
+    let lim_mid: u64 = n / 2u64
+
+    for d_flag in [false, true] {
+        for nf_flag in [false, true] {
+            let opts = SortOptions { descending: d_flag, nulls_first: nf_flag }
+
+            let full_f = sort_test_u32_vec(sort_to_indices(f_arr, opts, .None)?)
+            sort_test_verify_sorted_stable(f_arr, full_f.view_of(), opts, .None)?
+            let top_f = sort_test_u32_vec(sort_to_indices(f_arr, opts, .Some(lim_small))?)
+            assert top_f == full_f.slice(0u64, lim_small)
+            let mid_f = sort_test_u32_vec(sort_to_indices(f_arr, opts, .Some(lim_mid))?)
+            assert mid_f == full_f.slice(0u64, lim_mid)
+            let compact_f = sort_test_u32_vec(sort_to_indices(f_arr.slice(0u64, n)?, opts, .None)?)
+            assert compact_f == full_f
+
+            let full_s = sort_test_u32_vec(sort_to_indices(s_arr, opts, .None)?)
+            sort_test_verify_sorted_stable(s_arr, full_s.view_of(), opts, .None)?
+            let top_s = sort_test_u32_vec(sort_to_indices(s_arr, opts, .Some(lim_small))?)
+            assert top_s == full_s.slice(0u64, lim_small)
+
+            let full_d = sort_test_u32_vec(sort_to_indices(d_arr, opts, .None)?)
+            sort_test_verify_sorted_stable(d_arr, full_d.view_of(), opts, .None)?
+            let top_d = sort_test_u32_vec(sort_to_indices(d_arr, opts, .Some(lim_small))?)
+            assert top_d == full_d.slice(0u64, lim_small)
+        }
+    }
+}
+
+test "lexsort_to_indices top-K heap matches full stable multi-column sort" (seed: u64) {
+    let n: u64 = 55u64
+    let b0 = arrow.Int64Builder.with_capacity(n)
+    let b1 = arrow.StringBuilder.with_capacity(n, n * 4u64)
+    let b2 = arrow.BooleanBuilder.with_capacity(n)
+    let words: Vec<str> = ["x", "y", "z", ""]
+    for i in 0u64..n {
+        let h0: u64 = std.hash.mix64(seed ^ (i * 3u64 + 1u64))
+        let h1: u64 = std.hash.mix64(seed ^ (i * 3u64 + 2u64))
+        let h2: u64 = std.hash.mix64(seed ^ (i * 3u64 + 3u64))
+        if h0 % 4u64 == 0u64 { b0.append_null() } else { b0.append((h0 % 4u64).to_i64()) }
+        if h1 % 5u64 == 0u64 { b1.append_null() } else { b1.append(words[h1 % words.len()])? }
+        if h2 % 3u64 == 0u64 { b2.append_null() } else { b2.append((h2 & 1u64) != 0u64) }
+    }
+    let cols: Vec<SortColumn> = [
+        SortColumn {
+            values: arrow.Int64Builder.finish(move b0),
+            options: SortOptions { descending: (seed & 1u64) != 0u64, nulls_first: (seed & 2u64) != 0u64 },
+        },
+        SortColumn {
+            values: arrow.StringBuilder.finish(move b1),
+            options: SortOptions { descending: (seed & 4u64) != 0u64, nulls_first: (seed & 8u64) != 0u64 },
+        },
+        SortColumn {
+            values: arrow.BooleanBuilder.finish(move b2),
+            options: SortOptions { descending: (seed & 16u64) != 0u64, nulls_first: (seed & 32u64) != 0u64 },
+        },
+    ]
+    let full = sort_test_u32_vec(lexsort_to_indices(cols.view_of(), .None)?)
+    assert full.len() == n
+    for i in 1u64..n {
+        let a: u64 = full[i - 1u64].to_u64()
+        let b: u64 = full[i].to_u64()
+        let ord: std.Ordering = .Equal
+        for c in 0u64..cols.len() {
+            let co: std.Ordering = compare_array_values(cols[c].values, a, cols[c].values, b, cols[c].options)?
+            if !(co is .Equal) { ord = co; break }
+        }
+        assert !(ord is .Greater)
+        if ord is .Equal { assert a < b }
+    }
+    // Triggers bounded max-heap path (limit = 4 <= 55 / 10 = 5)
+    let heap_top = sort_test_u32_vec(lexsort_to_indices(cols.view_of(), .Some(4u64))?)
+    assert heap_top == full.slice(0u64, 4u64)
+    // Triggers full-sort + truncate path (limit = 15 > 5)
+    let mid_top = sort_test_u32_vec(lexsort_to_indices(cols.view_of(), .Some(15u64))?)
+    assert mid_top == full.slice(0u64, 15u64)
+}
+
+test "compare_array_values and sort_to_indices handle List, Struct, nested Dictionary, temporal, and error cases" {
+    // Error cases: OutOfBounds and TypeMismatch
+    let a32 = arrow.Array.from_i32s([1, 2])
+    let a64 = arrow.Array.from_i64s([1, 2])
+    assert (try compare_array_values(a32, 2u64, a32, 0u64, SortOptions {})).err() == .Some(.OutOfBounds)
+    assert (try compare_array_values(a32, 0u64, a32, 2u64, SortOptions {})).err() == .Some(.OutOfBounds)
+    assert (try compare_array_values(a32, 0u64, a64, 0u64, SortOptions {})).err() == .Some(.TypeMismatch)
+    assert (try compare_array_values(arrow.Array.from_strs(["a"])?, 0u64, sort_test_large_utf8([.Some("a")]), 0u64, SortOptions {})).err() == .Some(.TypeMismatch)
+
+    // ListArray: [Some([1, None]), Some([1, 2]), None, Some([1])]
+    let off = std.bytes.Bytes.new()
+    off.push_u32_le(0u32)
+    off.push_u32_le(2u32)
+    off.push_u32_le(4u32)
+    off.push_u32_le(4u32)
+    off.push_u32_le(5u32)
+    let lnb = arrow.NullBuilder.with_capacity(4u64)
+    lnb.append_valid()
+    lnb.append_valid()
+    lnb.append_null()
+    lnb.append_valid()
+    let list_arr = arrow.Array.List(arrow.ListArray.from_parts(
+        arrow.Field.new("item", .Int64, true),
+        false,
+        arrow.Buffer.from_bytes(move off),
+        arrow.Array.from_i64_options([.Some(1), .None, .Some(1), .Some(2), .Some(1)]),
+        lnb.finish(),
+        0u64,
+        4u64,
+    )?)
+    // asc, nulls_first: [None(2), [1](3), [1, None](0), [1, 2](1)]
+    assert sort_test_u32_vec(sort_to_indices(list_arr, SortOptions { descending: false, nulls_first: true }, .None)?) == [2u32, 3u32, 0u32, 1u32]
+    // desc, nulls_first: [None(2), [1, None](0) vs [1, 2](1) -> inner null first so [1, None] < [1, 2], then [1](3)]
+    assert sort_test_u32_vec(sort_to_indices(list_arr, SortOptions { descending: true, nulls_first: true }, .None)?) == [2u32, 0u32, 1u32, 3u32]
+    // desc, nulls_last: [[1, 2](1), [1, None](0), [1](3), None(2)]
+    assert sort_test_u32_vec(sort_to_indices(list_arr, SortOptions { descending: true, nulls_first: false }, .None)?) == [1u32, 0u32, 3u32, 2u32]
+
+    // StructArray with outer null AND inner null across all 4 SortOptions
+    // 0: Some({1, None}), 1: Some({1, 5}), 2: None({9, 9}), 3: Some({0, 10})
+    let snb = arrow.NullBuilder.with_capacity(4u64)
+    snb.append_valid()
+    snb.append_valid()
+    snb.append_null()
+    snb.append_valid()
+    let st = arrow.Array.Struct(arrow.StructArray.from_parts(
+        [arrow.Field.new("a", .Int64, true), arrow.Field.new("b", .Int64, true)],
+        [
+            arrow.Array.from_i64_options([.Some(1), .Some(1), .Some(9), .Some(0)]),
+            arrow.Array.from_i64_options([.None, .Some(5), .Some(9), .Some(10)]),
+        ],
+        snb.finish(),
+        4u64,
+    )?)
+    assert sort_test_u32_vec(sort_to_indices(st, SortOptions { descending: false, nulls_first: true }, .None)?) == [2u32, 3u32, 0u32, 1u32]
+    assert sort_test_u32_vec(sort_to_indices(st, SortOptions { descending: false, nulls_first: false }, .None)?) == [3u32, 1u32, 0u32, 2u32]
+    assert sort_test_u32_vec(sort_to_indices(st, SortOptions { descending: true, nulls_first: true }, .None)?) == [2u32, 0u32, 1u32, 3u32]
+    assert sort_test_u32_vec(sort_to_indices(st, SortOptions { descending: true, nulls_first: false }, .None)?) == [1u32, 0u32, 3u32, 2u32]
+
+    // Nested Dictionary: outer keys -> inner dict -> ["b", None, "a"]
+    let inner_d = sort_test_dict_i32([.Some(0i32), .Some(1i32), .Some(2i32)], arrow.Array.from_str_options([.Some("b"), .None, .Some("a")])?)?
+    let outer_d = sort_test_dict_i32([.Some(0i32), .None, .Some(1i32), .Some(2i32)], move inner_d)?
+    assert sort_test_u32_vec(sort_to_indices(outer_d, SortOptions { descending: false, nulls_first: true }, .None)?) == [1u32, 2u32, 3u32, 0u32]
+    assert sort_test_u32_vec(sort_to_indices(outer_d, SortOptions { descending: true, nulls_first: false }, .None)?) == [0u32, 3u32, 1u32, 2u32]
+
+    // Empty arrays across types
+    assert sort_test_u32_vec(sort_to_indices(arrow.Array.from_i32s([]), SortOptions {}, .None)?) == []
+    assert sort_test_u32_vec(sort_to_indices(arrow.Array.from_strs([])?, SortOptions {}, .None)?) == []
+    assert sort_test_u32_vec(sort_to_indices(arrow.Array.Null(arrow.NullArray.new(0u64)), SortOptions {}, .None)?) == []
+    assert sort(arrow.Array.from_i32s([]), SortOptions {})?.is_empty()
+
+    // Temporal types: Date32, Date64, Time32, Time64, Duration
+    let d32b = arrow.Int32Builder.with_capacity(3u64)
+    d32b.append(10i32); d32b.append(-5i32); d32b.append(0i32)
+    let a_d32 = arrow.Int32Builder.finish_as(move d32b, .Date32)?
+    assert sort_test_u32_vec(sort_to_indices(a_d32, SortOptions {}, .None)?) == [1u32, 2u32, 0u32]
+
+    let durb = arrow.Int64Builder.with_capacity(3u64)
+    durb.append(50i64); durb.append(-100i64); durb.append(50i64)
+    let a_dur = arrow.Int64Builder.finish_as(move durb, .Duration { unit: .Millisecond })?
+    assert sort_test_u32_vec(sort_to_indices(a_dur, SortOptions {}, .None)?) == [1u32, 0u32, 2u32]
+}

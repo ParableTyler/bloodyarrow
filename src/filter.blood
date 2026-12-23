@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Apache Arrow Rust 60.2.0 arrow-select/src/filter.rs, FilterBuilder::build
-// and FilterPredicate. Adapt the All and materialized Indices strategies to
-// decoded integer columns so scans need no intermediate Arrow array.
+// Apache Arrow Rust 60.2.0 arrow-select/src/filter.rs, FilterBuilder::build,
+// FilterPredicate, filter and filter_record_batch. Adapt the All, None and
+// materialized Indices strategies across all Arrow array types and decoded columns.
 namespace bloodyarrow
 
 pub struct FilterPredicate {
@@ -29,8 +29,14 @@ pub fn FilterPredicate.from_indices(length: u64, move indices: Vec<u64>) -> Filt
 pub fn FilterPredicate.from_mask(mask: arrow.Array) -> FilterPredicate fails { arrow.Error } {
     let .Boolean(bits) = mask else { fail .TypeMismatch }
     let indices: Vec<u64> = []
-    for i in 0..bits.len() {
-        if bits.is_valid(i) && bits.value(i) { indices.push(i) }
+    if bits.null_count() == 0 {
+        for i in 0..bits.len() {
+            if bits.value(i) { indices.push(i) }
+        }
+    } else {
+        for i in 0..bits.len() {
+            if bits.is_valid(i) && bits.value(i) { indices.push(i) }
+        }
     }
     if indices.len() == bits.len() { return FilterPredicate.all(bits.len()) }
     FilterPredicate { length: bits.len(), indices: move indices, select_all: false }
@@ -53,9 +59,35 @@ pub fn FilterPredicate.filter_column(p: FilterPredicate, col: Column) -> arrow.A
     arrow.Int64Builder.finish(move builder)
 }
 
+/// Select rows from any Arrow array using a prebuilt filter predicate.
+/// A predicate shorter than `values` drops all trailing rows.
+pub fn FilterPredicate.filter_array(p: FilterPredicate, values: arrow.Array) -> arrow.Array fails { arrow.Error } {
+    if p.length > values.len() { fail .LengthMismatch }
+    if p.count() == 0 { return arrow.Array.new_empty(values.data_type())? }
+    if p.select_all { return values.slice(0, p.length)? }
+    take_checked(values, p.indices.view_of())?
+}
+
 /// Reuse the same mask for all columns, including batches with no columns.
 pub fn FilterPredicate.filter_record_batch(p: FilterPredicate, batch: arrow.RecordBatch) -> arrow.RecordBatch fails { arrow.Error } {
     if p.length > batch.num_rows() { fail .LengthMismatch }
+    if p.count() == 0 { return arrow.RecordBatch.new_empty(batch.schema().to_owned())? }
     if p.select_all { return batch.slice(0, p.length)? }
-    take_record_batch_indices(batch, p.indices.view_of())?
+    take_batch_checked(batch, p.indices.view_of())?
+}
+
+/// Return a filtered array keeping rows where `predicate` is valid and `true`.
+/// Null predicate slots are treated as `false`. Matching Arrow Rust 60.2.0,
+/// a predicate shorter than `values` drops trailing rows; a longer predicate fails.
+pub fn filter(values: arrow.Array, predicate: arrow.Array) -> arrow.Array fails { arrow.Error } {
+    let p = FilterPredicate.from_mask(predicate)?
+    p.filter_array(values)?
+}
+
+/// Return a filtered record batch keeping rows where `predicate` is valid and `true`.
+/// Null predicate slots are treated as `false`. Matching Arrow Rust 60.2.0,
+/// a predicate shorter than the batch drops trailing rows; a longer predicate fails.
+pub fn filter_record_batch(batch: arrow.RecordBatch, predicate: arrow.Array) -> arrow.RecordBatch fails { arrow.Error } {
+    let p = FilterPredicate.from_mask(predicate)?
+    p.filter_record_batch(batch)?
 }

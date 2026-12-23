@@ -1,0 +1,328 @@
+namespace bloodyarrow
+
+/// Build a `BooleanArray` with independent explicit `val_off` and `null_off` bit offsets,
+/// and optionally write arbitrary garbage value bits into null slots.
+priv fn bool_test_make_with_offsets(
+    vals: [Option<bool>],
+    val_off: u64,
+    null_off: u64,
+    garbage_seed: u64
+) -> arrow.BooleanArray fails { arrow.Error } {
+    let n: u64 = vals.len()
+    let vb: arrow.BitmapBuilder = arrow.BitmapBuilder.with_capacity(val_off + n)
+    let nb: arrow.BitmapBuilder = arrow.BitmapBuilder.with_capacity(null_off + n)
+    for i in 0u64..val_off {
+        vb.append(((std.hash.mix64(garbage_seed ^ i) & 1u64) != 0u64))
+    }
+    let has_null: bool = false
+    for i in 0u64..null_off {
+        nb.append(((std.hash.mix64((garbage_seed + 17u64) ^ i) & 1u64) != 0u64))
+    }
+    for i in 0u64..n {
+        match vals[i] {
+            .Some(v) => {
+                vb.append(v)
+                nb.append(true)
+            }
+            .None => {
+                has_null = true
+                // Deliberately put noisy bits into null slots to verify kernels never depend on them.
+                vb.append(((std.hash.mix64(garbage_seed ^ (i + 999u64)) & 1u64) != 0u64))
+                nb.append(false)
+            }
+        }
+    }
+    let nulls: arrow.NullBuffer = if has_null {
+        arrow.NullBuffer.from_buffer(nb.finish_buffer(), null_off, n)?
+    } else {
+        arrow.NullBuffer.none(n)
+    }
+    arrow.BooleanArray.from_parts(vb.finish_buffer(), move nulls, val_off, n)?
+}
+
+priv fn bool_test_from_opts(vals: [Option<bool>]) -> arrow.BooleanArray fails { arrow.Error } {
+    bool_test_make_with_offsets(vals, 0u64, 0u64, 0u64)?
+}
+
+priv fn bool_test_assert_eq(got: arrow.BooleanArray, want: [Option<bool>]) needs { std.test.Asserts } {
+    assert got.len() == want.len()
+    let expected_nulls: u64 = 0u64
+    for i in 0u64..want.len() {
+        match want[i] {
+            .None => {
+                expected_nulls += 1u64
+                assert !got.is_valid(i)
+            }
+            .Some(v) => {
+                assert got.is_valid(i)
+                assert got.value(i) == v
+            }
+        }
+    }
+    assert got.null_count() == expected_nulls
+    // Trailing unused bits in the output value buffer must be zeroed.
+    let rem: u64 = got.len() & 7u64
+    if rem != 0u64 && got.len() > 0u64 {
+        let raw: [u8] = got.values_bytes()
+        let last: u8 = raw[raw.len() - 1u64]
+        let mask: u8 = ((1u32 << rem.to_u32()) - 1u32).to_u8()
+        assert (last & (mask ^ 0xffu8)) == 0u8
+    }
+}
+
+test "boolean truth tables cover all 9 3-valued combinations with garbage null bits" {
+    let a_vals: [Option<bool>] = [.None, .None, .None, .Some(false), .Some(false), .Some(false), .Some(true), .Some(true), .Some(true)]
+    let b_vals: [Option<bool>] = [.None, .Some(false), .Some(true), .None, .Some(false), .Some(true), .None, .Some(false), .Some(true)]
+    // Exercise both garbage=all-0s and garbage=noisy-1s in null slots.
+    for g in 0u64..4u64 {
+        let a = bool_test_make_with_offsets(a_vals, g * 3u64, g * 5u64, g + 1u64)?
+        let b = bool_test_make_with_offsets(b_vals, g * 7u64, g * 2u64, g + 101u64)?
+
+        bool_test_assert_eq(and(a, b)?, [.None, .None, .None, .None, .Some(false), .Some(false), .None, .Some(false), .Some(true)])
+        bool_test_assert_eq(or(a, b)?, [.None, .None, .None, .None, .Some(false), .Some(true), .None, .Some(true), .Some(true)])
+        bool_test_assert_eq(and_not(a, b)?, [.None, .None, .None, .None, .Some(false), .Some(false), .None, .Some(true), .Some(false)])
+        bool_test_assert_eq(and_kleene(a, b)?, [.None, .Some(false), .None, .Some(false), .Some(false), .Some(false), .None, .Some(false), .Some(true)])
+        bool_test_assert_eq(or_kleene(a, b)?, [.None, .None, .Some(true), .None, .Some(false), .Some(true), .Some(true), .Some(true), .Some(true)])
+        bool_test_assert_eq(and_not_kleene(a, b)?, [.None, .None, .Some(false), .Some(false), .Some(false), .Some(false), .None, .Some(true), .Some(false)])
+        bool_test_assert_eq(not(a)?, [.None, .None, .None, .Some(true), .Some(true), .Some(true), .Some(false), .Some(false), .Some(false)])
+    }
+}
+
+test "boolean kleene one-sided nulls and exact word multiples" {
+    let non_null = bool_test_from_opts([.Some(false), .Some(false), .Some(false), .Some(true), .Some(true), .Some(true)])?
+    let nullable = bool_test_from_opts([.Some(true), .Some(false), .None, .Some(true), .Some(false), .None])?
+    assert non_null.null_count() == 0u64 && nullable.null_count() == 2u64
+
+    bool_test_assert_eq(or_kleene(non_null, nullable)?, [.Some(true), .Some(false), .None, .Some(true), .Some(true), .Some(true)])
+    bool_test_assert_eq(or_kleene(nullable, non_null)?, [.Some(true), .Some(false), .None, .Some(true), .Some(true), .Some(true)])
+    bool_test_assert_eq(and_kleene(non_null, nullable)?, [.Some(false), .Some(false), .Some(false), .Some(true), .Some(false), .None])
+    bool_test_assert_eq(and_kleene(nullable, non_null)?, [.Some(false), .Some(false), .Some(false), .Some(true), .Some(false), .None])
+    bool_test_assert_eq(and_not_kleene(non_null, nullable)?, [.Some(false), .Some(false), .Some(false), .Some(false), .Some(true), .None])
+    bool_test_assert_eq(and_not_kleene(nullable, non_null)?, [.Some(true), .Some(false), .None, .Some(false), .Some(false), .Some(false)])
+
+    // 1024-bit all-true OR_KLEENE all-null resolves to all-true with 0 nulls (no null bitmap).
+    let trues_v: Vec<Option<bool>> = Vec.with_capacity(1024u64)
+    let nulls_v: Vec<Option<bool>> = Vec.with_capacity(1024u64)
+    for _ in 0u64..1024u64 {
+        trues_v.push(.Some(true))
+        nulls_v.push(.None)
+    }
+    let trues = bool_test_from_opts(trues_v)?
+    let all_nulls = bool_test_from_opts(nulls_v)?
+    let res = or_kleene(trues, all_nulls)?
+    assert res.len() == 1024u64 && res.null_count() == 0u64
+    for i in 0u64..1024u64 {
+        assert res.is_valid(i) && res.value(i)
+    }
+}
+
+test "boolean empty arrays and length mismatch errors" {
+    let empty = bool_test_from_opts([])?
+    let one = bool_test_from_opts([.Some(true)])?
+    assert and(empty, empty)?.len() == 0u64
+    assert or(empty, empty)?.len() == 0u64
+    assert and_not(empty, empty)?.len() == 0u64
+    assert and_kleene(empty, empty)?.len() == 0u64
+    assert or_kleene(empty, empty)?.len() == 0u64
+    assert and_not_kleene(empty, empty)?.len() == 0u64
+    assert not(empty)?.len() == 0u64
+
+    assert (try and(empty, one)).err() == .Some(.LengthMismatch)
+    assert (try or(empty, one)).err() == .Some(.LengthMismatch)
+    assert (try and_not(empty, one)).err() == .Some(.LengthMismatch)
+    assert (try and_kleene(empty, one)).err() == .Some(.LengthMismatch)
+    assert (try or_kleene(empty, one)).err() == .Some(.LengthMismatch)
+    assert (try and_not_kleene(empty, one)).err() == .Some(.LengthMismatch)
+}
+
+test "boolean kernels handle zero-copy sliced arrays across byte and 64-bit word boundaries" {
+    let raw_a: Vec<Option<bool>> = []
+    let raw_b: Vec<Option<bool>> = []
+    for i in 0u64..200u64 {
+        raw_a.push(match i % 5u64 { 0u64 => .None, 1u64 => .Some(false), _ => .Some(true) })
+        raw_b.push(match i % 7u64 { 0u64 => .None, 1u64 | 2u64 => .Some(false), _ => .Some(true) })
+    }
+    let a_full = bool_test_from_opts(raw_a)?
+    let b_full = bool_test_from_opts(raw_b)?
+    let a = a_full.into_slice(13u64, 131u64)?
+    let b = b_full.into_slice(29u64, 131u64)?
+    assert a.offset() == 13u64 && b.offset() == 29u64
+
+    let c_and_not = and_not(a, b)?
+    let ref_and_not = and(a, not(b)?)?
+    let c_ank = and_not_kleene(a, b)?
+    let ref_ank = and_kleene(a, not(b)?)?
+    for i in 0u64..131u64 {
+        assert c_and_not.get(i) == ref_and_not.get(i)
+        assert c_ank.get(i) == ref_ank.get(i)
+    }
+}
+
+test "is_null and is_not_null handle Null, Primitive, sliced, and Dictionary arrays" {
+    // Empty
+    let empty = arrow.Array.from_i64s([])
+    assert is_null(empty)?.len() == 0u64
+    assert is_not_null(empty)?.len() == 0u64
+
+    // NullArray
+    let na = arrow.Array.Null(arrow.NullArray.new(5u64))
+    bool_test_assert_eq(is_null(na)?, [.Some(true), .Some(true), .Some(true), .Some(true), .Some(true)])
+    bool_test_assert_eq(is_not_null(na)?, [.Some(false), .Some(false), .Some(false), .Some(false), .Some(false)])
+
+    // Non-null sliced primitive
+    let non_null = arrow.Array.from_i64s([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).into_slice(3u64, 4u64)?
+    bool_test_assert_eq(is_null(non_null)?, [.Some(false), .Some(false), .Some(false), .Some(false)])
+    bool_test_assert_eq(is_not_null(non_null)?, [.Some(true), .Some(true), .Some(true), .Some(true)])
+
+    // Nullable sliced primitive across byte boundary
+    let nullable = arrow.Array.from_i64_options([
+        .None, .None, .None, .None, .None, .None, .None, .None,
+        .Some(1), .None, .Some(2), .None, .Some(3), .Some(4),
+    ]).into_slice(8u64, 5u64)?
+    bool_test_assert_eq(is_null(nullable)?, [.Some(false), .Some(true), .Some(false), .Some(true), .Some(false)])
+    bool_test_assert_eq(is_not_null(nullable)?, [.Some(true), .Some(false), .Some(true), .Some(false), .Some(true)])
+
+    // DictionaryArray where BOTH keys and values contain nulls
+    let dict_vals = arrow.Array.from_i64_options([.Some(10), .None, .Some(30)])
+    let kb = arrow.Int32Builder.with_capacity(4u64)
+    kb.append(0i32)
+    kb.append(1i32) // points to null value
+    kb.append_null()
+    kb.append(2i32)
+    let .Primitive(keys) = kb.finish() else { assert false; return }
+    let dict = arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(.Int32, false, move keys, move dict_vals)?)
+    bool_test_assert_eq(is_null(dict)?, [.Some(false), .Some(true), .Some(true), .Some(false)])
+    bool_test_assert_eq(is_not_null(dict)?, [.Some(true), .Some(false), .Some(false), .Some(true)])
+    // StructArray and nested DictionaryArray in is_null / is_not_null
+    let f0 = arrow.Field.new("x", .Int64, true)
+    let st_nb = arrow.NullBuilder.with_capacity(3u64)
+    st_nb.append_valid(); st_nb.append_null(); st_nb.append_valid()
+    let st = arrow.Array.Struct(arrow.StructArray.from_parts(
+        [move f0],
+        [arrow.Array.from_i64s([1i64, 2i64, 3i64])],
+        st_nb.finish(),
+        3u64,
+    )?)
+    bool_test_assert_eq(is_null(st)?, [.Some(false), .Some(true), .Some(false)])
+    bool_test_assert_eq(is_not_null(st)?, [.Some(true), .Some(false), .Some(true)])
+
+    // Explicit all-valid NullBuffer.new_valid (has_bitmap == true, null_count == 0)
+    let explicit_valid = arrow.Array.Boolean(arrow.BooleanArray.from_parts(
+        arrow.Buffer.from_slice([0b101u8]),
+        arrow.NullBuffer.new_valid(3u64),
+        0u64,
+        3u64,
+    )?)
+    bool_test_assert_eq(is_null(explicit_valid)?, [.Some(false), .Some(false), .Some(false)])
+    bool_test_assert_eq(is_not_null(explicit_valid)?, [.Some(true), .Some(true), .Some(true)])
+
+    // Exact boundary lengths 1, 7, 8, 9, 63, 64, 65, 127, 128, 129 with non-zero offsets
+    let lens: [u64] = [1u64, 7u64, 8u64, 9u64, 63u64, 64u64, 65u64, 127u64, 128u64, 129u64]
+    for l in lens {
+        let va: Vec<Option<bool>> = Vec.with_capacity(l)
+        let vb: Vec<Option<bool>> = Vec.with_capacity(l)
+        for i in 0u64..l {
+            va.push(if i % 4u64 == 0u64 { .None } else { .Some((i & 1u64) != 0u64) })
+            vb.push(if i % 5u64 == 0u64 { .None } else { .Some(((i >> 1u64) & 1u64) != 0u64) })
+        }
+        let ba = bool_test_make_with_offsets(va, 5u64, 11u64, l + 7u64)?
+        let bb = bool_test_make_with_offsets(vb, 9u64, 3u64, l + 13u64)?
+        let got = and_kleene(ba, bb)?
+        assert got.len() == l
+        for i in 0u64..l {
+            let want: Option<bool> = match (va[i], vb[i]) {
+                (.Some(false), _) | (_, .Some(false)) => .Some(false)
+                (.Some(true), .Some(true)) => .Some(true)
+                _ => .None
+            }
+            assert got.get(i) == want
+        }
+    }
+}
+
+test "boolean kernels match scalar oracle across random lengths, offsets, and null modes" (seed: u64) {
+    let h0 = std.hash.mix64(seed)
+    let len: u64 = h0 % 200u64
+    let lo_v: u64 = (h0 >> 8u64) % 19u64
+    let lo_n: u64 = (h0 >> 16u64) % 19u64
+    let ro_v: u64 = (h0 >> 24u64) % 19u64
+    let ro_n: u64 = (h0 >> 32u64) % 19u64
+    let l_mode: u64 = (h0 >> 40u64) % 3u64
+    let r_mode: u64 = (h0 >> 44u64) % 3u64
+
+    let lv: Vec<Option<bool>> = Vec.with_capacity(len)
+    let rv: Vec<Option<bool>> = Vec.with_capacity(len)
+    for i in 0u64..len {
+        let hl = std.hash.mix64(seed ^ (i * 2u64 + 1u64))
+        let hr = std.hash.mix64(seed ^ (i * 2u64 + 2u64))
+        let l_opt: Option<bool> = if l_mode == 0u64 {
+            .Some((hl & 1u64) != 0u64)
+        } else if l_mode == 1u64 && (hl % 3u64) == 0u64 {
+            .None
+        } else if l_mode == 2u64 {
+            .None
+        } else {
+            .Some(((hl >> 2u64) & 1u64) != 0u64)
+        }
+        let r_opt: Option<bool> = if r_mode == 0u64 {
+            .Some((hr & 1u64) != 0u64)
+        } else if r_mode == 1u64 && (hr % 3u64) == 0u64 {
+            .None
+        } else if r_mode == 2u64 {
+            .None
+        } else {
+            .Some(((hr >> 2u64) & 1u64) != 0u64)
+        }
+        lv.push(l_opt)
+        rv.push(r_opt)
+    }
+
+    let a = bool_test_make_with_offsets(lv, lo_v, lo_n, seed ^ 0xaa55u64)?
+    let b = bool_test_make_with_offsets(rv, ro_v, ro_n, seed ^ 0x55aau64)?
+
+    let r_and = and(a, b)?
+    let r_or = or(a, b)?
+    let r_and_not = and_not(a, b)?
+    let r_ak = and_kleene(a, b)?
+    let r_ok = or_kleene(a, b)?
+    let r_ank = and_not_kleene(a, b)?
+    let r_not = not(a)?
+    let r_is_null = is_null(arrow.Array.Boolean(a.slice(0u64, len)?))?
+    let r_is_not_null = is_not_null(arrow.Array.Boolean(a.slice(0u64, len)?))?
+
+    assert r_is_null.null_count() == 0u64 && r_is_not_null.null_count() == 0u64
+    for i in 0u64..len {
+        let lo = lv[i]
+        let ro = rv[i]
+
+        let want_and: Option<bool> = match (lo, ro) { (.Some(x), .Some(y)) => .Some(x && y), _ => .None }
+        let want_or: Option<bool> = match (lo, ro) { (.Some(x), .Some(y)) => .Some(x || y), _ => .None }
+        let want_an: Option<bool> = match (lo, ro) { (.Some(x), .Some(y)) => .Some(x && !y), _ => .None }
+        let want_ak: Option<bool> = match (lo, ro) {
+            (.Some(false), _) | (_, .Some(false)) => .Some(false)
+            (.Some(true), .Some(true)) => .Some(true)
+            _ => .None
+        }
+        let want_ok: Option<bool> = match (lo, ro) {
+            (.Some(true), _) | (_, .Some(true)) => .Some(true)
+            (.Some(false), .Some(false)) => .Some(false)
+            _ => .None
+        }
+        let want_ank: Option<bool> = match (lo, ro) {
+            (.Some(false), _) | (_, .Some(true)) => .Some(false)
+            (.Some(true), .Some(false)) => .Some(true)
+            _ => .None
+        }
+        let want_not: Option<bool> = match lo { .Some(x) => .Some(!x), .None => .None }
+
+        assert r_and.get(i) == want_and
+        assert r_or.get(i) == want_or
+        assert r_and_not.get(i) == want_an
+        assert r_ak.get(i) == want_ak
+        assert r_ok.get(i) == want_ok
+        assert r_ank.get(i) == want_ank
+        assert r_not.get(i) == want_not
+        assert r_is_null.value(i) == lo.is_none()
+        assert r_is_not_null.value(i) == lo.is_some()
+    }
+}

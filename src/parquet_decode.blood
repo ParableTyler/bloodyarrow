@@ -1,0 +1,2306 @@
+// SPDX-License-Identifier: Apache-2.0
+// Portions ported from Apache Arrow Rust 59.3.2, parquet/src (Apache-2.0):
+//   - arrow/schema/{mod,primitive}.rs (Parquet-to-Arrow schema & type hints)
+//   - arrow/array_reader/{primitive_array,byte_array,fixed_len_byte_array,empty_array}.rs
+//   - arrow/buffer/bit_util.rs (sign_extend_be)
+//   - column/reader.rs (page iteration, V1/V2 levels, skipping)
+//   - encodings/{decoding,rle}.rs (PLAIN, RLE, RLE_DICTIONARY, DELTA_BINARY_PACKED, DELTA_LENGTH_BYTE_ARRAY)
+// Copyright 2016-2026 The Apache Software Foundation. See NOTICE.
+namespace bloodyarrow
+
+priv const pq_MAX_THRIFT_DEPTH: u64 = 32u64
+priv const pq_MAX_LIST_LEN: u64 = 16_777_216u64
+priv const pq_I32_OFFSET_MAX: u64 = 2_147_483_647u64
+
+priv const pq_CT_STOP: u8 = 0u8
+priv const pq_CT_BOOL_TRUE: u8 = 1u8
+priv const pq_CT_BOOL_FALSE: u8 = 2u8
+priv const pq_CT_BYTE: u8 = 3u8
+priv const pq_CT_I16: u8 = 4u8
+priv const pq_CT_I32: u8 = 5u8
+priv const pq_CT_I64: u8 = 6u8
+priv const pq_CT_DOUBLE: u8 = 7u8
+priv const pq_CT_BINARY: u8 = 8u8
+priv const pq_CT_LIST: u8 = 9u8
+priv const pq_CT_SET: u8 = 10u8
+priv const pq_CT_MAP: u8 = 11u8
+priv const pq_CT_STRUCT: u8 = 12u8
+priv const pq_CT_UUID: u8 = 13u8
+
+// ---------------------------------------------------------------------------
+// Schema Conversion (Parquet FileMetaData -> Arrow Field / Schema)
+// ---------------------------------------------------------------------------
+
+priv fn pq_decode_arrow_schema_hint(meta: parquet.FileMetaData) -> Option<arrow.Schema> fails { parquet.Error } {
+    let encoded: Option<str> = for i in 0u64..meta.key_value_metadata.len() {
+        if meta.key_value_metadata[i].key == "ARROW:schema" {
+            if meta.key_value_metadata[i].value is .Some(v) {
+                break .Some(v.clone())
+            }
+        }
+    } else {
+        .None
+    }
+    let .Some(enc_str) = encoded else { return .None }
+    if enc_str.is_empty() { return .None }
+    let enc_bytes: Vec<u8> = std.bytes.of_str(enc_str)
+    let decoded: Vec<u8> = std.enc.base64_decode_vec(enc_bytes.view_of(), .Standard) catch {
+        std.Malformed => fail parquet.Error.InvalidThrift
+    }
+    let slice: [u8] = if decoded.len() > 8u64
+        && decoded[0] == 255u8 && decoded[1] == 255u8
+        && decoded[2] == 255u8 && decoded[3] == 255u8
+    {
+        decoded[8u64..]
+    } else {
+        decoded.view_of()
+    }
+    let schema: arrow.Schema = try {
+        let root: arrow.FbTable = arrow.FbTable.root(slice)?
+        if root.get_u8(6u64, 0u8)? != 1u8 {
+            fail arrow.Error.InvalidHeader
+        }
+        let .Some(st) = root.get_table(8u64)? else {
+            fail arrow.Error.InvalidSchema
+        }
+        arrow.decode_schema_fb(st)?
+    } catch {
+        arrow.Error.UnsupportedType => return .None
+        _ => fail parquet.Error.InvalidThrift
+    }
+    if schema.fields.len() != meta.leaves.len() {
+        return .None
+    }
+    .Some(move schema)
+}
+
+priv fn pq_decimal128_type(elem: parquet.SchemaElement) -> arrow.DataType fails { parquet.Error } {
+    let .Some(p) = elem.precision else {
+        fail parquet.Error.UnsupportedSchema { msg: "DECIMAL column missing precision" }
+    }
+    let s: i32 = elem.scale ?? 0i32
+    if p < 1i32 || p > 38i32 || s < -128i32 || s > 127i32 {
+        fail parquet.Error.UnsupportedSchema { msg: "invalid Decimal128 precision or scale" }
+    }
+    arrow.DataType.Decimal128 { precision: p.to_u8(), scale: s.to_i8() }
+}
+
+priv fn pq_from_parquet_int32(elem: parquet.SchemaElement, leaf: parquet.LeafColumn) -> arrow.DataType fails { parquet.Error } {
+    match elem.converted_type {
+        .None => {
+            if elem.is_non_lex_bytes && elem.precision.is_some() {
+                pq_decimal128_type(elem)?
+            } else if leaf.is_unsigned {
+                arrow.DataType.UInt32
+            } else {
+                arrow.DataType.Int32
+            }
+        }
+        .Some(5i32) => pq_decimal128_type(elem)?
+        .Some(6i32) => arrow.DataType.Date32
+        .Some(7i32) => arrow.DataType.Time32 { unit: arrow.TimeUnit.Millisecond }
+        .Some(11i32) => arrow.DataType.UInt8
+        .Some(12i32) => arrow.DataType.UInt16
+        .Some(13i32) => arrow.DataType.UInt32
+        .Some(15i32) => arrow.DataType.Int8
+        .Some(16i32) => arrow.DataType.Int16
+        .Some(17i32) => arrow.DataType.Int32
+        .Some(_) => fail parquet.Error.UnsupportedSchema { msg: "unsupported INT32 converted type" }
+    }
+}
+
+priv fn pq_from_parquet_int64(elem: parquet.SchemaElement, leaf: parquet.LeafColumn) -> arrow.DataType fails { parquet.Error } {
+    match elem.converted_type {
+        .None => {
+            if elem.is_non_lex_bytes && elem.precision.is_some() {
+                pq_decimal128_type(elem)?
+            } else if leaf.is_unsigned {
+                arrow.DataType.UInt64
+            } else {
+                arrow.DataType.Int64
+            }
+        }
+        .Some(5i32) => pq_decimal128_type(elem)?
+        .Some(8i32) => arrow.DataType.Time64 { unit: arrow.TimeUnit.Microsecond }
+        .Some(9i32) => arrow.DataType.Timestamp { unit: arrow.TimeUnit.Millisecond, timezone: .Some("UTC") }
+        .Some(10i32) => arrow.DataType.Timestamp { unit: arrow.TimeUnit.Microsecond, timezone: .Some("UTC") }
+        .Some(14i32) => arrow.DataType.UInt64
+        .Some(18i32) => arrow.DataType.Int64
+        .Some(_) => fail parquet.Error.UnsupportedSchema { msg: "unsupported INT64 converted type" }
+    }
+}
+
+priv fn pq_from_parquet_byte_array(elem: parquet.SchemaElement) -> arrow.DataType fails { parquet.Error } {
+    match elem.converted_type {
+        .None => {
+            if elem.is_non_lex_bytes && elem.precision.is_some() {
+                pq_decimal128_type(elem)?
+            } else {
+                arrow.DataType.Binary
+            }
+        }
+        .Some(0i32) | .Some(19i32) => arrow.DataType.Utf8
+        .Some(4i32) | .Some(20i32) => arrow.DataType.Binary
+        .Some(5i32) => pq_decimal128_type(elem)?
+        .Some(_) => fail parquet.Error.UnsupportedSchema { msg: "unsupported BYTE_ARRAY converted type" }
+    }
+}
+
+priv fn pq_from_parquet_fixed_len(elem: parquet.SchemaElement, leaf: parquet.LeafColumn) -> arrow.DataType fails { parquet.Error } {
+    let .Some(tlen) = elem.type_length else {
+        fail parquet.Error.UnsupportedSchema { msg: "FIXED_LEN_BYTE_ARRAY missing type_length" }
+    }
+    if tlen < 0i32 || tlen != leaf.type_length {
+        fail parquet.Error.UnsupportedSchema { msg: "invalid FIXED_LEN_BYTE_ARRAY type_length" }
+    }
+    match elem.converted_type {
+        .Some(5i32) => {
+            if tlen < 1i32 || tlen > 16i32 {
+                fail parquet.Error.UnsupportedSchema { msg: "Decimal128 FIXED_LEN_BYTE_ARRAY length must be 1..=16" }
+            }
+            pq_decimal128_type(elem)?
+        }
+        .Some(21i32) => fail parquet.Error.UnsupportedSchema { msg: "INTERVAL is not supported" }
+        .None => {
+            if elem.is_non_lex_bytes && elem.precision.is_some() {
+                if tlen < 1i32 || tlen > 16i32 {
+                    fail parquet.Error.UnsupportedSchema { msg: "Decimal128 FIXED_LEN_BYTE_ARRAY length must be 1..=16" }
+                }
+                pq_decimal128_type(elem)?
+            } else {
+                arrow.DataType.FixedSizeBinary { byte_width: tlen }
+            }
+        }
+        .Some(_) => arrow.DataType.FixedSizeBinary { byte_width: tlen }
+    }
+}
+
+priv fn pq_from_parquet(elem: parquet.SchemaElement, leaf: parquet.LeafColumn) -> arrow.DataType fails { parquet.Error } {
+    match leaf.phys_type {
+        .Boolean => {
+            if elem.converted_type.is_some() {
+                fail parquet.Error.UnsupportedSchema { msg: "unsupported converted type on BOOLEAN" }
+            }
+            arrow.DataType.Boolean
+        }
+        .Int32 => pq_from_parquet_int32(elem, leaf)?
+        .Int64 => pq_from_parquet_int64(elem, leaf)?
+        .Float => {
+            if elem.converted_type.is_some() {
+                fail parquet.Error.UnsupportedSchema { msg: "unsupported converted type on FLOAT" }
+            }
+            arrow.DataType.Float32
+        }
+        .Double => {
+            if elem.converted_type.is_some() {
+                fail parquet.Error.UnsupportedSchema { msg: "unsupported converted type on DOUBLE" }
+            }
+            arrow.DataType.Float64
+        }
+        .ByteArray => pq_from_parquet_byte_array(elem)?
+        .FixedLenByteArray => pq_from_parquet_fixed_len(elem, leaf)?
+        .Int96 => fail parquet.Error.UnsupportedType { code: 3i32 }
+    }
+}
+
+priv fn pq_apply_arrow_hint(
+    parquet_dt: arrow.DataType,
+    hint_dt: arrow.DataType,
+    phys: parquet.PhysicalType,
+) -> arrow.DataType {
+    if hint_dt is .Dictionary { value_type, .. } {
+        return pq_apply_arrow_hint(parquet_dt, value_type.view(), phys)
+    }
+    if hint_dt == arrow.DataType.Null {
+        return arrow.DataType.Null
+    }
+    match parquet_dt {
+        .Int32 => match hint_dt {
+            .Int8 | .Int16 | .Int32 | .UInt8 | .UInt16 | .UInt32 | .Date32
+            | .Time32 { .. } | .Timestamp { .. } => hint_dt.clone()
+            _ => parquet_dt.clone()
+        }
+        .UInt32 => match hint_dt {
+            .UInt8 | .UInt16 | .UInt32 => hint_dt.clone()
+            _ => parquet_dt.clone()
+        }
+        .Date32 => match hint_dt {
+            .Date64 => arrow.DataType.Date64
+            _ => parquet_dt.clone()
+        }
+        .Int64 => match hint_dt {
+            .Int64 | .UInt64 | .Date64 | .Time64 { .. } | .Timestamp { .. } | .Duration { .. } => hint_dt.clone()
+            _ => parquet_dt.clone()
+        }
+        .Timestamp { unit: p_unit, .. } => match hint_dt {
+            .Timestamp { unit: h_unit, .. } => {
+                if p_unit == h_unit { hint_dt.clone() } else { parquet_dt.clone() }
+            }
+            _ => parquet_dt.clone()
+        }
+        .Utf8 => match hint_dt {
+            .LargeUtf8 => arrow.DataType.LargeUtf8
+            _ => parquet_dt.clone()
+        }
+        .Binary => match hint_dt {
+            .Utf8 | .LargeUtf8 | .LargeBinary => hint_dt.clone()
+            _ => parquet_dt.clone()
+        }
+        .FixedSizeBinary { byte_width } => match hint_dt {
+            .Decimal128 { .. } => {
+                if phys == .FixedLenByteArray && byte_width >= 1i32 && byte_width <= 16i32 {
+                    hint_dt.clone()
+                } else {
+                    parquet_dt.clone()
+                }
+            }
+            _ => parquet_dt.clone()
+        }
+        _ => parquet_dt.clone()
+    }
+}
+
+priv fn pq_arrow_field_with_hint(
+    meta: parquet.FileMetaData,
+    col: u64,
+    hint: Option<arrow.Schema>,
+) -> arrow.Field fails { parquet.Error } {
+    if col >= meta.leaves.len() || col + 1u64 >= meta.schema.len() {
+        fail parquet.Error.InvalidQuery { msg: "column index out of bounds" }
+    }
+    let leaf: parquet.LeafColumn = meta.leaves[col]
+    let elem: parquet.SchemaElement = meta.schema[col + 1u64]
+    if leaf.repetition == .Repeated {
+        fail parquet.Error.UnsupportedSchema { msg: "REPEATED columns are not supported" }
+    }
+    let pq_dt: arrow.DataType = pq_from_parquet(elem, leaf)?
+    let final_dt: arrow.DataType = match hint {
+        .Some(h) => {
+            if col < h.fields.len() && h.fields[col].name == leaf.name {
+                pq_apply_arrow_hint(pq_dt, h.fields[col].data_type, leaf.phys_type)
+            } else {
+                move pq_dt
+            }
+        }
+        .None => move pq_dt
+    }
+    arrow.Field.new(leaf.name, move final_dt, leaf.repetition == .Optional)
+}
+
+/// Convert one flat leaf Parquet column descriptor to its Apache Arrow `Field`.
+pub fn parquet_arrow_field(meta: parquet.FileMetaData, col: u64) -> arrow.Field fails { parquet.Error } {
+    let hint: Option<arrow.Schema> = pq_decode_arrow_schema_hint(meta)?
+    pq_arrow_field_with_hint(meta, col, hint)?
+}
+
+/// Convert the projected leaf columns of a Parquet file into an Apache Arrow `Schema`,
+/// preserving the requested column order.
+pub fn parquet_arrow_schema(meta: parquet.FileMetaData, projection: [u64]) -> arrow.Schema fails { parquet.Error } {
+    let hint: Option<arrow.Schema> = pq_decode_arrow_schema_hint(meta)?
+    let fields: Vec<arrow.Field> = Vec.with_capacity(projection.len())
+    for i in 0u64..projection.len() {
+        fields.push(pq_arrow_field_with_hint(meta, projection[i], hint)?)
+    }
+    arrow.Schema.new(move fields)
+}
+
+// ---------------------------------------------------------------------------
+// Compact Thrift PageHeader Decoder (V1, V2, Dictionary, Index)
+// ---------------------------------------------------------------------------
+
+@inline(always)
+@overflow(wrap)
+priv fn pq_read_uvarint(src: [u8], mut pos: u64) -> u64 fails { parquet.Error } {
+    let slen: u64 = src.len()
+    if pos >= slen { fail parquet.Error.Truncated }
+    let b0: u8 = src[pos]
+    pos += 1u64
+    if b0 < 0x80u8 { return b0.to_u64() }
+    let res: u64 = (b0 & 0x7fu8).to_u64()
+    let shift: u64 = 7u64
+    loop {
+        if pos >= slen { fail parquet.Error.Truncated }
+        let b: u8 = src[pos]
+        pos += 1u64
+        if shift == 63u64 && b > 1u8 { fail parquet.Error.Overflow }
+        res |= (b & 0x7fu8).to_u64() << shift
+        if (b & 0x80u8) == 0u8 { return res }
+        shift += 7u64
+        if shift >= 70u64 { fail parquet.Error.Overflow }
+    }
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn pq_zigzag_to_i64(n: u64) -> i64 {
+    ((n >> 1u64) ^ (0u64 - (n & 1u64))).to_i64()
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn pq_zigzag_to_i32(n: u32) -> i32 {
+    ((n >> 1u32) ^ (0u32 - (n & 1u32))).to_i32()
+}
+
+@inline
+priv fn pq_thrift_read_i16(src: [u8], mut pos: u64) -> i16 fails { parquet.Error } {
+    let raw: u64 = pq_read_uvarint(src, mut pos)?
+    if raw > 0xffffu64 { fail parquet.Error.InvalidThrift }
+    pq_zigzag_to_i32(raw.to_u32()).to_i16()
+}
+
+@inline
+priv fn pq_thrift_read_i32(src: [u8], mut pos: u64) -> i32 fails { parquet.Error } {
+    let raw: u64 = pq_read_uvarint(src, mut pos)?
+    if raw > 0xffff_ffffu64 { fail parquet.Error.InvalidThrift }
+    pq_zigzag_to_i32(raw.to_u32())
+}
+
+@inline
+priv fn pq_thrift_read_field_header(src: [u8], mut pos: u64, mut last_id: i16) -> (i16, u8) fails { parquet.Error } {
+    if pos >= src.len() { fail parquet.Error.Truncated }
+    let b: u8 = src[pos]
+    pos += 1u64
+    if b == pq_CT_STOP {
+        return (0i16, pq_CT_STOP)
+    }
+    let wt: u8 = b & 0x0fu8
+    let delta: u8 = (b >> 4u8) & 0x0fu8
+    let fid: i16 = if delta != 0u8 {
+        let next: i32 = last_id.to_i32() + delta.to_i32()
+        if next > 32767i32 { fail parquet.Error.InvalidThrift }
+        next.to_i16()
+    } else {
+        pq_thrift_read_i16(src, mut pos)?
+    }
+    last_id = fid
+    (fid, wt)
+}
+
+priv fn pq_thrift_skip_elem(src: [u8], mut pos: u64, wt: u8, depth: u64) fails { parquet.Error } {
+    if depth > pq_MAX_THRIFT_DEPTH { fail parquet.Error.DepthLimit }
+    if wt == pq_CT_BOOL_TRUE || wt == pq_CT_BOOL_FALSE || wt == pq_CT_BYTE {
+        if pos >= src.len() { fail parquet.Error.Truncated }
+        pos += 1u64
+    } else if wt == pq_CT_I16 || wt == pq_CT_I32 || wt == pq_CT_I64 {
+        let _ = pq_read_uvarint(src, mut pos)?
+    } else if wt == pq_CT_DOUBLE {
+        if src.len() - pos < 8u64 { fail parquet.Error.Truncated }
+        pos += 8u64
+    } else if wt == pq_CT_UUID {
+        if src.len() - pos < 16u64 { fail parquet.Error.Truncated }
+        pos += 16u64
+    } else if wt == pq_CT_BINARY {
+        let n: u64 = pq_read_uvarint(src, mut pos)?
+        if n > src.len() - pos { fail parquet.Error.Truncated }
+        pos += n
+    } else if wt == pq_CT_LIST || wt == pq_CT_SET {
+        if pos >= src.len() { fail parquet.Error.Truncated }
+        let hdr: u8 = src[pos]
+        pos += 1u64
+        let et: u8 = hdr & 0x0fu8
+        let hi: u8 = (hdr >> 4u8) & 0x0fu8
+        let cnt: u64 = if hi < 15u8 { hi.to_u64() } else { pq_read_uvarint(src, mut pos)? }
+        if cnt > pq_MAX_LIST_LEN { fail parquet.Error.SizeLimit }
+        if cnt > src.len() - pos { fail parquet.Error.Truncated }
+        for _ in 0u64..cnt {
+            pq_thrift_skip_elem(src, mut pos, et, depth + 1u64)?
+        }
+    } else if wt == pq_CT_MAP {
+        let cnt: u64 = pq_read_uvarint(src, mut pos)?
+        if cnt > pq_MAX_LIST_LEN { fail parquet.Error.SizeLimit }
+        if cnt == 0u64 { return }
+        if pos >= src.len() { fail parquet.Error.Truncated }
+        let kv: u8 = src[pos]
+        pos += 1u64
+        let kt: u8 = (kv >> 4u8) & 0x0fu8
+        let vt: u8 = kv & 0x0fu8
+        if cnt > (src.len() - pos) / 2u64 { fail parquet.Error.Truncated }
+        for _ in 0u64..cnt {
+            pq_thrift_skip_elem(src, mut pos, kt, depth + 1u64)?
+            pq_thrift_skip_elem(src, mut pos, vt, depth + 1u64)?
+        }
+    } else if wt == pq_CT_STRUCT {
+        let lid: i16 = 0i16
+        loop {
+            let (_, fwt) = pq_thrift_read_field_header(src, mut pos, mut lid)?
+            if fwt == pq_CT_STOP { return }
+            pq_thrift_skip_field(src, mut pos, fwt, depth + 1u64)?
+        }
+    } else {
+        fail parquet.Error.InvalidThrift
+    }
+}
+
+priv fn pq_thrift_skip_field(src: [u8], mut pos: u64, wt: u8, depth: u64) fails { parquet.Error } {
+    if wt == pq_CT_BOOL_TRUE || wt == pq_CT_BOOL_FALSE { return }
+    pq_thrift_skip_elem(src, mut pos, wt, depth)?
+}
+
+@derive(Copy)
+priv struct pq_PageHeader {
+    priv kind: i32 = -1i32
+    priv uncomp_size: i32 = -1i32
+    priv comp_size: i32 = -1i32
+    priv sub_header: u64 = 0u64
+    priv num_values: i32 = -1i32
+    priv encoding: i32 = -1i32
+    priv def_enc: i32 = 3i32
+    priv rep_enc: i32 = 3i32
+    priv num_nulls: i32 = -1i32
+    priv num_rows: i32 = -1i32
+    priv def_len: i32 = -1i32
+    priv rep_len: i32 = -1i32
+    priv is_compressed: bool = true
+}
+
+priv fn pq_parse_data_v1_header(src: [u8], mut pos: u64, mut h: pq_PageHeader) fails { parquet.Error } {
+    let lid: i16 = 0i16
+    let has_nv: bool = false
+    let has_enc: bool = false
+    loop {
+        let (fid, wt) = pq_thrift_read_field_header(src, mut pos, mut lid)?
+        if wt == pq_CT_STOP {
+            if !has_nv || !has_enc || h.num_values < 0i32 { fail parquet.Error.InvalidPage }
+            if h.num_values.to_u64() > parquet.MAX_PAGE_VALUES { fail parquet.Error.SizeLimit }
+            return
+        }
+        if fid == 1i16 && wt == pq_CT_I32 {
+            h.num_values = pq_thrift_read_i32(src, mut pos)?
+            has_nv = true
+        } else if fid == 2i16 && wt == pq_CT_I32 {
+            h.encoding = pq_thrift_read_i32(src, mut pos)?
+            has_enc = true
+        } else if fid == 3i16 && wt == pq_CT_I32 {
+            h.def_enc = pq_thrift_read_i32(src, mut pos)?
+        } else if fid == 4i16 && wt == pq_CT_I32 {
+            h.rep_enc = pq_thrift_read_i32(src, mut pos)?
+        } else {
+            pq_thrift_skip_field(src, mut pos, wt, 2u64)?
+        }
+    }
+}
+
+priv fn pq_parse_data_v2_header(src: [u8], mut pos: u64, mut h: pq_PageHeader) fails { parquet.Error } {
+    let lid: i16 = 0i16
+    let has_nv: bool = false
+    let has_nn: bool = false
+    let has_nr: bool = false
+    let has_enc: bool = false
+    let has_dl: bool = false
+    let has_rl: bool = false
+    loop {
+        let (fid, wt) = pq_thrift_read_field_header(src, mut pos, mut lid)?
+        if wt == pq_CT_STOP {
+            if !has_nv || !has_nn || !has_nr || !has_enc || !has_dl || !has_rl
+                || h.num_values < 0i32 || h.num_nulls < 0i32 || h.num_rows < 0i32
+                || h.def_len < 0i32 || h.rep_len < 0i32
+            {
+                fail parquet.Error.InvalidPage
+            }
+            if h.num_values.to_u64() > parquet.MAX_PAGE_VALUES || h.num_rows.to_u64() > parquet.MAX_PAGE_VALUES {
+                fail parquet.Error.SizeLimit
+            }
+            return
+        }
+        if fid == 1i16 && wt == pq_CT_I32 {
+            h.num_values = pq_thrift_read_i32(src, mut pos)?
+            has_nv = true
+        } else if fid == 2i16 && wt == pq_CT_I32 {
+            h.num_nulls = pq_thrift_read_i32(src, mut pos)?
+            has_nn = true
+        } else if fid == 3i16 && wt == pq_CT_I32 {
+            h.num_rows = pq_thrift_read_i32(src, mut pos)?
+            has_nr = true
+        } else if fid == 4i16 && wt == pq_CT_I32 {
+            h.encoding = pq_thrift_read_i32(src, mut pos)?
+            has_enc = true
+        } else if fid == 5i16 && wt == pq_CT_I32 {
+            h.def_len = pq_thrift_read_i32(src, mut pos)?
+            has_dl = true
+        } else if fid == 6i16 && wt == pq_CT_I32 {
+            h.rep_len = pq_thrift_read_i32(src, mut pos)?
+            has_rl = true
+        } else if fid == 7i16 && (wt == pq_CT_BOOL_TRUE || wt == pq_CT_BOOL_FALSE) {
+            h.is_compressed = wt == pq_CT_BOOL_TRUE
+        } else {
+            pq_thrift_skip_field(src, mut pos, wt, 2u64)?
+        }
+    }
+}
+
+priv fn pq_parse_dict_header(src: [u8], mut pos: u64, mut h: pq_PageHeader) fails { parquet.Error } {
+    let lid: i16 = 0i16
+    let has_nv: bool = false
+    let has_enc: bool = false
+    loop {
+        let (fid, wt) = pq_thrift_read_field_header(src, mut pos, mut lid)?
+        if wt == pq_CT_STOP {
+            if !has_nv || !has_enc || h.num_values < 0i32 { fail parquet.Error.InvalidDictionary }
+            if h.num_values.to_u64() > parquet.MAX_PAGE_VALUES { fail parquet.Error.SizeLimit }
+            return
+        }
+        if fid == 1i16 && wt == pq_CT_I32 {
+            h.num_values = pq_thrift_read_i32(src, mut pos)?
+            has_nv = true
+        } else if fid == 2i16 && wt == pq_CT_I32 {
+            h.encoding = pq_thrift_read_i32(src, mut pos)?
+            has_enc = true
+        } else {
+            pq_thrift_skip_field(src, mut pos, wt, 2u64)?
+        }
+    }
+}
+
+priv fn pq_parse_page_header(src: [u8], mut pos: u64) -> pq_PageHeader fails { parquet.Error } {
+    let h: pq_PageHeader = pq_PageHeader {}
+    let lid: i16 = 0i16
+    loop {
+        let (fid, wt) = pq_thrift_read_field_header(src, mut pos, mut lid)?
+        if wt == pq_CT_STOP { break }
+        if fid == 1i16 && wt == pq_CT_I32 {
+            h.kind = pq_thrift_read_i32(src, mut pos)?
+        } else if fid == 2i16 && wt == pq_CT_I32 {
+            h.uncomp_size = pq_thrift_read_i32(src, mut pos)?
+        } else if fid == 3i16 && wt == pq_CT_I32 {
+            h.comp_size = pq_thrift_read_i32(src, mut pos)?
+        } else if fid == 5i16 && wt == pq_CT_STRUCT {
+            if h.sub_header != 0u64 { fail parquet.Error.InvalidPage }
+            h.sub_header = 5u64
+            pq_parse_data_v1_header(src, mut pos, mut h)?
+        } else if fid == 6i16 && wt == pq_CT_STRUCT {
+            if h.sub_header != 0u64 { fail parquet.Error.InvalidPage }
+            h.sub_header = 6u64
+            pq_thrift_skip_field(src, mut pos, wt, 2u64)?
+        } else if fid == 7i16 && wt == pq_CT_STRUCT {
+            if h.sub_header != 0u64 { fail parquet.Error.InvalidPage }
+            h.sub_header = 7u64
+            pq_parse_dict_header(src, mut pos, mut h)?
+        } else if fid == 8i16 && wt == pq_CT_STRUCT {
+            if h.sub_header != 0u64 { fail parquet.Error.InvalidPage }
+            h.sub_header = 8u64
+            pq_parse_data_v2_header(src, mut pos, mut h)?
+        } else {
+            pq_thrift_skip_field(src, mut pos, wt, 1u64)?
+        }
+    }
+    if h.kind < 0i32 || h.kind > 3i32 || h.uncomp_size < 0i32 || h.comp_size < 0i32 {
+        fail parquet.Error.InvalidPage
+    }
+    if h.uncomp_size.to_u64() > parquet.MAX_PAGE_BYTES || h.comp_size.to_u64() > parquet.MAX_PAGE_BYTES {
+        fail parquet.Error.SizeLimit
+    }
+    if h.comp_size.to_u64() > src.len() - pos {
+        fail parquet.Error.Truncated
+    }
+    h
+}
+
+// ---------------------------------------------------------------------------
+// Bounded Compression Codec Dispatch (UNCOMPRESSED, SNAPPY, ZSTD, GZIP)
+// ---------------------------------------------------------------------------
+
+priv struct pq_CodecScratch {
+    priv snappy_sc: snappy.DecompressScratch
+    priv zstd_sc: std.compress.zstd.DecompressScratch
+    priv buf: Vec<u8>
+}
+
+priv fn pq_CodecScratch.new() -> pq_CodecScratch {
+    pq_CodecScratch {
+        snappy_sc: snappy.DecompressScratch.new(),
+        zstd_sc: std.compress.zstd.DecompressScratch.new(),
+        buf: [],
+    }
+}
+
+priv fn pq_codec_code(codec: parquet.CompressionCodec) -> i32 {
+    match codec {
+        .Uncompressed => 0i32
+        .Snappy => 1i32
+        .Gzip => 2i32
+        .Lzo => 3i32
+        .Brotli => 4i32
+        .Lz4 => 5i32
+        .Zstd => 6i32
+        .Lz4Raw => 7i32
+    }
+}
+
+/// Decompress `raw` into `scratch.buf`, enforcing `expected_len <= parquet.MAX_PAGE_BYTES`.
+/// Returns `true` when decoded bytes live in `scratch.buf`, or `false` when caller can borrow `raw`.
+priv fn pq_decompress_payload(
+    codec: parquet.CompressionCodec,
+    raw: [u8],
+    expected_len: u64,
+    mut scratch: pq_CodecScratch,
+) -> bool fails { parquet.Error } {
+    if expected_len > parquet.MAX_PAGE_BYTES {
+        fail parquet.Error.SizeLimit
+    }
+    match codec {
+        .Uncompressed => {
+            if raw.len() != expected_len { fail parquet.Error.InvalidPage }
+            false
+        }
+        .Snappy => {
+            scratch.buf.clear()
+            if expected_len == 0u64 && raw.is_empty() {
+                return true
+            }
+            let got: u64 = snappy.decompress_with_scratch_into(raw, expected_len, mut scratch.snappy_sc, mut scratch.buf) catch {
+                snappy.Error.OutputTooLarge => {
+                    let ulen: u64 = snappy.uncompressed_length(raw) catch {
+                        _ => fail parquet.Error.InvalidSnappy
+                    }
+                    if ulen > parquet.MAX_PAGE_BYTES { fail parquet.Error.SizeLimit }
+                    fail parquet.Error.InvalidSnappy
+                }
+                _ => fail parquet.Error.InvalidSnappy
+            }
+            if got != expected_len { fail parquet.Error.InvalidSnappy }
+            true
+        }
+        .Zstd => {
+            scratch.buf.clear()
+            if expected_len == 0u64 && raw.is_empty() {
+                return true
+            }
+            let got: u64 = std.compress.zstd.decompress_with_scratch_into(raw, expected_len, mut scratch.zstd_sc, mut scratch.buf) catch {
+                _ => fail parquet.Error.InvalidZstd
+            }
+            if got != expected_len { fail parquet.Error.InvalidZstd }
+            true
+        }
+        .Gzip => {
+            scratch.buf.clear()
+            if expected_len == 0u64 && raw.is_empty() {
+                return true
+            }
+            let got: u64 = std.compress.gzip.decompress_into(raw, expected_len, mut scratch.buf) catch {
+                _ => fail parquet.Error.InvalidGzip
+            }
+            if got != expected_len { fail parquet.Error.InvalidGzip }
+            true
+        }
+        other => fail parquet.Error.UnsupportedCodec { code: pq_codec_code(other) }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// RLE / Bit-Packed Hybrid, Definition Levels, Delta Encodings
+// ---------------------------------------------------------------------------
+
+@inline(always)
+priv fn pq_bit_at(bits: [u8], idx: u64) -> bool {
+    ((bits[idx >> 3u64] >> (idx & 7u64).to_u8()) & 1u8) != 0u8
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn pq_set_bit_range(mut bits: [u8], start: u64, count: u64) {
+    let i: u64 = start
+    let end: u64 = start + count
+    while i < end && (i & 7u64) != 0u64 {
+        bits[i >> 3u64] = bits[i >> 3u64] | (1u8 << (i & 7u64).to_u8())
+        i += 1u64
+    }
+    while i + 8u64 <= end {
+        bits[i >> 3u64] = 0xffu8
+        i += 8u64
+    }
+    while i < end {
+        bits[i >> 3u64] = bits[i >> 3u64] | (1u8 << (i & 7u64).to_u8())
+        i += 1u64
+    }
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn pq_read_rle_val(src: [u8], pos: u64, byte_width: u64) -> u64 {
+    if byte_width == 0u64 { 0u64 }
+    else if byte_width == 1u64 { src[pos].to_u64() }
+    else if byte_width == 2u64 { std.bytes.load_u16_le(src, pos).to_u64() }
+    else if byte_width == 3u64 { std.bytes.load_u24_le(src, pos).to_u64() }
+    else { std.bytes.load_u32_le(src, pos).to_u64() }
+}
+
+/// Decode `count` unsigned integers (`width` in `0..=32`) from an RLE/Bit-Packed
+/// Hybrid stream into `out`.
+@overflow(wrap)
+priv fn pq_decode_rle_u32(src: [u8], width: u64, count: u64, mut out: Vec<u32>) fails { parquet.Error } {
+    out.clear()
+    if width > 32u64 { fail parquet.Error.InvalidBitWidth { width } }
+    if count > parquet.MAX_PAGE_VALUES { fail parquet.Error.SizeLimit }
+    if count == 0u64 { return }
+    out.reserve(count)
+    if width == 0u64 {
+        if src.is_empty() {
+            for _ in 0u64..count { out.push(0u32) }
+            return
+        }
+        let pos: u64 = 0u64
+        while out.len() < count {
+            let hdr: u64 = pq_read_uvarint(src, mut pos)?
+            if hdr == 0u64 { fail parquet.Error.InvalidRle }
+            let n: u64 = hdr >> 1u64
+            if n == 0u64 || n > parquet.MAX_PAGE_VALUES { fail parquet.Error.InvalidRle }
+            let emit: u64 = if (hdr & 1u64) == 0u64 { n } else { n * 8u64 }
+            let take: u64 = std.num.min(emit, count - out.len())
+            for _ in 0u64..take { out.push(0u32) }
+        }
+        return
+    }
+    let byte_width: u64 = (width + 7u64) / 8u64
+    let mask: u64 = if width == 32u64 { 0xffff_ffffu64 } else { (1u64 << width) - 1u64 }
+    let slen: u64 = src.len()
+    let pos: u64 = 0u64
+    while out.len() < count {
+        let hdr: u64 = pq_read_uvarint(src, mut pos)?
+        if hdr == 0u64 { fail parquet.Error.InvalidRle }
+        let n: u64 = hdr >> 1u64
+        if n == 0u64 || n > parquet.MAX_PAGE_VALUES { fail parquet.Error.InvalidRle }
+        if (hdr & 1u64) == 0u64 {
+            if byte_width > slen - pos { fail parquet.Error.Truncated }
+            let val: u64 = pq_read_rle_val(src, pos, byte_width)
+            pos += byte_width
+            if val > mask { fail parquet.Error.InvalidRle }
+            let take: u64 = std.num.min(n, count - out.len())
+            let v32: u32 = val.to_u32()
+            for _ in 0u64..take { out.push(v32) }
+        } else {
+            if n > (slen - pos) / width { fail parquet.Error.Truncated }
+            let rem: u64 = count - out.len()
+            let total_vals: u64 = n * 8u64
+            let take: u64 = std.num.min(total_vals, rem)
+            if width == 1u64 {
+                for i in 0u64..take {
+                    let b: u8 = src[pos + (i >> 3u64)]
+                    out.push(((b >> (i & 7u64).to_u8()) & 1u8).to_u32())
+                }
+                pos += n
+            } else if width == 8u64 {
+                for i in 0u64..take {
+                    out.push(src[pos + i].to_u32())
+                }
+                pos += n * 8u64
+            } else if width == 16u64 {
+                for i in 0u64..take {
+                    out.push(std.bytes.load_u16_le(src, pos + i * 2u64).to_u32())
+                }
+                pos += n * 16u64
+            } else {
+                let end_pos: u64 = pos + n * width
+                let bits: u64 = 0u64
+                let avail: u64 = 0u64
+                let bp: u64 = pos
+                for _ in 0u64..take {
+                    while avail < width {
+                        bits |= src[bp].to_u64() << avail
+                        bp += 1u64
+                        avail += 8u64
+                    }
+                    out.push((bits & mask).to_u32())
+                    bits >>= width
+                    avail -= width
+                }
+                pos = end_pos
+            }
+        }
+    }
+}
+
+/// Decode flat optional definition levels (`max_def == 1`) into packed LSB-first `def_bits`
+/// (`1` = valid, `0` = null). Returns `(all_valid, present_count)`.
+@overflow(wrap)
+priv fn pq_decode_def_rle_bits(def_bytes: [u8], count: u64, mut def_bits: Vec<u8>) -> (bool, u64) fails { parquet.Error } {
+    if count == 0u64 { return (true, 0u64) }
+    // Fast path: single RLE run covering all rows with 1 (all valid).
+    let p0: u64 = 0u64
+    let hdr0: u64 = pq_read_uvarint(def_bytes, mut p0)?
+    if (hdr0 & 1u64) == 0u64 && (hdr0 >> 1u64) >= count && p0 < def_bytes.len() {
+        let v0: u8 = def_bytes[p0]
+        if v0 == 1u8 { return (true, count) }
+        if v0 == 0u8 {
+            let nb: u64 = (count + 7u64) / 8u64
+            def_bits.clear()
+            def_bits.resize_u8(nb, 0u8)
+            return (false, 0u64)
+        }
+        fail parquet.Error.InvalidRle
+    }
+    let nb: u64 = (count + 7u64) / 8u64
+    def_bits.clear()
+    def_bits.resize_u8(nb, 0u8)
+    let dst: [u8] = def_bits.slice_mut(0u64, nb)
+    let slen: u64 = def_bytes.len()
+    let pos: u64 = 0u64
+    let done: u64 = 0u64
+    let present: u64 = 0u64
+    while done < count {
+        let hdr: u64 = pq_read_uvarint(def_bytes, mut pos)?
+        if hdr == 0u64 { fail parquet.Error.InvalidRle }
+        let n: u64 = hdr >> 1u64
+        if n == 0u64 || n > parquet.MAX_PAGE_VALUES { fail parquet.Error.InvalidRle }
+        if (hdr & 1u64) == 0u64 {
+            if pos >= slen { fail parquet.Error.Truncated }
+            let v: u8 = def_bytes[pos]
+            pos += 1u64
+            let take: u64 = std.num.min(n, count - done)
+            if v == 1u8 {
+                pq_set_bit_range(mut dst, done, take)
+                present += take
+            } else if v != 0u8 {
+                fail parquet.Error.InvalidRle
+            }
+            done += take
+        } else {
+            if n > slen - pos { fail parquet.Error.Truncated }
+            let g_end: u64 = pos + n
+            let bp: u64 = pos
+            while bp < g_end && done < count {
+                let b: u8 = def_bytes[bp]
+                bp += 1u64
+                let rem: u64 = count - done
+                let take: u64 = if rem < 8u64 { rem } else { 8u64 }
+                let m: u8 = if take == 8u64 { b } else { b & ((1u32 << take.to_u32()) - 1u32).to_u8() }
+                let sh: u8 = (done & 7u64).to_u8()
+                let bi: u64 = done >> 3u64
+                if sh == 0u8 {
+                    dst[bi] = dst[bi] | m
+                } else {
+                    dst[bi] = dst[bi] | (m << sh)
+                    if bi + 1u64 < nb {
+                        dst[bi + 1u64] = dst[bi + 1u64] | (m >> (8u8 - sh))
+                    }
+                }
+                present += m.popcount().to_u64()
+                done += take
+            }
+            pos = g_end
+        }
+    }
+    (present == count, present)
+}
+
+@overflow(wrap)
+priv fn pq_decode_def_legacy_bitpacked(def_bytes: [u8], count: u64, mut def_bits: Vec<u8>) -> (bool, u64) fails { parquet.Error } {
+    let nb: u64 = (count + 7u64) / 8u64
+    if def_bytes.len() < nb { fail parquet.Error.Truncated }
+    def_bits.clear()
+    def_bits.resize_u8(nb, 0u8)
+    let dst: [u8] = def_bits.slice_mut(0u64, nb)
+    let present: u64 = 0u64
+    for i in 0u64..count {
+        let b: u8 = def_bytes[i >> 3u64]
+        let bit: u8 = 7u8 - (i & 7u64).to_u8()
+        if ((b >> bit) & 1u8) != 0u8 {
+            dst[i >> 3u64] = dst[i >> 3u64] | (1u8 << (i & 7u64).to_u8())
+            present += 1u64
+        }
+    }
+    (present == count, present)
+}
+
+/// Decode `DELTA_BINARY_PACKED` integers (INT32 or INT64) into `out`, returning the exact
+/// byte offset immediately after the last active miniblock (for `DELTA_LENGTH_BYTE_ARRAY`).
+@overflow(wrap)
+priv fn pq_decode_delta_binary_packed(
+    src: [u8],
+    expected_count: u64,
+    is_i32: bool,
+    mut out: Vec<i64>,
+) -> u64 fails { parquet.Error } {
+    out.clear()
+    if expected_count > parquet.MAX_PAGE_VALUES { fail parquet.Error.SizeLimit }
+    if expected_count == 0u64 && src.is_empty() { return 0u64 }
+    let pos: u64 = 0u64
+    let block_size: u64 = pq_read_uvarint(src, mut pos)?
+    let miniblocks: u64 = pq_read_uvarint(src, mut pos)?
+    let total_count: u64 = pq_read_uvarint(src, mut pos)?
+    let first_zz: u64 = pq_read_uvarint(src, mut pos)?
+    if total_count > parquet.MAX_PAGE_VALUES { fail parquet.Error.SizeLimit }
+    if block_size == 0u64 || block_size > parquet.MAX_PAGE_VALUES || (block_size % 128u64) != 0u64 {
+        fail parquet.Error.InvalidDelta
+    }
+    if miniblocks == 0u64 || miniblocks > parquet.MAX_PAGE_VALUES || (block_size % miniblocks) != 0u64 {
+        fail parquet.Error.InvalidDelta
+    }
+    let vals_per_mini: u64 = block_size / miniblocks
+    if vals_per_mini == 0u64 || (vals_per_mini % 32u64) != 0u64 {
+        fail parquet.Error.InvalidDelta
+    }
+    if total_count != expected_count { fail parquet.Error.InvalidDelta }
+    if total_count == 0u64 { return pos }
+    out.reserve(std.num.min(total_count, 4096u64))
+    let cur_val: i64 = if is_i32 {
+        pq_zigzag_to_i64(first_zz).to_i32().to_i64()
+    } else {
+        pq_zigzag_to_i64(first_zz)
+    }
+    out.push(cur_val)
+    let emitted: u64 = 1u64
+    let slen: u64 = src.len()
+    let max_bw: u64 = if is_i32 { 32u64 } else { 64u64 }
+    while emitted < total_count {
+        let md_zz: u64 = pq_read_uvarint(src, mut pos)?
+        let min_delta: i64 = if is_i32 {
+            pq_zigzag_to_i64(md_zz).to_i32().to_i64()
+        } else {
+            pq_zigzag_to_i64(md_zz)
+        }
+        if miniblocks > slen - pos { fail parquet.Error.Truncated }
+        let bw_off: u64 = pos
+        pos += miniblocks
+        let m: u64 = 0u64
+        while m < miniblocks && emitted < total_count {
+            let bw: u64 = src[bw_off + m].to_u64()
+            if bw > max_bw { fail parquet.Error.InvalidBitWidth { width: bw } }
+            let mini_bytes: u64 = (vals_per_mini / 8u64) * bw
+            if mini_bytes > slen - pos { fail parquet.Error.Truncated }
+            let take: u64 = std.num.min(vals_per_mini, total_count - emitted)
+            out.reserve(take)
+            if bw == 0u64 {
+                if is_i32 {
+                    let cur32: i32 = cur_val.to_i32()
+                    let md32: i32 = min_delta.to_i32()
+                    for _ in 0u64..take {
+                        cur32 = cur32 + md32
+                        out.push(cur32.to_i64())
+                    }
+                    cur_val = cur32.to_i64()
+                } else {
+                    for _ in 0u64..take {
+                        cur_val = cur_val + min_delta
+                        out.push(cur_val)
+                    }
+                }
+            } else if bw == 64u64 {
+                let bp: u64 = pos
+                for _ in 0u64..take {
+                    cur_val = cur_val + min_delta + std.bytes.load_u64_le(src, bp).to_i64()
+                    bp += 8u64
+                    out.push(cur_val)
+                }
+            } else {
+                let bp_end: u64 = pos + mini_bytes
+                let mask: u64 = (1u64 << bw) - 1u64
+                let bit_pos: u64 = pos << 3u64
+                if is_i32 {
+                    let cur32: i32 = cur_val.to_i32()
+                    let md32: i32 = min_delta.to_i32()
+                    for _ in 0u64..take {
+                        let bi: u64 = bit_pos >> 3u64
+                        let bo: u64 = bit_pos & 7u64
+                        let delta: u64 = if bi + 8u64 <= bp_end {
+                            let w: u64 = std.bytes.load_u64_le(src, bi)
+                            if bo + bw <= 64u64 {
+                                (w >> bo) & mask
+                            } else {
+                                ((w >> bo) | (src[bi + 8u64].to_u64() << (64u64 - bo))) & mask
+                            }
+                        } else {
+                            let acc: u64 = 0u64
+                            let sh: u64 = 0u64
+                            let p: u64 = bi
+                            while p < bp_end {
+                                acc |= src[p].to_u64() << sh
+                                p += 1u64
+                                sh += 8u64
+                            }
+                            (acc >> bo) & mask
+                        }
+                        bit_pos += bw
+                        cur32 = cur32 + md32 + delta.to_u32().to_i32()
+                        out.push(cur32.to_i64())
+                    }
+                    cur_val = cur32.to_i64()
+                } else {
+                    for _ in 0u64..take {
+                        let bi: u64 = bit_pos >> 3u64
+                        let bo: u64 = bit_pos & 7u64
+                        let delta: u64 = if bi + 8u64 <= bp_end {
+                            let w: u64 = std.bytes.load_u64_le(src, bi)
+                            if bo + bw <= 64u64 {
+                                (w >> bo) & mask
+                            } else {
+                                ((w >> bo) | (src[bi + 8u64].to_u64() << (64u64 - bo))) & mask
+                            }
+                        } else {
+                            let acc: u64 = 0u64
+                            let sh: u64 = 0u64
+                            let p: u64 = bi
+                            while p < bp_end {
+                                acc |= src[p].to_u64() << sh
+                                p += 1u64
+                                sh += 8u64
+                            }
+                            (acc >> bo) & mask
+                        }
+                        bit_pos += bw
+                        cur_val = cur_val + min_delta + delta.to_i64()
+                        out.push(cur_val)
+                    }
+                }
+            }
+            pos += mini_bytes
+            emitted += take
+            m += 1u64
+        }
+    }
+    pos
+}
+
+priv fn pq_decode_delta_length_byte_array(
+    src: [u8],
+    expected_count: u64,
+    mut lengths: Vec<i64>,
+) -> u64 fails { parquet.Error } {
+    let data_off: u64 = pq_decode_delta_binary_packed(src, expected_count, true, mut lengths)?
+    let total_bytes: u64 = 0u64
+    let avail: u64 = src.len() - data_off
+    for i in 0u64..lengths.len() {
+        let len_i: i64 = lengths[i]
+        if len_i < 0i64 { fail parquet.Error.InvalidDelta }
+        let len_u: u64 = len_i.to_u64()
+        if len_u > avail - total_bytes { fail parquet.Error.Truncated }
+        total_bytes += len_u
+    }
+    data_off
+}
+
+priv fn pq_decode_dict_codes(payload: [u8], present: u64, dict_len: u64, mut codes: Vec<u32>) fails { parquet.Error } {
+    codes.clear()
+    if present == 0u64 {
+        if !payload.is_empty() && payload[0].to_u64() > 32u64 {
+            fail parquet.Error.InvalidBitWidth { width: payload[0].to_u64() }
+        }
+        return
+    }
+    if dict_len == 0u64 { fail parquet.Error.InvalidDictionary }
+    if payload.is_empty() { fail parquet.Error.Truncated }
+    let bw: u64 = payload[0].to_u64()
+    pq_decode_rle_u32(payload[1u64..], bw, present, mut codes)?
+    for i in 0u64..codes.len() {
+        if codes[i].to_u64() >= dict_len { fail parquet.Error.InvalidDictionary }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// RowSelection Page Cursor & Page Preparation
+// ---------------------------------------------------------------------------
+
+@derive(Copy)
+priv struct pq_PageSel {
+    priv any_selected: bool
+    priv all_selected: bool
+}
+
+priv fn pq_advance_page_sel(
+    selection: Option<RowSelection>,
+    page_rows: u64,
+    mut run_idx: u64,
+    mut run_off: u64,
+    mut sel_bits: Vec<u8>,
+) -> pq_PageSel {
+    let .Some(sel) = selection else {
+        return pq_PageSel { any_selected: page_rows > 0u64, all_selected: true }
+    }
+    if page_rows == 0u64 || run_idx >= sel.runs.len() {
+        return pq_PageSel { any_selected: false, all_selected: false }
+    }
+    let avail0: u64 = sel.runs[run_idx].row_count - run_off
+    if avail0 >= page_rows {
+        let skip: bool = sel.runs[run_idx].skip
+        run_off += page_rows
+        if run_off == sel.runs[run_idx].row_count {
+            run_idx += 1u64
+            run_off = 0u64
+        }
+        if skip {
+            return pq_PageSel { any_selected: false, all_selected: false }
+        }
+        return pq_PageSel { any_selected: true, all_selected: true }
+    }
+    let nb: u64 = (page_rows + 7u64) / 8u64
+    sel_bits.clear()
+    sel_bits.resize_u8(nb, 0u8)
+    let dst: [u8] = sel_bits.slice_mut(0u64, nb)
+    let rem: u64 = page_rows
+    let row: u64 = 0u64
+    let sel_count: u64 = 0u64
+    while rem > 0u64 && run_idx < sel.runs.len() {
+        let avail: u64 = sel.runs[run_idx].row_count - run_off
+        let take: u64 = std.num.min(rem, avail)
+        if !sel.runs[run_idx].skip {
+            pq_set_bit_range(mut dst, row, take)
+            sel_count += take
+        }
+        row += take
+        rem -= take
+        run_off += take
+        if run_off == sel.runs[run_idx].row_count {
+            run_idx += 1u64
+            run_off = 0u64
+        }
+    }
+    pq_PageSel { any_selected: sel_count > 0u64, all_selected: sel_count == page_rows }
+}
+
+@derive(Copy)
+priv struct pq_DataPageInfo {
+    priv num_rows: u64
+    priv present: u64
+    priv all_valid: bool
+    priv encoding: i32
+    priv in_scratch: bool
+    priv val_start: u64
+    priv val_len: u64
+}
+
+priv fn pq_prepare_data_page(
+    h: pq_PageHeader,
+    raw: [u8],
+    codec: parquet.CompressionCodec,
+    nullable: bool,
+    mut scratch: pq_CodecScratch,
+    mut def_bits: Vec<u8>,
+) -> pq_DataPageInfo fails { parquet.Error } {
+    let page_rows: u64 = h.num_values.to_u64()
+    let uncomp_len: u64 = h.uncomp_size.to_u64()
+    if h.kind == 0i32 && h.sub_header == 5u64 {
+        let in_sc: bool = pq_decompress_payload(codec, raw, uncomp_len, mut scratch)?
+        let body: [u8] = if in_sc { scratch.buf.view_of() } else { raw }
+        let val_off: u64 = 0u64
+        let all_valid: bool = true
+        let present: u64 = page_rows
+        if nullable {
+            if h.def_enc == 3i32 {
+                if body.len() < 4u64 { fail parquet.Error.Truncated }
+                let dl: u64 = std.bytes.load_u32_le(body, 0u64).to_u64()
+                if dl > body.len() - 4u64 { fail parquet.Error.Truncated }
+                let (av, pr) = pq_decode_def_rle_bits(body[4u64..4u64 + dl], page_rows, mut def_bits)?
+                all_valid = av
+                present = pr
+                val_off = 4u64 + dl
+            } else if h.def_enc == 4i32 {
+                let dl: u64 = (page_rows + 7u64) / 8u64
+                if dl > body.len() { fail parquet.Error.Truncated }
+                let (av, pr) = pq_decode_def_legacy_bitpacked(body[0u64..dl], page_rows, mut def_bits)?
+                all_valid = av
+                present = pr
+                val_off = dl
+            } else {
+                fail parquet.Error.UnsupportedEncoding { code: h.def_enc }
+            }
+        }
+        return pq_DataPageInfo {
+            num_rows: page_rows,
+            present,
+            all_valid,
+            encoding: h.encoding,
+            in_scratch: in_sc,
+            val_start: val_off,
+            val_len: uncomp_len - val_off,
+        }
+    }
+    if h.kind == 3i32 && h.sub_header == 8u64 {
+        if h.rep_len != 0i32 {
+            fail parquet.Error.UnsupportedSchema { msg: "non-empty repetition levels in DataPageV2" }
+        }
+        if h.num_rows != h.num_values || h.num_nulls > h.num_values {
+            fail parquet.Error.InvalidPage
+        }
+        let def_len: u64 = h.def_len.to_u64()
+        let num_nulls: u64 = h.num_nulls.to_u64()
+        if !nullable && (num_nulls != 0u64 || def_len != 0u64) {
+            fail parquet.Error.InvalidPage
+        }
+        if def_len > raw.len() || def_len > uncomp_len {
+            fail parquet.Error.InvalidPage
+        }
+        let all_valid: bool = num_nulls == 0u64
+        let present: u64 = page_rows - num_nulls
+        if nullable {
+            if !all_valid {
+                let (av, pr) = pq_decode_def_rle_bits(raw[0u64..def_len], page_rows, mut def_bits)?
+                if av || pr != present { fail parquet.Error.InvalidPage }
+            } else if def_len > 0u64 {
+                let (_, pr) = pq_decode_def_rle_bits(raw[0u64..def_len], page_rows, mut def_bits)?
+                if pr != page_rows { fail parquet.Error.InvalidPage }
+            }
+        }
+        let val_raw: [u8] = raw[def_len..]
+        let val_uncomp: u64 = uncomp_len - def_len
+        if h.is_compressed && codec != .Uncompressed {
+            let _ = pq_decompress_payload(codec, val_raw, val_uncomp, mut scratch)?
+            return pq_DataPageInfo {
+                num_rows: page_rows,
+                present,
+                all_valid,
+                encoding: h.encoding,
+                in_scratch: true,
+                val_start: 0u64,
+                val_len: val_uncomp,
+            }
+        }
+        if val_raw.len() != val_uncomp { fail parquet.Error.InvalidPage }
+        return pq_DataPageInfo {
+            num_rows: page_rows,
+            present,
+            all_valid,
+            encoding: h.encoding,
+            in_scratch: false,
+            val_start: def_len,
+            val_len: val_uncomp,
+        }
+    }
+    fail parquet.Error.InvalidPage
+}
+
+// ---------------------------------------------------------------------------
+// Value Emission Helpers (Integer Coercion & Big-Endian Decimal128)
+// ---------------------------------------------------------------------------
+
+@inline(always)
+priv fn pq_be_sign_extend_to_le16(src: [u8], mut out: std.bytes.Bytes) {
+    let n: u64 = src.len()
+    let fill: u8 = if (src[0] & 0x80u8) != 0u8 { 0xffu8 } else { 0x00u8 }
+    let i: u64 = n
+    while i > 0u64 {
+        i -= 1u64
+        out.push_byte(src[i])
+    }
+    for _ in n..16u64 {
+        out.push_byte(fill)
+    }
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn pq_emit_i32_value(mut out: std.bytes.Bytes, dt: arrow.DataType, v: i32) {
+    match dt {
+        .Int8 | .UInt8 => out.push_byte(v.to_u8())
+        .Int16 | .UInt16 => out.push_u16_le(v.to_u16())
+        .Int32 | .UInt32 | .Date32 | .Time32 { .. } => out.push_u32_le(v.to_u32())
+        .Date64 => out.push_u64_le((v.to_i64() * 86_400_000i64).to_u64())
+        .Timestamp { .. } => out.push_u64_le(v.to_i64().to_u64())
+        .Decimal128 { .. } => {
+            let lo: u64 = v.to_i64().to_u64()
+            let hi: u64 = if v < 0i32 { 0xffff_ffff_ffff_ffffu64 } else { 0u64 }
+            out.push_u64_le(lo)
+            out.push_u64_le(hi)
+        }
+        _ => out.push_u32_le(v.to_u32())
+    }
+}
+
+@inline(always)
+priv fn pq_emit_i64_value(mut out: std.bytes.Bytes, dt: arrow.DataType, v: i64) {
+    match dt {
+        .Decimal128 { .. } => {
+            let lo: u64 = v.to_u64()
+            let hi: u64 = if v < 0i64 { 0xffff_ffff_ffff_ffffu64 } else { 0u64 }
+            out.push_u64_le(lo)
+            out.push_u64_le(hi)
+        }
+        _ => out.push_u64_le(v.to_u64())
+    }
+}
+
+@inline(always)
+priv fn pq_emit_zero_bytes(mut out: std.bytes.Bytes, width: u64) {
+    if width == 1u64 { out.push_byte(0u8) }
+    else if width == 2u64 { out.push_u16_le(0u16) }
+    else if width == 4u64 { out.push_u32_le(0u32) }
+    else if width == 8u64 { out.push_u64_le(0u64) }
+    else if width == 16u64 { out.push_u64_le(0u64); out.push_u64_le(0u64) }
+    else if width > 0u64 {
+        let cur: u64 = out.len()
+        out.resize(cur + width, 0u8)
+    }
+}
+
+priv fn pq_is_dict_encoding(enc: i32) -> bool {
+    enc == 0i32 || enc == 2i32 || enc == 8i32
+}
+
+// ---------------------------------------------------------------------------
+// Per-Physical-Type Column Chunk Decoders
+// ---------------------------------------------------------------------------
+
+priv fn pq_decode_bool_chunk(
+    chunk: [u8],
+    codec: parquet.CompressionCodec,
+    nullable: bool,
+    rg_rows: u64,
+    out_rows: u64,
+    selection: Option<RowSelection>,
+) -> arrow.Array fails { parquet.Error, arrow.Error } {
+    let vals: arrow.BitmapBuilder = arrow.BitmapBuilder.with_capacity(out_rows)
+    let nulls: arrow.NullBuilder = arrow.NullBuilder.with_capacity(out_rows)
+    let scratch: pq_CodecScratch = pq_CodecScratch.new()
+    let def_bits: Vec<u8> = []
+    let sel_bits: Vec<u8> = []
+    let rle_vals: Vec<u32> = []
+    let run_idx: u64 = 0u64
+    let run_off: u64 = 0u64
+    let pos: u64 = 0u64
+    let seen: u64 = 0u64
+    while pos < chunk.len() {
+        let h: pq_PageHeader = pq_parse_page_header(chunk, mut pos)?
+        let comp_len: u64 = h.comp_size.to_u64()
+        let raw: [u8] = chunk[pos..pos + comp_len]
+        pos += comp_len
+        if h.kind == 1i32 && h.sub_header == 6u64 { continue }
+        if h.kind == 2i32 && h.sub_header == 7u64 { fail parquet.Error.InvalidDictionary }
+        if !(h.kind == 0i32 && h.sub_header == 5u64 || h.kind == 3i32 && h.sub_header == 8u64) {
+            fail parquet.Error.InvalidPage
+        }
+        let page_rows: u64 = h.num_values.to_u64()
+        if page_rows > rg_rows - seen { fail parquet.Error.InvalidPage }
+        seen += page_rows
+        let psel: pq_PageSel = pq_advance_page_sel(selection, page_rows, mut run_idx, mut run_off, mut sel_bits)
+        if !psel.any_selected { continue }
+        let info: pq_DataPageInfo = pq_prepare_data_page(h, raw, codec, nullable, mut scratch, mut def_bits)?
+        let payload: [u8] = if info.in_scratch {
+            scratch.buf[info.val_start..info.val_start + info.val_len]
+        } else {
+            raw[info.val_start..info.val_start + info.val_len]
+        }
+        if info.encoding == 0i32 {
+            let need_bytes: u64 = (info.present + 7u64) / 8u64
+            if payload.len() < need_bytes { fail parquet.Error.Truncated }
+            let vi: u64 = 0u64
+            for r in 0u64..page_rows {
+                let valid: bool = info.all_valid || pq_bit_at(def_bits, r)
+                let bval: bool = false
+                if valid {
+                    bval = pq_bit_at(payload, vi)
+                    vi += 1u64
+                }
+                if psel.all_selected || pq_bit_at(sel_bits, r) {
+                    if valid {
+                        vals.append(bval)
+                        nulls.append_valid()
+                    } else {
+                        vals.append(false)
+                        nulls.append_null()
+                    }
+                }
+            }
+        } else if info.encoding == 3i32 {
+            rle_vals.clear()
+            if info.present > 0u64 {
+                if payload.len() < 4u64 { fail parquet.Error.Truncated }
+                let rle_len: u64 = std.bytes.load_u32_le(payload, 0u64).to_u64()
+                if rle_len > payload.len() - 4u64 { fail parquet.Error.Truncated }
+                pq_decode_rle_u32(payload[4u64..4u64 + rle_len], 1u64, info.present, mut rle_vals)?
+            } else if payload.len() >= 4u64 {
+                let rle_len: u64 = std.bytes.load_u32_le(payload, 0u64).to_u64()
+                if rle_len > payload.len() - 4u64 { fail parquet.Error.Truncated }
+            }
+            let vi: u64 = 0u64
+            for r in 0u64..page_rows {
+                let valid: bool = info.all_valid || pq_bit_at(def_bits, r)
+                let bval: bool = false
+                if valid {
+                    bval = rle_vals[vi] != 0u32
+                    vi += 1u64
+                }
+                if psel.all_selected || pq_bit_at(sel_bits, r) {
+                    if valid {
+                        vals.append(bval)
+                        nulls.append_valid()
+                    } else {
+                        vals.append(false)
+                        nulls.append_null()
+                    }
+                }
+            }
+        } else {
+            fail parquet.Error.UnsupportedEncoding { code: info.encoding }
+        }
+    }
+    if seen != rg_rows || vals.len() != out_rows { fail parquet.Error.InvalidPage }
+    arrow.Array.Boolean(arrow.BooleanArray.from_parts(vals.finish_buffer(), nulls.finish(), 0u64, out_rows)?)
+}
+
+priv fn pq_decode_int32_chunk(
+    chunk: [u8],
+    codec: parquet.CompressionCodec,
+    dt: arrow.DataType,
+    nullable: bool,
+    rg_rows: u64,
+    out_rows: u64,
+    selection: Option<RowSelection>,
+) -> arrow.Array fails { parquet.Error, arrow.Error } {
+    let .Some(bw) = dt.primitive_byte_width() else { fail parquet.Error.UnsupportedSchema { msg: "invalid target type for INT32" } }
+    let direct_4b: bool = dt is .Int32 | .UInt32 | .Date32 | .Time32 { .. }
+    let vals: std.bytes.Bytes = std.bytes.Bytes.with_capacity(arrow.checked_mul_u64(out_rows, bw)?)
+    let nulls: arrow.NullBuilder = arrow.NullBuilder.with_capacity(out_rows)
+    let scratch: pq_CodecScratch = pq_CodecScratch.new()
+    let dict: Vec<i32> = []
+    let has_dict: bool = false
+    let def_bits: Vec<u8> = []
+    let sel_bits: Vec<u8> = []
+    let codes: Vec<u32> = []
+    let delta_vals: Vec<i64> = []
+    let run_idx: u64 = 0u64
+    let run_off: u64 = 0u64
+    let pos: u64 = 0u64
+    let seen: u64 = 0u64
+    while pos < chunk.len() {
+        let h: pq_PageHeader = pq_parse_page_header(chunk, mut pos)?
+        let comp_len: u64 = h.comp_size.to_u64()
+        let raw: [u8] = chunk[pos..pos + comp_len]
+        pos += comp_len
+        if h.kind == 1i32 && h.sub_header == 6u64 { continue }
+        if h.kind == 2i32 && h.sub_header == 7u64 {
+            if has_dict || seen > 0u64 { fail parquet.Error.InvalidDictionary }
+            if !pq_is_dict_encoding(h.encoding) { fail parquet.Error.UnsupportedEncoding { code: h.encoding } }
+            let dcnt: u64 = h.num_values.to_u64()
+            let in_sc: bool = pq_decompress_payload(codec, raw, h.uncomp_size.to_u64(), mut scratch)?
+            let dbody: [u8] = if in_sc { scratch.buf.view_of() } else { raw }
+            if dcnt > dbody.len() / 4u64 { fail parquet.Error.InvalidDictionary }
+            dict.reserve(dcnt)
+            for i in 0u64..dcnt {
+                dict.push(std.bytes.load_i32_le(dbody, i * 4u64))
+            }
+            has_dict = true
+            continue
+        }
+        if !(h.kind == 0i32 && h.sub_header == 5u64 || h.kind == 3i32 && h.sub_header == 8u64) {
+            fail parquet.Error.InvalidPage
+        }
+        let page_rows: u64 = h.num_values.to_u64()
+        if page_rows > rg_rows - seen { fail parquet.Error.InvalidPage }
+        seen += page_rows
+        let psel: pq_PageSel = pq_advance_page_sel(selection, page_rows, mut run_idx, mut run_off, mut sel_bits)
+        if !psel.any_selected { continue }
+        let info: pq_DataPageInfo = pq_prepare_data_page(h, raw, codec, nullable, mut scratch, mut def_bits)?
+        let payload: [u8] = if info.in_scratch {
+            scratch.buf[info.val_start..info.val_start + info.val_len]
+        } else {
+            raw[info.val_start..info.val_start + info.val_len]
+        }
+        if info.encoding == 0i32 {
+            if info.present > payload.len() / 4u64 { fail parquet.Error.Truncated }
+            if info.all_valid && psel.all_selected && direct_4b {
+                vals.push_bytes(payload[0u64..info.present * 4u64])
+                nulls.append_n_valid(info.present)
+            } else {
+                let vi: u64 = 0u64
+                for r in 0u64..page_rows {
+                    let valid: bool = info.all_valid || pq_bit_at(def_bits, r)
+                    let v: i32 = 0i32
+                    if valid {
+                        v = std.bytes.load_i32_le(payload, vi * 4u64)
+                        vi += 1u64
+                    }
+                    if psel.all_selected || pq_bit_at(sel_bits, r) {
+                        if valid {
+                            pq_emit_i32_value(mut vals, dt, v)
+                            nulls.append_valid()
+                        } else {
+                            pq_emit_zero_bytes(mut vals, bw)
+                            nulls.append_null()
+                        }
+                    }
+                }
+            }
+        } else if info.encoding == 2i32 || info.encoding == 8i32 {
+            if !has_dict { fail parquet.Error.InvalidDictionary }
+            pq_decode_dict_codes(payload, info.present, dict.len(), mut codes)?
+            let vi: u64 = 0u64
+            for r in 0u64..page_rows {
+                let valid: bool = info.all_valid || pq_bit_at(def_bits, r)
+                let v: i32 = 0i32
+                if valid {
+                    v = dict[codes[vi].to_u64()]
+                    vi += 1u64
+                }
+                if psel.all_selected || pq_bit_at(sel_bits, r) {
+                    if valid {
+                        pq_emit_i32_value(mut vals, dt, v)
+                        nulls.append_valid()
+                    } else {
+                        pq_emit_zero_bytes(mut vals, bw)
+                        nulls.append_null()
+                    }
+                }
+            }
+        } else if info.encoding == 5i32 {
+            let _ = pq_decode_delta_binary_packed(payload, info.present, true, mut delta_vals)?
+            let vi: u64 = 0u64
+            for r in 0u64..page_rows {
+                let valid: bool = info.all_valid || pq_bit_at(def_bits, r)
+                let v: i32 = 0i32
+                if valid {
+                    v = delta_vals[vi].to_i32()
+                    vi += 1u64
+                }
+                if psel.all_selected || pq_bit_at(sel_bits, r) {
+                    if valid {
+                        pq_emit_i32_value(mut vals, dt, v)
+                        nulls.append_valid()
+                    } else {
+                        pq_emit_zero_bytes(mut vals, bw)
+                        nulls.append_null()
+                    }
+                }
+            }
+        } else {
+            fail parquet.Error.UnsupportedEncoding { code: info.encoding }
+        }
+    }
+    if seen != rg_rows || nulls.len() != out_rows { fail parquet.Error.InvalidPage }
+    arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(dt.clone(), arrow.Buffer.from_bytes(move vals), nulls.finish(), 0u64, out_rows)?)
+}
+
+priv fn pq_decode_int64_chunk(
+    chunk: [u8],
+    codec: parquet.CompressionCodec,
+    dt: arrow.DataType,
+    nullable: bool,
+    rg_rows: u64,
+    out_rows: u64,
+    selection: Option<RowSelection>,
+) -> arrow.Array fails { parquet.Error, arrow.Error } {
+    let .Some(bw) = dt.primitive_byte_width() else { fail parquet.Error.UnsupportedSchema { msg: "invalid target type for INT64" } }
+    let direct_8b: bool = bw == 8u64
+    let vals: std.bytes.Bytes = std.bytes.Bytes.with_capacity(arrow.checked_mul_u64(out_rows, bw)?)
+    let nulls: arrow.NullBuilder = arrow.NullBuilder.with_capacity(out_rows)
+    let scratch: pq_CodecScratch = pq_CodecScratch.new()
+    let dict: Vec<i64> = []
+    let has_dict: bool = false
+    let def_bits: Vec<u8> = []
+    let sel_bits: Vec<u8> = []
+    let codes: Vec<u32> = []
+    let delta_vals: Vec<i64> = []
+    let run_idx: u64 = 0u64
+    let run_off: u64 = 0u64
+    let pos: u64 = 0u64
+    let seen: u64 = 0u64
+    while pos < chunk.len() {
+        let h: pq_PageHeader = pq_parse_page_header(chunk, mut pos)?
+        let comp_len: u64 = h.comp_size.to_u64()
+        let raw: [u8] = chunk[pos..pos + comp_len]
+        pos += comp_len
+        if h.kind == 1i32 && h.sub_header == 6u64 { continue }
+        if h.kind == 2i32 && h.sub_header == 7u64 {
+            if has_dict || seen > 0u64 { fail parquet.Error.InvalidDictionary }
+            if !pq_is_dict_encoding(h.encoding) { fail parquet.Error.UnsupportedEncoding { code: h.encoding } }
+            let dcnt: u64 = h.num_values.to_u64()
+            let in_sc: bool = pq_decompress_payload(codec, raw, h.uncomp_size.to_u64(), mut scratch)?
+            let dbody: [u8] = if in_sc { scratch.buf.view_of() } else { raw }
+            if dcnt > dbody.len() / 8u64 { fail parquet.Error.InvalidDictionary }
+            dict.reserve(dcnt)
+            for i in 0u64..dcnt {
+                dict.push(std.bytes.load_i64_le(dbody, i * 8u64))
+            }
+            has_dict = true
+            continue
+        }
+        if !(h.kind == 0i32 && h.sub_header == 5u64 || h.kind == 3i32 && h.sub_header == 8u64) {
+            fail parquet.Error.InvalidPage
+        }
+        let page_rows: u64 = h.num_values.to_u64()
+        if page_rows > rg_rows - seen { fail parquet.Error.InvalidPage }
+        seen += page_rows
+        let psel: pq_PageSel = pq_advance_page_sel(selection, page_rows, mut run_idx, mut run_off, mut sel_bits)
+        if !psel.any_selected { continue }
+        let info: pq_DataPageInfo = pq_prepare_data_page(h, raw, codec, nullable, mut scratch, mut def_bits)?
+        let payload: [u8] = if info.in_scratch {
+            scratch.buf[info.val_start..info.val_start + info.val_len]
+        } else {
+            raw[info.val_start..info.val_start + info.val_len]
+        }
+        if info.encoding == 0i32 {
+            if info.present > payload.len() / 8u64 { fail parquet.Error.Truncated }
+            if info.all_valid && psel.all_selected && direct_8b {
+                vals.push_bytes(payload[0u64..info.present * 8u64])
+                nulls.append_n_valid(info.present)
+            } else {
+                let vi: u64 = 0u64
+                for r in 0u64..page_rows {
+                    let valid: bool = info.all_valid || pq_bit_at(def_bits, r)
+                    let v: i64 = 0i64
+                    if valid {
+                        v = std.bytes.load_i64_le(payload, vi * 8u64)
+                        vi += 1u64
+                    }
+                    if psel.all_selected || pq_bit_at(sel_bits, r) {
+                        if valid {
+                            pq_emit_i64_value(mut vals, dt, v)
+                            nulls.append_valid()
+                        } else {
+                            pq_emit_zero_bytes(mut vals, bw)
+                            nulls.append_null()
+                        }
+                    }
+                }
+            }
+        } else if info.encoding == 2i32 || info.encoding == 8i32 {
+            if !has_dict { fail parquet.Error.InvalidDictionary }
+            pq_decode_dict_codes(payload, info.present, dict.len(), mut codes)?
+            let vi: u64 = 0u64
+            for r in 0u64..page_rows {
+                let valid: bool = info.all_valid || pq_bit_at(def_bits, r)
+                let v: i64 = 0i64
+                if valid {
+                    v = dict[codes[vi].to_u64()]
+                    vi += 1u64
+                }
+                if psel.all_selected || pq_bit_at(sel_bits, r) {
+                    if valid {
+                        pq_emit_i64_value(mut vals, dt, v)
+                        nulls.append_valid()
+                    } else {
+                        pq_emit_zero_bytes(mut vals, bw)
+                        nulls.append_null()
+                    }
+                }
+            }
+        } else if info.encoding == 5i32 {
+            let _ = pq_decode_delta_binary_packed(payload, info.present, false, mut delta_vals)?
+            let vi: u64 = 0u64
+            for r in 0u64..page_rows {
+                let valid: bool = info.all_valid || pq_bit_at(def_bits, r)
+                let v: i64 = 0i64
+                if valid {
+                    v = delta_vals[vi]
+                    vi += 1u64
+                }
+                if psel.all_selected || pq_bit_at(sel_bits, r) {
+                    if valid {
+                        pq_emit_i64_value(mut vals, dt, v)
+                        nulls.append_valid()
+                    } else {
+                        pq_emit_zero_bytes(mut vals, bw)
+                        nulls.append_null()
+                    }
+                }
+            }
+        } else {
+            fail parquet.Error.UnsupportedEncoding { code: info.encoding }
+        }
+    }
+    if seen != rg_rows || nulls.len() != out_rows { fail parquet.Error.InvalidPage }
+    arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(dt.clone(), arrow.Buffer.from_bytes(move vals), nulls.finish(), 0u64, out_rows)?)
+}
+
+priv fn pq_decode_float_chunk(
+    chunk: [u8],
+    codec: parquet.CompressionCodec,
+    is_f64: bool,
+    nullable: bool,
+    rg_rows: u64,
+    out_rows: u64,
+    selection: Option<RowSelection>,
+) -> arrow.Array fails { parquet.Error, arrow.Error } {
+    let bw: u64 = if is_f64 { 8u64 } else { 4u64 }
+    let dt: arrow.DataType = if is_f64 { arrow.DataType.Float64 } else { arrow.DataType.Float32 }
+    let vals: std.bytes.Bytes = std.bytes.Bytes.with_capacity(arrow.checked_mul_u64(out_rows, bw)?)
+    let nulls: arrow.NullBuilder = arrow.NullBuilder.with_capacity(out_rows)
+    let scratch: pq_CodecScratch = pq_CodecScratch.new()
+    let dict_raw: Vec<u8> = []
+    let dict_len: u64 = 0u64
+    let has_dict: bool = false
+    let def_bits: Vec<u8> = []
+    let sel_bits: Vec<u8> = []
+    let codes: Vec<u32> = []
+    let run_idx: u64 = 0u64
+    let run_off: u64 = 0u64
+    let pos: u64 = 0u64
+    let seen: u64 = 0u64
+    while pos < chunk.len() {
+        let h: pq_PageHeader = pq_parse_page_header(chunk, mut pos)?
+        let comp_len: u64 = h.comp_size.to_u64()
+        let raw: [u8] = chunk[pos..pos + comp_len]
+        pos += comp_len
+        if h.kind == 1i32 && h.sub_header == 6u64 { continue }
+        if h.kind == 2i32 && h.sub_header == 7u64 {
+            if has_dict || seen > 0u64 { fail parquet.Error.InvalidDictionary }
+            if !pq_is_dict_encoding(h.encoding) { fail parquet.Error.UnsupportedEncoding { code: h.encoding } }
+            let dcnt: u64 = h.num_values.to_u64()
+            let in_sc: bool = pq_decompress_payload(codec, raw, h.uncomp_size.to_u64(), mut scratch)?
+            let dbody: [u8] = if in_sc { scratch.buf.view_of() } else { raw }
+            if dcnt > dbody.len() / bw { fail parquet.Error.InvalidDictionary }
+            dict_raw.push_bytes(dbody[0u64..dcnt * bw])
+            dict_len = dcnt
+            has_dict = true
+            continue
+        }
+        if !(h.kind == 0i32 && h.sub_header == 5u64 || h.kind == 3i32 && h.sub_header == 8u64) {
+            fail parquet.Error.InvalidPage
+        }
+        let page_rows: u64 = h.num_values.to_u64()
+        if page_rows > rg_rows - seen { fail parquet.Error.InvalidPage }
+        seen += page_rows
+        let psel: pq_PageSel = pq_advance_page_sel(selection, page_rows, mut run_idx, mut run_off, mut sel_bits)
+        if !psel.any_selected { continue }
+        let info: pq_DataPageInfo = pq_prepare_data_page(h, raw, codec, nullable, mut scratch, mut def_bits)?
+        let payload: [u8] = if info.in_scratch {
+            scratch.buf[info.val_start..info.val_start + info.val_len]
+        } else {
+            raw[info.val_start..info.val_start + info.val_len]
+        }
+        if info.encoding == 0i32 {
+            if info.present > payload.len() / bw { fail parquet.Error.Truncated }
+            if info.all_valid && psel.all_selected {
+                vals.push_bytes(payload[0u64..info.present * bw])
+                nulls.append_n_valid(info.present)
+            } else {
+                let vi: u64 = 0u64
+                for r in 0u64..page_rows {
+                    let valid: bool = info.all_valid || pq_bit_at(def_bits, r)
+                    let off: u64 = vi * bw
+                    if valid { vi += 1u64 }
+                    if psel.all_selected || pq_bit_at(sel_bits, r) {
+                        if valid {
+                            vals.push_bytes(payload[off..off + bw])
+                            nulls.append_valid()
+                        } else {
+                            pq_emit_zero_bytes(mut vals, bw)
+                            nulls.append_null()
+                        }
+                    }
+                }
+            }
+        } else if info.encoding == 2i32 || info.encoding == 8i32 {
+            if !has_dict { fail parquet.Error.InvalidDictionary }
+            pq_decode_dict_codes(payload, info.present, dict_len, mut codes)?
+            let vi: u64 = 0u64
+            for r in 0u64..page_rows {
+                let valid: bool = info.all_valid || pq_bit_at(def_bits, r)
+                let d_off: u64 = 0u64
+                if valid {
+                    d_off = codes[vi].to_u64() * bw
+                    vi += 1u64
+                }
+                if psel.all_selected || pq_bit_at(sel_bits, r) {
+                    if valid {
+                        vals.push_bytes(dict_raw[d_off..d_off + bw])
+                        nulls.append_valid()
+                    } else {
+                        pq_emit_zero_bytes(mut vals, bw)
+                        nulls.append_null()
+                    }
+                }
+            }
+        } else {
+            fail parquet.Error.UnsupportedEncoding { code: info.encoding }
+        }
+    }
+    if seen != rg_rows || nulls.len() != out_rows { fail parquet.Error.InvalidPage }
+    arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(move dt, arrow.Buffer.from_bytes(move vals), nulls.finish(), 0u64, out_rows)?)
+}
+
+priv fn pq_append_bin_item(
+    mut offsets: std.bytes.Bytes,
+    mut data: std.bytes.Bytes,
+    mut nulls: arrow.NullBuilder,
+    is_large: bool,
+    item: [u8],
+) fails { arrow.Error } {
+    let cur: u64 = data.len()
+    let next: u64 = arrow.checked_add_u64(cur, item.len())?
+    if !is_large && next > pq_I32_OFFSET_MAX {
+        fail arrow.Error.IntegerOverflow
+    }
+    data.push_bytes(item)
+    if is_large {
+        offsets.push_u64_le(next)
+    } else {
+        offsets.push_u32_le(next.to_u32())
+    }
+    nulls.append_valid()
+}
+
+priv fn pq_append_bin_null(
+    mut offsets: std.bytes.Bytes,
+    data_len: u64,
+    mut nulls: arrow.NullBuilder,
+    is_large: bool,
+) {
+    if is_large {
+        offsets.push_u64_le(data_len)
+    } else {
+        offsets.push_u32_le(data_len.to_u32())
+    }
+    nulls.append_null()
+}
+
+priv fn pq_decode_byte_array_chunk(
+    chunk: [u8],
+    codec: parquet.CompressionCodec,
+    dt: arrow.DataType,
+    nullable: bool,
+    rg_rows: u64,
+    out_rows: u64,
+    selection: Option<RowSelection>,
+) -> arrow.Array fails { parquet.Error, arrow.Error } {
+    let is_decimal: bool = dt is .Decimal128 { .. }
+    let is_large: bool = dt is .LargeUtf8 | .LargeBinary
+    let kind: arrow.BinaryKind = match dt {
+        .Utf8 => arrow.BinaryKind.Utf8
+        .LargeUtf8 => arrow.BinaryKind.LargeUtf8
+        .LargeBinary => arrow.BinaryKind.LargeBinary
+        _ => arrow.BinaryKind.Binary
+    }
+    let off_stride: u64 = if is_large { 8u64 } else { 4u64 }
+    let offsets: std.bytes.Bytes = if is_decimal {
+        std.bytes.Bytes.new()
+    } else {
+        let o: std.bytes.Bytes = std.bytes.Bytes.with_capacity(arrow.checked_mul_u64(out_rows + 1u64, off_stride)?)
+        if is_large { o.push_u64_le(0u64) } else { o.push_u32_le(0u32) }
+        o
+    }
+    let data: std.bytes.Bytes = if is_decimal {
+        std.bytes.Bytes.with_capacity(arrow.checked_mul_u64(out_rows, 16u64)?)
+    } else {
+        std.bytes.Bytes.new()
+    }
+    let nulls: arrow.NullBuilder = arrow.NullBuilder.with_capacity(out_rows)
+    let scratch: pq_CodecScratch = pq_CodecScratch.new()
+    let dict_data: Vec<u8> = []
+    let dict_offs: Vec<u64> = []
+    let dict_len: u64 = 0u64
+    let has_dict: bool = false
+    let def_bits: Vec<u8> = []
+    let sel_bits: Vec<u8> = []
+    let codes: Vec<u32> = []
+    let delta_lens: Vec<i64> = []
+    let run_idx: u64 = 0u64
+    let run_off: u64 = 0u64
+    let pos: u64 = 0u64
+    let seen: u64 = 0u64
+    while pos < chunk.len() {
+        let h: pq_PageHeader = pq_parse_page_header(chunk, mut pos)?
+        let comp_len: u64 = h.comp_size.to_u64()
+        let raw: [u8] = chunk[pos..pos + comp_len]
+        pos += comp_len
+        if h.kind == 1i32 && h.sub_header == 6u64 { continue }
+        if h.kind == 2i32 && h.sub_header == 7u64 {
+            if has_dict || seen > 0u64 { fail parquet.Error.InvalidDictionary }
+            if !pq_is_dict_encoding(h.encoding) { fail parquet.Error.UnsupportedEncoding { code: h.encoding } }
+            let dcnt: u64 = h.num_values.to_u64()
+            let in_sc: bool = pq_decompress_payload(codec, raw, h.uncomp_size.to_u64(), mut scratch)?
+            let dbody: [u8] = if in_sc { scratch.buf.view_of() } else { raw }
+            if dcnt > dbody.len() / 4u64 { fail parquet.Error.InvalidDictionary }
+            dict_data.reserve(dbody.len() - dcnt * 4u64)
+            dict_offs.reserve(dcnt + 1u64)
+            dict_offs.push(0u64)
+            let dp: u64 = 0u64
+            let dlen: u64 = dbody.len()
+            for _ in 0u64..dcnt {
+                if dlen - dp < 4u64 { fail parquet.Error.InvalidDictionary }
+                let slen: u64 = std.bytes.load_u32_le(dbody, dp).to_u64()
+                dp += 4u64
+                if slen > dlen - dp { fail parquet.Error.InvalidDictionary }
+                dict_data.push_bytes(dbody[dp..dp + slen])
+                dp += slen
+                dict_offs.push(dict_data.len())
+            }
+            dict_len = dcnt
+            has_dict = true
+            continue
+        }
+        if !(h.kind == 0i32 && h.sub_header == 5u64 || h.kind == 3i32 && h.sub_header == 8u64) {
+            fail parquet.Error.InvalidPage
+        }
+        let page_rows: u64 = h.num_values.to_u64()
+        if page_rows > rg_rows - seen { fail parquet.Error.InvalidPage }
+        seen += page_rows
+        let psel: pq_PageSel = pq_advance_page_sel(selection, page_rows, mut run_idx, mut run_off, mut sel_bits)
+        if !psel.any_selected { continue }
+        let info: pq_DataPageInfo = pq_prepare_data_page(h, raw, codec, nullable, mut scratch, mut def_bits)?
+        let payload: [u8] = if info.in_scratch {
+            scratch.buf[info.val_start..info.val_start + info.val_len]
+        } else {
+            raw[info.val_start..info.val_start + info.val_len]
+        }
+        if info.encoding == 0i32 {
+            let p: u64 = 0u64
+            let plen: u64 = payload.len()
+            for r in 0u64..page_rows {
+                let valid: bool = info.all_valid || pq_bit_at(def_bits, r)
+                let s0: u64 = 0u64
+                let s1: u64 = 0u64
+                if valid {
+                    if plen - p < 4u64 { fail parquet.Error.Truncated }
+                    let slen: u64 = std.bytes.load_u32_le(payload, p).to_u64()
+                    p += 4u64
+                    if slen > plen - p { fail parquet.Error.Truncated }
+                    s0 = p
+                    s1 = p + slen
+                    p = s1
+                }
+                if psel.all_selected || pq_bit_at(sel_bits, r) {
+                    if valid {
+                        let item: [u8] = payload[s0..s1]
+                        if is_decimal {
+                            if item.len() == 0u64 || item.len() > 16u64 { fail parquet.Error.InvalidPage }
+                            pq_be_sign_extend_to_le16(item, mut data)
+                            nulls.append_valid()
+                        } else {
+                            pq_append_bin_item(mut offsets, mut data, mut nulls, is_large, item)?
+                        }
+                    } else if is_decimal {
+                        pq_emit_zero_bytes(mut data, 16u64)
+                        nulls.append_null()
+                    } else {
+                        pq_append_bin_null(mut offsets, data.len(), mut nulls, is_large)
+                    }
+                }
+            }
+        } else if info.encoding == 2i32 || info.encoding == 8i32 {
+            if !has_dict { fail parquet.Error.InvalidDictionary }
+            pq_decode_dict_codes(payload, info.present, dict_len, mut codes)?
+            let vi: u64 = 0u64
+            for r in 0u64..page_rows {
+                let valid: bool = info.all_valid || pq_bit_at(def_bits, r)
+                let s0: u64 = 0u64
+                let s1: u64 = 0u64
+                if valid {
+                    let k: u64 = codes[vi].to_u64()
+                    s0 = dict_offs[k]
+                    s1 = dict_offs[k + 1u64]
+                    vi += 1u64
+                }
+                if psel.all_selected || pq_bit_at(sel_bits, r) {
+                    if valid {
+                        let item: [u8] = dict_data[s0..s1]
+                        if is_decimal {
+                            if item.len() == 0u64 || item.len() > 16u64 { fail parquet.Error.InvalidPage }
+                            pq_be_sign_extend_to_le16(item, mut data)
+                            nulls.append_valid()
+                        } else {
+                            pq_append_bin_item(mut offsets, mut data, mut nulls, is_large, item)?
+                        }
+                    } else if is_decimal {
+                        pq_emit_zero_bytes(mut data, 16u64)
+                        nulls.append_null()
+                    } else {
+                        pq_append_bin_null(mut offsets, data.len(), mut nulls, is_large)
+                    }
+                }
+            }
+        } else if info.encoding == 6i32 {
+            let dp: u64 = pq_decode_delta_length_byte_array(payload, info.present, mut delta_lens)?
+            let vi: u64 = 0u64
+            for r in 0u64..page_rows {
+                let valid: bool = info.all_valid || pq_bit_at(def_bits, r)
+                let s0: u64 = 0u64
+                let s1: u64 = 0u64
+                if valid {
+                    let slen: u64 = delta_lens[vi].to_u64()
+                    s0 = dp
+                    s1 = dp + slen
+                    dp = s1
+                    vi += 1u64
+                }
+                if psel.all_selected || pq_bit_at(sel_bits, r) {
+                    if valid {
+                        let item: [u8] = payload[s0..s1]
+                        if is_decimal {
+                            if item.len() == 0u64 || item.len() > 16u64 { fail parquet.Error.InvalidPage }
+                            pq_be_sign_extend_to_le16(item, mut data)
+                            nulls.append_valid()
+                        } else {
+                            pq_append_bin_item(mut offsets, mut data, mut nulls, is_large, item)?
+                        }
+                    } else if is_decimal {
+                        pq_emit_zero_bytes(mut data, 16u64)
+                        nulls.append_null()
+                    } else {
+                        pq_append_bin_null(mut offsets, data.len(), mut nulls, is_large)
+                    }
+                }
+            }
+        } else {
+            fail parquet.Error.UnsupportedEncoding { code: info.encoding }
+        }
+    }
+    if seen != rg_rows || nulls.len() != out_rows { fail parquet.Error.InvalidPage }
+    if is_decimal {
+        return arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(dt.clone(), arrow.Buffer.from_bytes(move data), nulls.finish(), 0u64, out_rows)?)
+    }
+    arrow.Array.Binary(arrow.BinaryArray.from_parts(
+        kind,
+        arrow.Buffer.from_bytes(move offsets),
+        arrow.Buffer.from_bytes(move data),
+        nulls.finish(),
+        0u64,
+        out_rows,
+    )?)
+}
+
+priv fn pq_decode_flba_chunk(
+    chunk: [u8],
+    codec: parquet.CompressionCodec,
+    dt: arrow.DataType,
+    type_length: u64,
+    nullable: bool,
+    rg_rows: u64,
+    out_rows: u64,
+    selection: Option<RowSelection>,
+) -> arrow.Array fails { parquet.Error, arrow.Error } {
+    let is_decimal: bool = dt is .Decimal128 { .. }
+    let out_bw: u64 = if is_decimal { 16u64 } else { type_length }
+    let data: std.bytes.Bytes = std.bytes.Bytes.with_capacity(arrow.checked_mul_u64(out_rows, out_bw)?)
+    let nulls: arrow.NullBuilder = arrow.NullBuilder.with_capacity(out_rows)
+    let scratch: pq_CodecScratch = pq_CodecScratch.new()
+    let dict_raw: Vec<u8> = []
+    let dict_len: u64 = 0u64
+    let has_dict: bool = false
+    let def_bits: Vec<u8> = []
+    let sel_bits: Vec<u8> = []
+    let codes: Vec<u32> = []
+    let run_idx: u64 = 0u64
+    let run_off: u64 = 0u64
+    let pos: u64 = 0u64
+    let seen: u64 = 0u64
+    while pos < chunk.len() {
+        let h: pq_PageHeader = pq_parse_page_header(chunk, mut pos)?
+        let comp_len: u64 = h.comp_size.to_u64()
+        let raw: [u8] = chunk[pos..pos + comp_len]
+        pos += comp_len
+        if h.kind == 1i32 && h.sub_header == 6u64 { continue }
+        if h.kind == 2i32 && h.sub_header == 7u64 {
+            if has_dict || seen > 0u64 { fail parquet.Error.InvalidDictionary }
+            if !pq_is_dict_encoding(h.encoding) { fail parquet.Error.UnsupportedEncoding { code: h.encoding } }
+            let dcnt: u64 = h.num_values.to_u64()
+            let in_sc: bool = pq_decompress_payload(codec, raw, h.uncomp_size.to_u64(), mut scratch)?
+            let dbody: [u8] = if in_sc { scratch.buf.view_of() } else { raw }
+            if type_length > 0u64 && dcnt > dbody.len() / type_length { fail parquet.Error.InvalidDictionary }
+            dict_raw.push_bytes(dbody[0u64..dcnt * type_length])
+            dict_len = dcnt
+            has_dict = true
+            continue
+        }
+        if !(h.kind == 0i32 && h.sub_header == 5u64 || h.kind == 3i32 && h.sub_header == 8u64) {
+            fail parquet.Error.InvalidPage
+        }
+        let page_rows: u64 = h.num_values.to_u64()
+        if page_rows > rg_rows - seen { fail parquet.Error.InvalidPage }
+        seen += page_rows
+        let psel: pq_PageSel = pq_advance_page_sel(selection, page_rows, mut run_idx, mut run_off, mut sel_bits)
+        if !psel.any_selected { continue }
+        let info: pq_DataPageInfo = pq_prepare_data_page(h, raw, codec, nullable, mut scratch, mut def_bits)?
+        let payload: [u8] = if info.in_scratch {
+            scratch.buf[info.val_start..info.val_start + info.val_len]
+        } else {
+            raw[info.val_start..info.val_start + info.val_len]
+        }
+        if info.encoding == 0i32 {
+            if type_length > 0u64 && info.present > payload.len() / type_length { fail parquet.Error.Truncated }
+            if info.all_valid && psel.all_selected && !is_decimal {
+                data.push_bytes(payload[0u64..info.present * type_length])
+                nulls.append_n_valid(info.present)
+            } else {
+                let vi: u64 = 0u64
+                for r in 0u64..page_rows {
+                    let valid: bool = info.all_valid || pq_bit_at(def_bits, r)
+                    let off: u64 = vi * type_length
+                    if valid { vi += 1u64 }
+                    if psel.all_selected || pq_bit_at(sel_bits, r) {
+                        if valid {
+                            let item: [u8] = payload[off..off + type_length]
+                            if is_decimal {
+                                pq_be_sign_extend_to_le16(item, mut data)
+                            } else {
+                                data.push_bytes(item)
+                            }
+                            nulls.append_valid()
+                        } else {
+                            pq_emit_zero_bytes(mut data, out_bw)
+                            nulls.append_null()
+                        }
+                    }
+                }
+            }
+        } else if info.encoding == 2i32 || info.encoding == 8i32 {
+            if !has_dict { fail parquet.Error.InvalidDictionary }
+            pq_decode_dict_codes(payload, info.present, dict_len, mut codes)?
+            let vi: u64 = 0u64
+            for r in 0u64..page_rows {
+                let valid: bool = info.all_valid || pq_bit_at(def_bits, r)
+                let d_off: u64 = 0u64
+                if valid {
+                    d_off = codes[vi].to_u64() * type_length
+                    vi += 1u64
+                }
+                if psel.all_selected || pq_bit_at(sel_bits, r) {
+                    if valid {
+                        let item: [u8] = dict_raw[d_off..d_off + type_length]
+                        if is_decimal {
+                            pq_be_sign_extend_to_le16(item, mut data)
+                        } else {
+                            data.push_bytes(item)
+                        }
+                        nulls.append_valid()
+                    } else {
+                        pq_emit_zero_bytes(mut data, out_bw)
+                        nulls.append_null()
+                    }
+                }
+            }
+        } else {
+            fail parquet.Error.UnsupportedEncoding { code: info.encoding }
+        }
+    }
+    if seen != rg_rows || nulls.len() != out_rows { fail parquet.Error.InvalidPage }
+    if is_decimal {
+        return arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(dt.clone(), arrow.Buffer.from_bytes(move data), nulls.finish(), 0u64, out_rows)?)
+    }
+    arrow.Array.FixedSizeBinary(arrow.FixedSizeBinaryArray.from_parts(type_length.to_i32(), arrow.Buffer.from_bytes(move data), nulls.finish(), 0u64, out_rows)?)
+}
+
+// ---------------------------------------------------------------------------
+// Public Column & RecordBatch Decoders
+// ---------------------------------------------------------------------------
+
+priv fn pq_validate_chunk_span(
+    file: [u8],
+    meta: parquet.FileMetaData,
+    rg: u64,
+    col: u64,
+) -> (parquet.CompressionCodec, u64, u64, u64) fails { parquet.Error } {
+    if rg >= meta.row_groups.len() || col >= meta.leaves.len() || col >= meta.row_groups[rg].columns.len() {
+        fail parquet.Error.InvalidQuery { msg: "row group or column out of bounds" }
+    }
+    if meta.row_groups[rg].columns[col].file_path.is_some() {
+        fail parquet.Error.UnsupportedSchema { msg: "external column chunks are not supported" }
+    }
+    let .Some(cm) = meta.row_groups[rg].columns[col].meta_data else {
+        fail parquet.Error.InvalidPage
+    }
+    let rows_i: i64 = meta.row_groups[rg].num_rows
+    if rows_i < 0i64 || cm.num_values != rows_i || cm.phys_type != meta.leaves[col].phys_type {
+        fail parquet.Error.InvalidPage
+    }
+    let rg_rows: u64 = rows_i.to_u64()
+    if rg_rows > parquet.MAX_RG_ROWS {
+        fail parquet.Error.SizeLimit
+    }
+    if rg_rows == 0u64 {
+        return (cm.codec, 0u64, 0u64, 0u64)
+    }
+    let first: i64 = match cm.dictionary_page_offset {
+        .Some(d_off) => {
+            if d_off < 0i64 { fail parquet.Error.InvalidPage }
+            if d_off < cm.data_page_offset { d_off } else { cm.data_page_offset }
+        }
+        .None => cm.data_page_offset
+    }
+    if first < 4i64 || cm.data_page_offset < 4i64 || cm.total_compressed_size < 0i64 {
+        fail parquet.Error.InvalidPage
+    }
+    let start: u64 = first.to_u64()
+    let size: u64 = cm.total_compressed_size.to_u64()
+    if start > file.len() || size > file.len() - start {
+        fail parquet.Error.Truncated
+    }
+    if cm.data_page_offset.to_u64() < start || cm.data_page_offset.to_u64() > start + size {
+        fail parquet.Error.InvalidPage
+    }
+    (cm.codec, rg_rows, start, size)
+}
+
+priv fn pq_read_column_selected(
+    file: [u8],
+    meta: parquet.FileMetaData,
+    rg: u64,
+    col: u64,
+    field: arrow.Field,
+    selection: Option<RowSelection>,
+) -> arrow.Array fails { parquet.Error, arrow.Error } {
+    let (codec, rg_rows, start, size) = pq_validate_chunk_span(file, meta, rg, col)?
+    let out_rows: u64 = match selection {
+        .None => rg_rows
+        .Some(sel) => {
+            if sel.total_row_count() > rg_rows {
+                fail parquet.Error.InvalidQuery { msg: "row selection exceeds row group row count" }
+            }
+            sel.row_count()
+        }
+    }
+    if field.data_type == arrow.DataType.Null {
+        return arrow.Array.Null(arrow.NullArray.new(out_rows))
+    }
+    if out_rows == 0u64 {
+        return arrow.Array.new_empty(field.data_type)?
+    }
+    let leaf: parquet.LeafColumn = meta.leaves[col]
+    let nullable: bool = leaf.repetition == .Optional
+    let chunk: [u8] = file[start..start + size]
+    match leaf.phys_type {
+        .Boolean => pq_decode_bool_chunk(chunk, codec, nullable, rg_rows, out_rows, selection)?
+        .Int32 => pq_decode_int32_chunk(chunk, codec, field.data_type, nullable, rg_rows, out_rows, selection)?
+        .Int64 => pq_decode_int64_chunk(chunk, codec, field.data_type, nullable, rg_rows, out_rows, selection)?
+        .Float => pq_decode_float_chunk(chunk, codec, false, nullable, rg_rows, out_rows, selection)?
+        .Double => pq_decode_float_chunk(chunk, codec, true, nullable, rg_rows, out_rows, selection)?
+        .ByteArray => pq_decode_byte_array_chunk(chunk, codec, field.data_type, nullable, rg_rows, out_rows, selection)?
+        .FixedLenByteArray => pq_decode_flba_chunk(chunk, codec, field.data_type, leaf.type_length.to_u64(), nullable, rg_rows, out_rows, selection)?
+        .Int96 => fail parquet.Error.UnsupportedType { code: 3i32 }
+    }
+}
+
+/// Decode one flat Parquet leaf column from row group `rg` directly into an Apache Arrow `Array`.
+pub fn read_arrow_column(
+    file: [u8],
+    meta: parquet.FileMetaData,
+    rg: u64,
+    col: u64,
+) -> arrow.Array fails { parquet.Error, arrow.Error } {
+    let field: arrow.Field = parquet_arrow_field(meta, col)?
+    pq_read_column_selected(file, meta, rg, col, field, .None)?
+}
+
+/// Decode projected flat Parquet leaf columns from row group `rg` into an Apache Arrow `RecordBatch`.
+pub fn read_arrow_batch(
+    file: [u8],
+    meta: parquet.FileMetaData,
+    rg: u64,
+    projection: [u64],
+) -> arrow.RecordBatch fails { parquet.Error, arrow.Error } {
+    read_arrow_batch_selected(file, meta, rg, projection, .None)?
+}
+
+/// Decode projected flat Parquet leaf columns from row group `rg` filtered by an optional `RowSelection`,
+/// skipping unselected pages without decompression and preserving explicit row count even for empty projections.
+pub fn read_arrow_batch_selected(
+    file: [u8],
+    meta: parquet.FileMetaData,
+    rg: u64,
+    projection: [u64],
+    selection: Option<RowSelection>,
+) -> arrow.RecordBatch fails { parquet.Error, arrow.Error } {
+    if rg >= meta.row_groups.len() {
+        fail parquet.Error.InvalidQuery { msg: "row group index out of bounds" }
+    }
+    let rows_i: i64 = meta.row_groups[rg].num_rows
+    if rows_i < 0i64 { fail parquet.Error.InvalidPage }
+    let rg_rows: u64 = rows_i.to_u64()
+    if rg_rows > parquet.MAX_RG_ROWS { fail parquet.Error.SizeLimit }
+    let out_rows: u64 = match selection {
+        .None => rg_rows
+        .Some(sel) => {
+            if sel.total_row_count() > rg_rows {
+                fail parquet.Error.InvalidQuery { msg: "row selection exceeds row group row count" }
+            }
+            sel.row_count()
+        }
+    }
+    let schema: arrow.Schema = parquet_arrow_schema(meta, projection)?
+    if projection.is_empty() {
+        return arrow.RecordBatch.with_row_count(move schema, [], out_rows)?
+    }
+    let columns: Vec<arrow.Array> = Vec.with_capacity(projection.len())
+    for i in 0u64..projection.len() {
+        columns.push(pq_read_column_selected(file, meta, rg, projection[i], schema.fields[i], selection)?)
+    }
+    arrow.RecordBatch.with_row_count(move schema, move columns, out_rows)?
+}

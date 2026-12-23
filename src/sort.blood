@@ -1,0 +1,874 @@
+// SPDX-License-Identifier: Apache-2.0
+// Adapted from Apache Arrow Rust 60.2.0, arrow-ord/src/sort.rs and arrow-cmp/src/lib.rs.
+// Copyright 2016-2026 The Apache Software Foundation. See NOTICE.
+namespace bloodyarrow
+
+/// Options controlling sort direction and null placement.
+@derive(Copy, Eq, Show)
+pub struct SortOptions {
+    pub descending: bool = false
+    pub nulls_first: bool = false
+}
+
+/// One column and its sort options for lexicographical sorting.
+pub struct SortColumn {
+    pub values: arrow.Array
+    pub options: SortOptions
+}
+
+@derive(Copy)
+priv struct SortKeyU64 {
+    key: u64
+    idx: u32
+}
+
+@derive(Copy)
+priv struct SortKeyDec128 {
+    hi: u64
+    lo: u64
+    idx: u32
+}
+
+@derive(Copy)
+priv struct SortKeyBytes {
+    prefix: u32
+    len: u64
+    idx: u32
+}
+
+/// IEEE 754 totalOrder bijection for `f32`:
+/// `-NaN < -inf < -0.0 < +0.0 < +inf < +NaN` (matches Rust `f32::total_cmp`).
+@inline(always)
+priv fn sort_f32_total_key(v: f32) -> u32 {
+    let bits: u32 = v.to_bits()
+    if (bits & 0x8000_0000u32) != 0u32 {
+        bits ^ 0xFFFF_FFFFu32
+    } else {
+        bits ^ 0x8000_0000u32
+    }
+}
+
+/// IEEE 754 totalOrder bijection for `f64`:
+/// `-NaN < -inf < -0.0 < +0.0 < +inf < +NaN` (matches Rust `f64::total_cmp`).
+@inline(always)
+priv fn sort_f64_total_key(v: f64) -> u64 {
+    let bits: u64 = v.to_bits()
+    if (bits & 0x8000_0000_0000_0000u64) != 0u64 {
+        bits ^ 0xFFFF_FFFF_FFFF_FFFFu64
+    } else {
+        bits ^ 0x8000_0000_0000_0000u64
+    }
+}
+
+@inline(always)
+priv fn sort_cmp_decimal128(a: (u64, i64), b: (u64, i64)) -> std.Ordering {
+    let (a_lo, a_hi) = a
+    let (b_lo, b_hi) = b
+    if a_hi < b_hi { return .Less }
+    if a_hi > b_hi { return .Greater }
+    a_lo.cmp(b_lo)
+}
+
+/// Invert `nulls_first` when descending so outer reversal keeps child null placement intact.
+@inline(always)
+priv fn sort_child_options(options: SortOptions) -> SortOptions {
+    SortOptions {
+        descending: false,
+        nulls_first: options.nulls_first != options.descending,
+    }
+}
+
+/// True iff row `row` of `a` is logically null (including dictionary null keys and null values).
+priv fn sort_is_logically_null(a: arrow.Array, row: u64) -> bool {
+    match a {
+        .Null(_) => true
+        .Boolean(x) => !x.is_valid(row)
+        .Primitive(x) => !x.is_valid(row)
+        .Binary(x) => !x.is_valid(row)
+        .FixedSizeBinary(x) => !x.is_valid(row)
+        .List(x) => !x.is_valid(row)
+        .FixedSizeList(x) => !x.is_valid(row)
+        .Struct(x) => !x.is_valid(row)
+        .Dictionary(x) => {
+            if !x.is_valid(row) { return true }
+            sort_is_logically_null(x.values(), x.key_index(row))
+        }
+    }
+}
+
+/// Validate that two primitive `DataType`s are comparable per `arrow-cmp`.
+priv fn sort_check_primitive_types(dt_a: arrow.DataType, dt_b: arrow.DataType) fails { arrow.Error } {
+    match (dt_a, dt_b) {
+        (.Int8, .Int8) => ()
+        (.Int16, .Int16) => ()
+        (.Int32, .Int32) => ()
+        (.Int64, .Int64) => ()
+        (.UInt8, .UInt8) => ()
+        (.UInt16, .UInt16) => ()
+        (.UInt32, .UInt32) => ()
+        (.UInt64, .UInt64) => ()
+        (.Float32, .Float32) => ()
+        (.Float64, .Float64) => ()
+        (.Date32, .Date32) => ()
+        (.Date64, .Date64) => ()
+        (.Time32 { unit: u1 }, .Time32 { unit: u2 }) => {
+            if u1 != u2 { fail arrow.Error.TypeMismatch }
+        }
+        (.Time64 { unit: u1 }, .Time64 { unit: u2 }) => {
+            if u1 != u2 { fail arrow.Error.TypeMismatch }
+        }
+        (.Timestamp { unit: u1, .. }, .Timestamp { unit: u2, .. }) => {
+            if u1 != u2 { fail arrow.Error.TypeMismatch }
+        }
+        (.Duration { unit: u1 }, .Duration { unit: u2 }) => {
+            if u1 != u2 { fail arrow.Error.TypeMismatch }
+        }
+        (.Decimal128 { scale: s1, .. }, .Decimal128 { scale: s2, .. }) => {
+            if s1 != s2 { fail arrow.Error.TypeMismatch }
+        }
+        _ => fail arrow.Error.TypeMismatch
+    }
+}
+
+/// Validate that arrays `a` and `b` are type-compatible for `compare_array_values`.
+priv fn sort_check_comparable_types(a: arrow.Array, b: arrow.Array) fails { arrow.Error } {
+    match (a, b) {
+        (.Null(_), .Null(_)) => ()
+        (.Boolean(_), .Boolean(_)) => ()
+        (.Primitive(la), .Primitive(rb)) => sort_check_primitive_types(la.data_type(), rb.data_type())?
+        (.Binary(la), .Binary(rb)) => {
+            if la.is_utf8() != rb.is_utf8() || la.is_large() != rb.is_large() {
+                fail arrow.Error.TypeMismatch
+            }
+        }
+        (.FixedSizeBinary(_), .FixedSizeBinary(_)) => ()
+        (.Dictionary(la), .Dictionary(rb)) => {
+            if la.key_type() != rb.key_type() { fail arrow.Error.TypeMismatch }
+            sort_check_comparable_types(la.values(), rb.values())?
+        }
+        (.List(la), .List(rb)) => {
+            if la.is_large() != rb.is_large() { fail arrow.Error.TypeMismatch }
+            sort_check_comparable_types(la.values(), rb.values())?
+        }
+        (.FixedSizeList(la), .FixedSizeList(rb)) => {
+            sort_check_comparable_types(la.values(), rb.values())?
+        }
+        (.Struct(la), .Struct(rb)) => {
+            if la.num_fields() != rb.num_fields() { fail arrow.Error.TypeMismatch }
+            for i in 0u64..la.num_fields() {
+                sort_check_comparable_types(la.column(i), rb.column(i))?
+            }
+        }
+        _ => fail arrow.Error.TypeMismatch
+    }
+}
+
+priv fn sort_compare_primitive_valid(
+    a: arrow.PrimitiveArray,
+    row_a: u64,
+    b: arrow.PrimitiveArray,
+    row_b: u64
+) -> std.Ordering fails { arrow.Error } {
+    match a.data_type() {
+        .Int8 => a.i8_at(row_a).cmp(b.i8_at(row_b))
+        .Int16 => a.i16_at(row_a).cmp(b.i16_at(row_b))
+        .Int32 | .Date32 | .Time32 { .. } => a.i32_at(row_a).cmp(b.i32_at(row_b))
+        .Int64 | .Date64 | .Time64 { .. } | .Timestamp { .. } | .Duration { .. } => a.i64_at(row_a).cmp(b.i64_at(row_b))
+        .UInt8 => a.u8_at(row_a).cmp(b.u8_at(row_b))
+        .UInt16 => a.u16_at(row_a).cmp(b.u16_at(row_b))
+        .UInt32 => a.u32_at(row_a).cmp(b.u32_at(row_b))
+        .UInt64 => a.u64_at(row_a).cmp(b.u64_at(row_b))
+        .Float32 => sort_f32_total_key(a.f32_at(row_a)).cmp(sort_f32_total_key(b.f32_at(row_b)))
+        .Float64 => sort_f64_total_key(a.f64_at(row_a)).cmp(sort_f64_total_key(b.f64_at(row_b)))
+        .Decimal128 { .. } => sort_cmp_decimal128(a.decimal128_at(row_a), b.decimal128_at(row_b))
+        _ => fail arrow.Error.TypeMismatch
+    }
+}
+
+priv fn sort_compare_values_unchecked(
+    a: arrow.Array,
+    row_a: u64,
+    b: arrow.Array,
+    row_b: u64,
+    options: SortOptions
+) -> std.Ordering fails { arrow.Error } {
+    if a is .Null(_) { return .Equal }
+    let a_null: bool = sort_is_logically_null(a, row_a)
+    let b_null: bool = sort_is_logically_null(b, row_b)
+    if a_null && b_null { return .Equal }
+    if a_null { return if options.nulls_first { .Less } else { .Greater } }
+    if b_null { return if options.nulls_first { .Greater } else { .Less } }
+
+    let ord: std.Ordering = match (a, b) {
+        (.Boolean(la), .Boolean(rb)) => la.value(row_a).cmp(rb.value(row_b))
+        (.Primitive(la), .Primitive(rb)) => sort_compare_primitive_valid(la, row_a, rb, row_b)?
+        (.Binary(la), .Binary(rb)) => std.slice.cmp(la.bytes_at(row_a), rb.bytes_at(row_b))
+        (.FixedSizeBinary(la), .FixedSizeBinary(rb)) => std.slice.cmp(la.bytes_at(row_a), rb.bytes_at(row_b))
+        (.Dictionary(la), .Dictionary(rb)) => {
+            let ka: u64 = la.key_index(row_a)
+            let kb: u64 = rb.key_index(row_b)
+            sort_compare_values_unchecked(la.values(), ka, rb.values(), kb, sort_child_options(options))?
+        }
+        (.List(la), .List(rb)) => {
+            let (ls, le) = la.value_range(row_a)
+            let (rs, re) = rb.value_range(row_b)
+            let l_len: u64 = le - ls
+            let r_len: u64 = re - rs
+            let common: u64 = if l_len < r_len { l_len } else { r_len }
+            let c_opts: SortOptions = sort_child_options(options)
+            let res: std.Ordering = l_len.cmp(r_len)
+            for k in 0u64..common {
+                let c: std.Ordering = sort_compare_values_unchecked(la.values(), ls + k, rb.values(), rs + k, c_opts)?
+                if !(c is .Equal) {
+                    res = c
+                    break
+                }
+            }
+            res
+        }
+        (.FixedSizeList(la), .FixedSizeList(rb)) => {
+            let l_size: u64 = la.list_size()
+            let r_size: u64 = rb.list_size()
+            let ls: u64 = (la.offset() + row_a) * l_size
+            let rs: u64 = (rb.offset() + row_b) * r_size
+            let common: u64 = if l_size < r_size { l_size } else { r_size }
+            let c_opts: SortOptions = sort_child_options(options)
+            let res: std.Ordering = l_size.cmp(r_size)
+            for k in 0u64..common {
+                let c: std.Ordering = sort_compare_values_unchecked(la.values(), ls + k, rb.values(), rs + k, c_opts)?
+                if !(c is .Equal) {
+                    res = c
+                    break
+                }
+            }
+            res
+        }
+        (.Struct(la), .Struct(rb)) => {
+            let c_opts: SortOptions = sort_child_options(options)
+            let res: std.Ordering = .Equal
+            for i in 0u64..la.num_fields() {
+                let c: std.Ordering = sort_compare_values_unchecked(la.column(i), row_a, rb.column(i), row_b, c_opts)?
+                if !(c is .Equal) {
+                    res = c
+                    break
+                }
+            }
+            res
+        }
+        _ => fail arrow.Error.TypeMismatch
+    }
+    if options.descending { ord.reverse() } else { ord }
+}
+
+/// Compare values at `row_a` in `a` and `row_b` in `b` using Arrow Rust ordering semantics.
+///
+/// Uses IEEE 754 `total_cmp` for floats, signed two's-complement comparison for Decimal128,
+/// lexicographical byte order for binary/string types, logical nullability for dictionaries,
+/// and `options.nulls_first` / `options.descending`.
+pub fn compare_array_values(
+    a: arrow.Array,
+    row_a: u64,
+    b: arrow.Array,
+    row_b: u64,
+    options: SortOptions
+) -> std.Ordering fails { arrow.Error } {
+    sort_check_comparable_types(a, b)?
+    if row_a >= a.len() || row_b >= b.len() {
+        fail arrow.Error.OutOfBounds
+    }
+    sort_compare_values_unchecked(a, row_a, b, row_b, options)?
+}
+
+priv fn sort_u32_array_from_slice(indices: [u32]) -> arrow.Array {
+    let b = arrow.UInt32Builder.with_capacity(indices.len())
+    for i in 0u64..indices.len() {
+        b.append(indices[i])
+    }
+    arrow.UInt32Builder.finish(move b)
+}
+
+priv fn sort_assemble_u32(valids: [u32], nulls: [u32], options: SortOptions, out_len: u64) -> arrow.Array {
+    let b = arrow.UInt32Builder.with_capacity(out_len)
+    if options.nulls_first {
+        let take_n: u64 = if nulls.len() < out_len { nulls.len() } else { out_len }
+        for i in 0u64..take_n { b.append(nulls[i]) }
+        let rem: u64 = out_len - take_n
+        for i in 0u64..rem { b.append(valids[i]) }
+    } else {
+        let take_v: u64 = if valids.len() < out_len { valids.len() } else { out_len }
+        for i in 0u64..take_v { b.append(valids[i]) }
+        let rem: u64 = out_len - take_v
+        for i in 0u64..rem { b.append(nulls[i]) }
+    }
+    arrow.UInt32Builder.finish(move b)
+}
+
+priv fn sort_valid_limit(out_len: u64, nulls_len: u64, valids_len: u64, nulls_first: bool) -> u64 {
+    if nulls_first {
+        if out_len > nulls_len {
+            let need: u64 = out_len - nulls_len
+            if need < valids_len { need } else { valids_len }
+        } else {
+            0u64
+        }
+    } else {
+        if out_len < valids_len { out_len } else { valids_len }
+    }
+}
+
+/// Partition indices `[0, values.len())` into `(valids, nulls)` using logical nullability,
+/// preserving ascending row order in both vectors.
+priv fn sort_partition_validity(values: arrow.Array) -> (Vec<u32>, Vec<u32>) {
+    let n: u64 = values.len()
+    let valids: Vec<u32> = Vec.with_capacity(n)
+    let nulls: Vec<u32> = []
+    for i in 0u64..n {
+        if sort_is_logically_null(values, i) {
+            nulls.push(i.to_u32())
+        } else {
+            valids.push(i.to_u32())
+        }
+    }
+    (move valids, move nulls)
+}
+
+priv fn sort_boolean_to_indices(b: arrow.BooleanArray, options: SortOptions, out_len: u64) -> arrow.Array {
+    let n: u64 = b.len()
+    let nulls: Vec<u32> = []
+    let falses: Vec<u32> = []
+    let trues: Vec<u32> = []
+    let has_nulls: bool = b.null_count() > 0u64
+    for i in 0u64..n {
+        if has_nulls && !b.is_valid(i) {
+            nulls.push(i.to_u32())
+        } else if b.value(i) {
+            trues.push(i.to_u32())
+        } else {
+            falses.push(i.to_u32())
+        }
+    }
+    let out = arrow.UInt32Builder.with_capacity(out_len)
+    let rem: u64 = out_len
+    if options.nulls_first {
+        let tn: u64 = if nulls.len() < rem { nulls.len() } else { rem }
+        for i in 0u64..tn { out.append(nulls[i]) }
+        rem -= tn
+    }
+    if options.descending {
+        let tt: u64 = if trues.len() < rem { trues.len() } else { rem }
+        for i in 0u64..tt { out.append(trues[i]) }
+        rem -= tt
+        let tf: u64 = if falses.len() < rem { falses.len() } else { rem }
+        for i in 0u64..tf { out.append(falses[i]) }
+        rem -= tf
+    } else {
+        let tf: u64 = if falses.len() < rem { falses.len() } else { rem }
+        for i in 0u64..tf { out.append(falses[i]) }
+        rem -= tf
+        let tt: u64 = if trues.len() < rem { trues.len() } else { rem }
+        for i in 0u64..tt { out.append(trues[i]) }
+        rem -= tt
+    }
+    if !options.nulls_first && rem > 0u64 {
+        let tn: u64 = if nulls.len() < rem { nulls.len() } else { rem }
+        for i in 0u64..tn { out.append(nulls[i]) }
+    }
+    arrow.UInt32Builder.finish(move out)
+}
+
+@inline(always)
+priv fn sort_cmp_key_u64_stable(a: SortKeyU64, b: SortKeyU64) -> std.Ordering {
+    let o: std.Ordering = a.key.cmp(b.key)
+    if o is .Equal { a.idx.cmp(b.idx) } else { o }
+}
+
+priv fn sort_sift_up_key_u64(mut heap: [SortKeyU64], start_pos: u64) {
+    let pos: u64 = start_pos
+    while pos > 0u64 {
+        let parent: u64 = (pos - 1u64) / 2u64
+        if !(sort_cmp_key_u64_stable(heap[parent], heap[pos]) is .Less) { break }
+        let tmp: SortKeyU64 = heap[parent]
+        heap[parent] = heap[pos]
+        heap[pos] = tmp
+        pos = parent
+    }
+}
+
+priv fn sort_sift_down_key_u64(mut heap: [SortKeyU64], start_pos: u64) {
+    let pos: u64 = start_pos
+    let hlen: u64 = heap.len()
+    loop {
+        let left: u64 = pos * 2u64 + 1u64
+        if left >= hlen { break }
+        let right: u64 = left + 1u64
+        let worst: u64 = if right < hlen && (sort_cmp_key_u64_stable(heap[left], heap[right]) is .Less) {
+            right
+        } else {
+            left
+        }
+        if !(sort_cmp_key_u64_stable(heap[pos], heap[worst]) is .Less) { break }
+        let tmp: SortKeyU64 = heap[pos]
+        heap[pos] = heap[worst]
+        heap[worst] = tmp
+        pos = worst
+    }
+}
+
+priv fn sort_topk_key_u64(valids: [SortKeyU64], limit: u64) -> Vec<SortKeyU64> {
+    let heap: Vec<SortKeyU64> = Vec.with_capacity(limit)
+    for i in 0u64..valids.len() {
+        let item: SortKeyU64 = valids[i]
+        if heap.len() < limit {
+            heap.push(item)
+            let last: u64 = heap.len() - 1u64
+            let hs: [SortKeyU64] = heap.slice_mut(0u64, heap.len())
+            sort_sift_up_key_u64(mut hs, last)
+        } else if sort_cmp_key_u64_stable(item, heap[0u64]) is .Less {
+            let hs: [SortKeyU64] = heap.slice_mut(0u64, heap.len())
+            hs[0u64] = item
+            sort_sift_down_key_u64(mut hs, 0u64)
+        }
+    }
+    heap.sort_by(|a, b| sort_cmp_key_u64_stable(a, b))
+    heap
+}
+
+@inline(always)
+priv fn sort_cmp_key_dec128_stable(a: SortKeyDec128, b: SortKeyDec128) -> std.Ordering {
+    if a.hi < b.hi { return .Less }
+    if a.hi > b.hi { return .Greater }
+    if a.lo < b.lo { return .Less }
+    if a.lo > b.lo { return .Greater }
+    a.idx.cmp(b.idx)
+}
+
+priv fn sort_primitive_dec128_to_indices(
+    p: arrow.PrimitiveArray,
+    options: SortOptions,
+    out_len: u64
+) -> arrow.Array {
+    let n: u64 = p.len()
+    let has_nulls: bool = p.null_count() > 0u64
+    let flip: u64 = if options.descending { std.u64.MAX } else { 0u64 }
+    let valids: Vec<SortKeyDec128> = Vec.with_capacity(n - p.null_count())
+    let nulls: Vec<u32> = Vec.with_capacity(p.null_count())
+    for i in 0u64..n {
+        if has_nulls && !p.is_valid(i) {
+            nulls.push(i.to_u32())
+        } else {
+            let (lo, hi_signed) = p.decimal128_at(i)
+            let hi_u: u64 = (hi_signed.to_u64() ^ 0x8000_0000_0000_0000u64) ^ flip
+            let lo_u: u64 = lo ^ flip
+            valids.push(SortKeyDec128 { hi: hi_u, lo: lo_u, idx: i.to_u32() })
+        }
+    }
+    let v_limit: u64 = sort_valid_limit(out_len, nulls.len(), valids.len(), options.nulls_first)
+    if v_limit > 0u64 {
+        valids.sort_by(|a, b| sort_cmp_key_dec128_stable(a, b))
+    }
+    let v_idx: Vec<u32> = Vec.with_capacity(v_limit)
+    for i in 0u64..v_limit { v_idx.push(valids[i].idx) }
+    sort_assemble_u32(v_idx.view_of(), nulls.view_of(), options, out_len)
+}
+
+priv fn sort_primitive_to_indices(
+    p: arrow.PrimitiveArray,
+    options: SortOptions,
+    out_len: u64
+) -> arrow.Array fails { arrow.Error } {
+    if p.data_type() is .Decimal128 { .. } {
+        return sort_primitive_dec128_to_indices(p, options, out_len)
+    }
+    let n: u64 = p.len()
+    let has_nulls: bool = p.null_count() > 0u64
+    let flip: u64 = if options.descending { std.u64.MAX } else { 0u64 }
+    let valids: Vec<SortKeyU64> = Vec.with_capacity(n - p.null_count())
+    let nulls: Vec<u32> = Vec.with_capacity(p.null_count())
+    match p.data_type() {
+        .Int8 => {
+            for i in 0u64..n {
+                if has_nulls && !p.is_valid(i) { nulls.push(i.to_u32()) }
+                else {
+                    let k: u64 = (p.i8_at(i).to_i64().to_u64() ^ 0x8000_0000_0000_0000u64) ^ flip
+                    valids.push(SortKeyU64 { key: k, idx: i.to_u32() })
+                }
+            }
+        }
+        .Int16 => {
+            for i in 0u64..n {
+                if has_nulls && !p.is_valid(i) { nulls.push(i.to_u32()) }
+                else {
+                    let k: u64 = (p.i16_at(i).to_i64().to_u64() ^ 0x8000_0000_0000_0000u64) ^ flip
+                    valids.push(SortKeyU64 { key: k, idx: i.to_u32() })
+                }
+            }
+        }
+        .Int32 | .Date32 | .Time32 { .. } => {
+            for i in 0u64..n {
+                if has_nulls && !p.is_valid(i) { nulls.push(i.to_u32()) }
+                else {
+                    let k: u64 = (p.i32_at(i).to_i64().to_u64() ^ 0x8000_0000_0000_0000u64) ^ flip
+                    valids.push(SortKeyU64 { key: k, idx: i.to_u32() })
+                }
+            }
+        }
+        .Int64 | .Date64 | .Time64 { .. } | .Timestamp { .. } | .Duration { .. } => {
+            for i in 0u64..n {
+                if has_nulls && !p.is_valid(i) { nulls.push(i.to_u32()) }
+                else {
+                    let k: u64 = (p.i64_at(i).to_u64() ^ 0x8000_0000_0000_0000u64) ^ flip
+                    valids.push(SortKeyU64 { key: k, idx: i.to_u32() })
+                }
+            }
+        }
+        .UInt8 => {
+            for i in 0u64..n {
+                if has_nulls && !p.is_valid(i) { nulls.push(i.to_u32()) }
+                else { valids.push(SortKeyU64 { key: p.u8_at(i).to_u64() ^ flip, idx: i.to_u32() }) }
+            }
+        }
+        .UInt16 => {
+            for i in 0u64..n {
+                if has_nulls && !p.is_valid(i) { nulls.push(i.to_u32()) }
+                else { valids.push(SortKeyU64 { key: p.u16_at(i).to_u64() ^ flip, idx: i.to_u32() }) }
+            }
+        }
+        .UInt32 => {
+            for i in 0u64..n {
+                if has_nulls && !p.is_valid(i) { nulls.push(i.to_u32()) }
+                else { valids.push(SortKeyU64 { key: p.u32_at(i).to_u64() ^ flip, idx: i.to_u32() }) }
+            }
+        }
+        .UInt64 => {
+            for i in 0u64..n {
+                if has_nulls && !p.is_valid(i) { nulls.push(i.to_u32()) }
+                else { valids.push(SortKeyU64 { key: p.u64_at(i) ^ flip, idx: i.to_u32() }) }
+            }
+        }
+        .Float32 => {
+            for i in 0u64..n {
+                if has_nulls && !p.is_valid(i) { nulls.push(i.to_u32()) }
+                else {
+                    let k: u64 = sort_f32_total_key(p.f32_at(i)).to_u64() ^ flip
+                    valids.push(SortKeyU64 { key: k, idx: i.to_u32() })
+                }
+            }
+        }
+        .Float64 => {
+            for i in 0u64..n {
+                if has_nulls && !p.is_valid(i) { nulls.push(i.to_u32()) }
+                else {
+                    let k: u64 = sort_f64_total_key(p.f64_at(i)) ^ flip
+                    valids.push(SortKeyU64 { key: k, idx: i.to_u32() })
+                }
+            }
+        }
+        _ => fail arrow.Error.TypeMismatch
+    }
+
+    let v_limit: u64 = sort_valid_limit(out_len, nulls.len(), valids.len(), options.nulls_first)
+    let v_idx: Vec<u32> = Vec.with_capacity(v_limit)
+    if v_limit > 0u64 {
+        if v_limit <= valids.len() / 10u64 {
+            let top = sort_topk_key_u64(valids.view_of(), v_limit)
+            for i in 0u64..top.len() { v_idx.push(top[i].idx) }
+        } else {
+            valids.sort_by(|a, b| a.key.cmp(b.key))
+            for i in 0u64..v_limit { v_idx.push(valids[i].idx) }
+        }
+    }
+    sort_assemble_u32(v_idx.view_of(), nulls.view_of(), options, out_len)
+}
+
+@inline(always)
+priv fn sort_bytes_prefix(slice: [u8]) -> u32 {
+    let n: u64 = slice.len()
+    if n >= 4u64 {
+        (slice[0u64].to_u32() << 24u32)
+            | (slice[1u64].to_u32() << 16u32)
+            | (slice[2u64].to_u32() << 8u32)
+            | slice[3u64].to_u32()
+    } else if n == 0u64 {
+        0u32
+    } else {
+        let v: u32 = 0u32
+        for i in 0u64..n {
+            v = (v << 8u32) | slice[i].to_u32()
+        }
+        v << ((4u64 - n) * 8u64).to_u32()
+    }
+}
+
+priv fn sort_bytes_to_indices(
+    arr: arrow.BinaryArray,
+    options: SortOptions,
+    out_len: u64
+) -> arrow.Array {
+    let n: u64 = arr.len()
+    let has_nulls: bool = arr.null_count() > 0u64
+    let valids: Vec<SortKeyBytes> = Vec.with_capacity(n - arr.null_count())
+    let nulls: Vec<u32> = Vec.with_capacity(arr.null_count())
+    for i in 0u64..n {
+        if has_nulls && !arr.is_valid(i) {
+            nulls.push(i.to_u32())
+        } else {
+            let s: [u8] = arr.bytes_at(i)
+            valids.push(SortKeyBytes { prefix: sort_bytes_prefix(s), len: s.len(), idx: i.to_u32() })
+        }
+    }
+    let v_limit: u64 = sort_valid_limit(out_len, nulls.len(), valids.len(), options.nulls_first)
+    if v_limit > 0u64 {
+        valids.sort_by(|a, b| {
+            let o: std.Ordering = a.prefix.cmp(b.prefix)
+            let ord: std.Ordering = if !(o is .Equal) {
+                o
+            } else if a.len < 4u64 || b.len < 4u64 {
+                let lo: std.Ordering = a.len.cmp(b.len)
+                if !(lo is .Equal) {
+                    lo
+                } else {
+                    std.slice.cmp(arr.bytes_at(a.idx.to_u64()), arr.bytes_at(b.idx.to_u64()))
+                }
+            } else {
+                std.slice.cmp(arr.bytes_at(a.idx.to_u64()), arr.bytes_at(b.idx.to_u64()))
+            }
+            if options.descending { ord.reverse() } else { ord }
+        })
+    }
+    let v_idx: Vec<u32> = Vec.with_capacity(v_limit)
+    for i in 0u64..v_limit { v_idx.push(valids[i].idx) }
+    sort_assemble_u32(v_idx.view_of(), nulls.view_of(), options, out_len)
+}
+
+priv fn sort_fixed_size_binary_to_indices(
+    arr: arrow.FixedSizeBinaryArray,
+    options: SortOptions,
+    out_len: u64
+) -> arrow.Array {
+    let n: u64 = arr.len()
+    let has_nulls: bool = arr.null_count() > 0u64
+    let valids: Vec<u32> = Vec.with_capacity(n - arr.null_count())
+    let nulls: Vec<u32> = Vec.with_capacity(arr.null_count())
+    for i in 0u64..n {
+        if has_nulls && !arr.is_valid(i) {
+            nulls.push(i.to_u32())
+        } else {
+            valids.push(i.to_u32())
+        }
+    }
+    let v_limit: u64 = sort_valid_limit(out_len, nulls.len(), valids.len(), options.nulls_first)
+    if v_limit > 0u64 {
+        valids.sort_by(|a, b| {
+            let ord: std.Ordering = std.slice.cmp(arr.bytes_at(a.to_u64()), arr.bytes_at(b.to_u64()))
+            if options.descending { ord.reverse() } else { ord }
+        })
+    }
+    sort_assemble_u32(valids.view_of(), nulls.view_of(), options, out_len)
+}
+
+priv fn sort_general_to_indices(
+    values: arrow.Array,
+    options: SortOptions,
+    out_len: u64
+) -> arrow.Array fails { arrow.Error } {
+    let (valids, nulls) = sort_partition_validity(values)
+    let v_limit: u64 = sort_valid_limit(out_len, nulls.len(), valids.len(), options.nulls_first)
+    if v_limit > 0u64 {
+        valids.sort_by(|a, b| sort_compare_values_unchecked(values, a.to_u64(), values, b.to_u64(), options)?)?
+    }
+    sort_assemble_u32(valids.view_of(), nulls.view_of(), options, out_len)
+}
+
+/// Sort elements of `values` into a `UInt32` array of row indices.
+///
+/// The sort is guaranteed to be STABLE: equal elements (and multiple nulls) preserve
+/// their original row order. If `limit` is provided, only the first `min(limit, len)`
+/// indices in sort order are returned.
+pub fn sort_to_indices(
+    values: arrow.Array,
+    options: SortOptions,
+    limit: Option<u64>
+) -> arrow.Array fails { arrow.Error } {
+    let n: u64 = values.len()
+    let out_len: u64 = match limit {
+        .Some(l) => if l < n { l } else { n }
+        .None => n
+    }
+    if out_len == 0u64 {
+        return sort_u32_array_from_slice([])
+    }
+    if n - 1u64 > std.u32.MAX.to_u64() {
+        fail arrow.Error.IntegerOverflow
+    }
+    match values {
+        .Null(_) => {
+            let b = arrow.UInt32Builder.with_capacity(out_len)
+            for i in 0u64..out_len { b.append(i.to_u32()) }
+            arrow.UInt32Builder.finish(move b)
+        }
+        .Boolean(b) => sort_boolean_to_indices(b, options, out_len)
+        .Primitive(p) => sort_primitive_to_indices(p, options, out_len)?
+        .Binary(b) => sort_bytes_to_indices(b, options, out_len)
+        .FixedSizeBinary(f) => sort_fixed_size_binary_to_indices(f, options, out_len)
+        .Dictionary(_) | .List(_) | .FixedSizeList(_) | .Struct(_) => {
+            sort_general_to_indices(values, options, out_len)?
+        }
+    }
+}
+
+/// Sort `values` according to `options`, returning a new sorted `arrow.Array`.
+pub fn sort(values: arrow.Array, options: SortOptions) -> arrow.Array fails { arrow.Error } {
+    sort_limit(values, options, .None)?
+}
+
+/// Sort `values` according to `options`, keeping at most `limit` rows if specified.
+pub fn sort_limit(
+    values: arrow.Array,
+    options: SortOptions,
+    limit: Option<u64>
+) -> arrow.Array fails { arrow.Error } {
+    let indices: arrow.Array = sort_to_indices(values, options, limit)?
+    take(values, indices)?
+}
+
+priv fn sort_lex_compare_rows(
+    columns: [SortColumn],
+    row_a: u64,
+    row_b: u64
+) -> std.Ordering fails { arrow.Error } {
+    for c in 0u64..columns.len() {
+        let ord: std.Ordering = sort_compare_values_unchecked(
+            columns[c].values,
+            row_a,
+            columns[c].values,
+            row_b,
+            columns[c].options,
+        )?
+        if !(ord is .Equal) { return ord }
+    }
+    .Equal
+}
+
+priv fn sort_lex_compare_stable(
+    columns: [SortColumn],
+    a: u32,
+    b: u32
+) -> std.Ordering fails { arrow.Error } {
+    let ord: std.Ordering = sort_lex_compare_rows(columns, a.to_u64(), b.to_u64())?
+    if ord is .Equal { a.cmp(b) } else { ord }
+}
+
+priv fn sort_sift_up_lex(
+    columns: [SortColumn],
+    mut heap: [u32],
+    start_pos: u64
+) fails { arrow.Error } {
+    let pos: u64 = start_pos
+    while pos > 0u64 {
+        let parent: u64 = (pos - 1u64) / 2u64
+        if !(sort_lex_compare_stable(columns, heap[parent], heap[pos])? is .Less) { break }
+        let tmp: u32 = heap[parent]
+        heap[parent] = heap[pos]
+        heap[pos] = tmp
+        pos = parent
+    }
+}
+
+priv fn sort_sift_down_lex(
+    columns: [SortColumn],
+    mut heap: [u32],
+    start_pos: u64
+) fails { arrow.Error } {
+    let pos: u64 = start_pos
+    let hlen: u64 = heap.len()
+    loop {
+        let left: u64 = pos * 2u64 + 1u64
+        if left >= hlen { break }
+        let right: u64 = left + 1u64
+        let worst: u64 = if right < hlen && (sort_lex_compare_stable(columns, heap[left], heap[right])? is .Less) {
+            right
+        } else {
+            left
+        }
+        if !(sort_lex_compare_stable(columns, heap[pos], heap[worst])? is .Less) { break }
+        let tmp: u32 = heap[pos]
+        heap[pos] = heap[worst]
+        heap[worst] = tmp
+        pos = worst
+    }
+}
+
+/// Bounded max-heap top-K selection with stable row-index tie breaking.
+priv fn sort_lexsort_topk(
+    columns: [SortColumn],
+    row_count: u64,
+    limit: u64
+) -> Vec<u32> fails { arrow.Error } {
+    let heap: Vec<u32> = Vec.with_capacity(limit)
+    for i in 0u64..row_count {
+        let idx: u32 = i.to_u32()
+        if heap.len() < limit {
+            heap.push(idx)
+            let last: u64 = heap.len() - 1u64
+            let hs: [u32] = heap.slice_mut(0u64, heap.len())
+            sort_sift_up_lex(columns, mut hs, last)?
+        } else if sort_lex_compare_stable(columns, idx, heap[0u64])? is .Less {
+            let hs: [u32] = heap.slice_mut(0u64, heap.len())
+            hs[0u64] = idx
+            sort_sift_down_lex(columns, mut hs, 0u64)?
+        }
+    }
+    heap.sort_by(|a, b| sort_lex_compare_stable(columns, a, b)?)?
+    heap
+}
+
+/// Sort rows lexicographically across `columns`, returning a `UInt32` array of indices.
+///
+/// The sort is guaranteed to be STABLE. Fails with `ColumnCountMismatch` if `columns` is
+/// empty or `LengthMismatch` if columns have different row counts.
+pub fn lexsort_to_indices(columns: [SortColumn], limit: Option<u64>) -> arrow.Array fails { arrow.Error } {
+    if columns.is_empty() {
+        fail arrow.Error.ColumnCountMismatch
+    }
+    let row_count: u64 = columns[0u64].values.len()
+    for c in 1u64..columns.len() {
+        if columns[c].values.len() != row_count {
+            fail arrow.Error.LengthMismatch
+        }
+    }
+    if columns.len() == 1u64 {
+        return sort_to_indices(columns[0u64].values, columns[0u64].options, limit)?
+    }
+    let out_len: u64 = match limit {
+        .Some(l) => if l < row_count { l } else { row_count }
+        .None => row_count
+    }
+    if out_len == 0u64 {
+        return sort_u32_array_from_slice([])
+    }
+    if row_count - 1u64 > std.u32.MAX.to_u64() {
+        fail arrow.Error.IntegerOverflow
+    }
+
+    if out_len <= row_count / 10u64 {
+        let top: Vec<u32> = sort_lexsort_topk(columns, row_count, out_len)?
+        return sort_u32_array_from_slice(top.view_of())
+    }
+
+    let indices: Vec<u32> = Vec.with_capacity(row_count)
+    for i in 0u64..row_count {
+        indices.push(i.to_u32())
+    }
+    indices.sort_by(|a, b| sort_lex_compare_rows(columns, a.to_u64(), b.to_u64())?)?
+    sort_u32_array_from_slice(indices.view_of()[0u64..out_len])
+}
+
+/// Sort `columns` lexicographically and materialize each sorted column via `take`.
+pub fn lexsort(columns: [SortColumn], limit: Option<u64>) -> Vec<arrow.Array> fails { arrow.Error } {
+    let indices: arrow.Array = lexsort_to_indices(columns, limit)?
+    let out: Vec<arrow.Array> = Vec.with_capacity(columns.len())
+    for i in 0u64..columns.len() {
+        out.push(take(columns[i].values, indices)?)
+    }
+    out
+}

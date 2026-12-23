@@ -1,0 +1,570 @@
+// SPDX-License-Identifier: Apache-2.0
+// Adapted from Apache Arrow Rust 60.2.0, arrow-select/src/concat.rs and
+// arrow-select/src/dictionary.rs (Apache-2.0).
+// Copyright 2016-2026 The Apache Software Foundation. See NOTICE.
+namespace bloodyarrow
+
+/// Concatenate multiple Arrow arrays of identical `DataType` into one owned array.
+/// Fails closed on empty input, type mismatches, offset overflows, or dictionary key overflows.
+pub fn concat(arrays: [arrow.Array]) -> arrow.Array fails { arrow.Error } {
+    if arrays.len() == 0 {
+        fail arrow.Error.InvalidBatch
+    }
+    if arrays.len() == 1 {
+        return arrays[0].slice(0, arrays[0].len())?
+    }
+    let first_dt = arrays[0].data_type()
+    for i in 1..arrays.len() {
+        if arrays[i].data_type() != first_dt {
+            fail arrow.Error.TypeMismatch
+        }
+    }
+    concat_same_type(arrays)?
+}
+
+/// Concatenate multiple `RecordBatch`es into a single `RecordBatch` with `schema`.
+/// Empty `batches` returns `RecordBatch.new_empty(schema)`. Zero-column schemas
+/// preserve explicit summed row counts across all input batches.
+pub fn concat_batches(schema: arrow.Schema, batches: [arrow.RecordBatch]) -> arrow.RecordBatch fails { arrow.Error } {
+    schema.validate()?
+    let field_num = schema.num_fields()
+    for i in 0..batches.len() {
+        if batches[i].num_columns() != field_num {
+            fail arrow.Error.ColumnCountMismatch
+        }
+    }
+    if field_num == 0 {
+        let total_rows = 0u64
+        for i in 0..batches.len() {
+            total_rows = arrow.checked_add_u64(total_rows, batches[i].num_rows())?
+        }
+        return arrow.RecordBatch.with_row_count(schema.clone(), [], total_rows)?
+    }
+    if batches.len() == 0 {
+        return arrow.RecordBatch.new_empty(schema.clone())?
+    }
+    let out_cols: Vec<arrow.Array> = Vec.with_capacity(field_num)
+    for col_idx in 0..field_num {
+        let col_arrays: Vec<arrow.Array> = Vec.with_capacity(batches.len())
+        for b_idx in 0..batches.len() {
+            col_arrays.push(batches[b_idx].column(col_idx).to_owned())
+        }
+        out_cols.push(concat(col_arrays.view_of())?)
+    }
+    arrow.RecordBatch.new(schema.clone(), move out_cols)?
+}
+
+priv fn concat_same_type(arrays: [arrow.Array]) -> arrow.Array fails { arrow.Error } {
+    match arrays[0] {
+        .Null(_) => concat_null(arrays)?
+        .Boolean(_) => concat_boolean(arrays)?
+        .Primitive(_) => concat_primitives(arrays)?
+        .Binary(_) => concat_bytes(arrays)?
+        .FixedSizeBinary(_) => concat_fixed_size_binary(arrays)?
+        .List(_) => concat_lists(arrays)?
+        .FixedSizeList(_) => concat_fixed_size_list(arrays)?
+        .Struct(_) => concat_structs(arrays)?
+        .Dictionary(_) => concat_dictionaries(arrays)?
+    }
+}
+
+priv fn concat_total_len(arrays: [arrow.Array]) -> u64 fails { arrow.Error } {
+    let total = 0u64
+    for i in 0..arrays.len() {
+        total = arrow.checked_add_u64(total, arrays[i].len())?
+    }
+    total
+}
+
+priv fn concat_append_null_view(mut bm: arrow.BitmapBuilder, nv: arrow.NullView) {
+    let n = nv.len()
+    if n == 0 {
+        return
+    }
+    if !nv.has_bitmap() || nv.null_count() == 0 {
+        bm.append_n(n, true)
+        return
+    }
+    if nv.null_count() == n {
+        bm.append_n(n, false)
+        return
+    }
+    let raw = nv.raw_bytes()
+    let base = nv.bit_offset()
+    for i in 0..n {
+        bm.append(arrow.get_bit(raw, base + i))
+    }
+}
+
+priv fn concat_nulls(arrays: [arrow.Array], total_len: u64) -> arrow.NullBuffer {
+    let any_nulls = for i in 0..arrays.len() {
+        if arrays[i].null_count() > 0 {
+            break true
+        }
+    } else {
+        false
+    }
+    if !any_nulls {
+        return arrow.NullBuffer.none(total_len)
+    }
+    let bm = arrow.BitmapBuilder.with_capacity(total_len)
+    for i in 0..arrays.len() {
+        match arrays[i] {
+            .Null(x) => bm.append_n(x.len(), false)
+            .Boolean(x) => concat_append_null_view(mut bm, x.nulls_view())
+            .Primitive(x) => concat_append_null_view(mut bm, x.nulls_view())
+            .Binary(x) => concat_append_null_view(mut bm, x.nulls_view())
+            .FixedSizeBinary(x) => concat_append_null_view(mut bm, x.nulls_view())
+            .List(x) => concat_append_null_view(mut bm, x.nulls_view())
+            .FixedSizeList(x) => concat_append_null_view(mut bm, x.nulls_view())
+            .Struct(x) => concat_append_null_view(mut bm, x.nulls_view())
+            .Dictionary(x) => concat_append_null_view(mut bm, x.keys().nulls_view())
+        }
+    }
+    bm.finish_nulls()
+}
+
+priv fn concat_null(arrays: [arrow.Array]) -> arrow.Array fails { arrow.Error } {
+    let total_len = concat_total_len(arrays)?
+    arrow.Array.Null(arrow.NullArray.new(total_len))
+}
+
+priv fn concat_boolean(arrays: [arrow.Array]) -> arrow.Array fails { arrow.Error } {
+    let total_len = concat_total_len(arrays)?
+    let vals = arrow.BitmapBuilder.with_capacity(total_len)
+    for i in 0..arrays.len() {
+        let .Boolean(b) = arrays[i] else { fail arrow.Error.TypeMismatch }
+        let raw = b.values_bytes()
+        let base = b.offset()
+        let n = b.len()
+        for j in 0..n {
+            vals.append(arrow.get_bit(raw, base + j))
+        }
+    }
+    let nulls = concat_nulls(arrays, total_len)
+    arrow.Array.Boolean(arrow.BooleanArray.from_parts(vals.finish_buffer(), move nulls, 0, total_len)?)
+}
+
+priv fn concat_primitives(arrays: [arrow.Array]) -> arrow.Array fails { arrow.Error } {
+    let .Primitive(first) = arrays[0] else { fail arrow.Error.TypeMismatch }
+    let dt = first.data_type().to_owned()
+    let bw = first.byte_width()
+    let total_len = concat_total_len(arrays)?
+    let total_bytes = arrow.checked_mul_u64(total_len, bw)?
+    let out = std.bytes.Bytes.with_capacity(total_bytes)
+    for i in 0..arrays.len() {
+        let .Primitive(p) = arrays[i] else { fail arrow.Error.TypeMismatch }
+        out.push_bytes(p.raw_values())
+    }
+    let nulls = concat_nulls(arrays, total_len)
+    arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(
+        move dt,
+        arrow.Buffer.from_bytes(move out),
+        move nulls,
+        0,
+        total_len,
+    )?)
+}
+
+priv fn concat_load_offset(offs: [u8], slot: u64, is_large: bool) -> u64 {
+    if is_large {
+        std.bytes.load_i64_le(offs, slot * 8u64).to_u64()
+    } else {
+        std.bytes.load_i32_le(offs, slot * 4u64).to_u64()
+    }
+}
+
+priv fn concat_binary_kind(is_utf8: bool, is_large: bool) -> arrow.BinaryKind {
+    if is_utf8 {
+        if is_large { arrow.BinaryKind.LargeUtf8 } else { arrow.BinaryKind.Utf8 }
+    } else {
+        if is_large { arrow.BinaryKind.LargeBinary } else { arrow.BinaryKind.Binary }
+    }
+}
+
+priv fn concat_bytes(arrays: [arrow.Array]) -> arrow.Array fails { arrow.Error } {
+    let .Binary(first) = arrays[0] else { fail arrow.Error.TypeMismatch }
+    let is_utf8 = first.is_utf8()
+    let is_large = first.is_large()
+    let kind = concat_binary_kind(is_utf8, is_large)
+    let max_off = if is_large { 9_223_372_036_854_775_807u64 } else { 2_147_483_647u64 }
+    let off_width = if is_large { 8u64 } else { 4u64 }
+
+    let total_len = concat_total_len(arrays)?
+    let total_data = 0u64
+    for i in 0..arrays.len() {
+        let .Binary(b) = arrays[i] else { fail arrow.Error.TypeMismatch }
+        if b.len() == 0 { continue }
+        let offs = b.offsets_bytes()
+        let start = concat_load_offset(offs, b.offset(), is_large)
+        let end = concat_load_offset(offs, b.offset() + b.len(), is_large)
+        total_data = arrow.checked_add_u64(total_data, end - start)?
+        if total_data > max_off {
+            fail arrow.Error.IntegerOverflow
+        }
+    }
+
+    let off_slots = arrow.checked_add_u64(total_len, 1u64)?
+    let off_cap = arrow.checked_mul_u64(off_slots, off_width)?
+    let offsets_buf = std.bytes.Bytes.with_capacity(off_cap)
+    if is_large { offsets_buf.push_u64_le(0u64) } else { offsets_buf.push_u32_le(0u32) }
+    let data_buf = std.bytes.Bytes.with_capacity(total_data)
+
+    let running = 0u64
+    for i in 0..arrays.len() {
+        let .Binary(b) = arrays[i] else { fail arrow.Error.TypeMismatch }
+        let n = b.len()
+        if n == 0 { continue }
+        let offs = b.offsets_bytes()
+        let base_slot = b.offset()
+        let start = concat_load_offset(offs, base_slot, is_large)
+        let end = concat_load_offset(offs, base_slot + n, is_large)
+        if end > start {
+            data_buf.push_bytes(b.data_bytes()[start..end])
+        }
+        for j in 1..(n + 1) {
+            let cur = concat_load_offset(offs, base_slot + j, is_large)
+            let next_off = running + (cur - start)
+            if is_large {
+                offsets_buf.push_u64_le(next_off)
+            } else {
+                offsets_buf.push_u32_le(next_off.to_u32())
+            }
+        }
+        running += end - start
+    }
+
+    let nulls = concat_nulls(arrays, total_len)
+    arrow.Array.Binary(arrow.BinaryArray.from_parts(
+        kind,
+        arrow.Buffer.from_bytes(move offsets_buf),
+        arrow.Buffer.from_bytes(move data_buf),
+        move nulls,
+        0,
+        total_len,
+    )?)
+}
+
+priv fn concat_fixed_size_binary(arrays: [arrow.Array]) -> arrow.Array fails { arrow.Error } {
+    let .FixedSizeBinary(first) = arrays[0] else { fail arrow.Error.TypeMismatch }
+    let bw = first.byte_width()
+    let total_len = concat_total_len(arrays)?
+    let total_bytes = arrow.checked_mul_u64(total_len, bw)?
+    let out = std.bytes.Bytes.with_capacity(total_bytes)
+    for i in 0..arrays.len() {
+        let .FixedSizeBinary(f) = arrays[i] else { fail arrow.Error.TypeMismatch }
+        out.push_bytes(f.raw_data())
+    }
+    let nulls = concat_nulls(arrays, total_len)
+    arrow.Array.FixedSizeBinary(arrow.FixedSizeBinaryArray.from_parts(
+        bw.to_i32(),
+        arrow.Buffer.from_bytes(move out),
+        move nulls,
+        0,
+        total_len,
+    )?)
+}
+
+priv fn concat_lists(arrays: [arrow.Array]) -> arrow.Array fails { arrow.Error } {
+    let .List(first) = arrays[0] else { fail arrow.Error.TypeMismatch }
+    let item_field = first.item_field().to_owned()
+    let is_large = first.is_large()
+    let max_off = if is_large { 9_223_372_036_854_775_807u64 } else { 2_147_483_647u64 }
+    let off_width = if is_large { 8u64 } else { 4u64 }
+
+    let total_len = concat_total_len(arrays)?
+    let off_slots = arrow.checked_add_u64(total_len, 1u64)?
+    let off_cap = arrow.checked_mul_u64(off_slots, off_width)?
+    let offsets_buf = std.bytes.Bytes.with_capacity(off_cap)
+    if is_large { offsets_buf.push_u64_le(0u64) } else { offsets_buf.push_u32_le(0u32) }
+
+    let child_slices: Vec<arrow.Array> = Vec.with_capacity(arrays.len())
+    let running = 0u64
+    for i in 0..arrays.len() {
+        let .List(l) = arrays[i] else { fail arrow.Error.TypeMismatch }
+        let n = l.len()
+        if n == 0 { continue }
+        let offs = l.offsets_bytes()
+        let base_slot = l.offset()
+        let start = concat_load_offset(offs, base_slot, is_large)
+        let end = concat_load_offset(offs, base_slot + n, is_large)
+        let span = end - start
+        let next_running = arrow.checked_add_u64(running, span)?
+        if next_running > max_off {
+            fail arrow.Error.IntegerOverflow
+        }
+        if span > 0 {
+            child_slices.push(l.values().slice(start, span)?)
+        }
+        for j in 1..(n + 1) {
+            let cur = concat_load_offset(offs, base_slot + j, is_large)
+            let next_off = running + (cur - start)
+            if is_large {
+                offsets_buf.push_u64_le(next_off)
+            } else {
+                offsets_buf.push_u32_le(next_off.to_u32())
+            }
+        }
+        running = next_running
+    }
+
+    let concat_vals = if child_slices.is_empty() {
+        arrow.Array.new_empty(item_field.data_type)?
+    } else {
+        concat(child_slices.view_of())?
+    }
+    let nulls = concat_nulls(arrays, total_len)
+    arrow.Array.List(arrow.ListArray.from_parts(
+        move item_field,
+        is_large,
+        arrow.Buffer.from_bytes(move offsets_buf),
+        move concat_vals,
+        move nulls,
+        0,
+        total_len,
+    )?)
+}
+
+priv fn concat_fixed_size_list(arrays: [arrow.Array]) -> arrow.Array fails { arrow.Error } {
+    let .FixedSizeList(first) = arrays[0] else { fail arrow.Error.TypeMismatch }
+    let item_field = first.item_field().to_owned()
+    let list_size = first.list_size()
+    let total_len = concat_total_len(arrays)?
+    let _ = arrow.checked_mul_u64(total_len, list_size)?
+
+    let child_slices: Vec<arrow.Array> = Vec.with_capacity(arrays.len())
+    for i in 0..arrays.len() {
+        let .FixedSizeList(l) = arrays[i] else { fail arrow.Error.TypeMismatch }
+        let child_len = l.len() * list_size
+        if child_len > 0 {
+            child_slices.push(l.values().slice(l.offset() * list_size, child_len)?)
+        }
+    }
+
+    let concat_vals = if child_slices.is_empty() {
+        arrow.Array.new_empty(item_field.data_type)?
+    } else {
+        concat(child_slices.view_of())?
+    }
+    let nulls = concat_nulls(arrays, total_len)
+    arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(
+        move item_field,
+        list_size.to_i32(),
+        move concat_vals,
+        move nulls,
+        0,
+        total_len,
+    )?)
+}
+
+priv fn concat_structs(arrays: [arrow.Array]) -> arrow.Array fails { arrow.Error } {
+    let .Struct(first) = arrays[0] else { fail arrow.Error.TypeMismatch }
+    let num_fields = first.num_fields()
+    let fields: Vec<arrow.Field> = Vec.with_capacity(num_fields)
+    for f in first.fields() {
+        fields.push(f.clone())
+    }
+    let total_len = concat_total_len(arrays)?
+    let nulls = concat_nulls(arrays, total_len)
+
+    let out_cols: Vec<arrow.Array> = Vec.with_capacity(num_fields)
+    for col_idx in 0..num_fields {
+        let col_arrays: Vec<arrow.Array> = Vec.with_capacity(arrays.len())
+        for i in 0..arrays.len() {
+            let .Struct(s) = arrays[i] else { fail arrow.Error.TypeMismatch }
+            col_arrays.push(s.column(col_idx).to_owned())
+        }
+        out_cols.push(concat(col_arrays.view_of())?)
+    }
+
+    arrow.Array.Struct(arrow.StructArray.from_parts(move fields, move out_cols, move nulls, total_len)?)
+}
+
+priv fn concat_dict_key_max(k: arrow.DictKeyType) -> u64 {
+    match k {
+        .Int8 => 127u64
+        .Int16 => 32_767u64
+        .Int32 => 2_147_483_647u64
+        .Int64 => 9_223_372_036_854_775_807u64
+        .UInt8 => 255u64
+        .UInt16 => 65_535u64
+        .UInt32 => 4_294_967_295u64
+        .UInt64 => std.u64.MAX - 1u64
+    }
+}
+
+priv fn concat_push_dict_key(mut buf: std.bytes.Bytes, k: arrow.DictKeyType, val: u64) {
+    match k {
+        .Int8 | .UInt8 => buf.push_byte(val.to_u8())
+        .Int16 | .UInt16 => buf.push_u16_le(val.to_u16())
+        .Int32 | .UInt32 => buf.push_u32_le(val.to_u32())
+        .Int64 | .UInt64 => buf.push_u64_le(val)
+    }
+}
+
+@overflow(wrap)
+priv fn concat_hash_bytes(data: [u8]) -> u64 {
+    let h = 14_695_981_039_346_656_037u64 ^ data.len()
+    let i = 0u64
+    while data.len() - i >= 8u64 {
+        let w = std.bytes.load_u64_le(data, i)
+        h = std.hash.mix64(h ^ w)
+        i += 8u64
+    }
+    while i < data.len() {
+        h = (h ^ data[i].to_u64()) * 1_099_511_628_211u64
+        i += 1u64
+    }
+    std.hash.mix64(h)
+}
+
+priv fn concat_encode_row_key(arr: arrow.Array, row: u64, mut out: std.bytes.Bytes) {
+    if !arr.is_valid(row) {
+        out.push_byte(0u8)
+        return
+    }
+    out.push_byte(1u8)
+    match arr {
+        .Null(_) => ()
+        .Boolean(b) => out.push_byte(if b.value(row) { 1u8 } else { 0u8 })
+        .Primitive(p) => {
+            let bw = p.byte_width()
+            let start = row * bw
+            out.push_bytes(p.raw_values()[start..start + bw])
+        }
+        .Binary(b) => {
+            let bs = b.bytes_at(row)
+            out.push_u64_le(bs.len())
+            out.push_bytes(bs)
+        }
+        .FixedSizeBinary(f) => out.push_bytes(f.bytes_at(row))
+        .List(l) => {
+            let (s, e) = l.value_range(row)
+            out.push_u64_le(e - s)
+            for k in s..e {
+                concat_encode_row_key(l.values(), k, mut out)
+            }
+        }
+        .FixedSizeList(fsl) => {
+            let ls = fsl.list_size()
+            let base = (fsl.offset() + row) * ls
+            for k in 0..ls {
+                concat_encode_row_key(fsl.values(), base + k, mut out)
+            }
+        }
+        .Struct(s) => {
+            for c in 0..s.num_fields() {
+                concat_encode_row_key(s.column(c), row, mut out)
+            }
+        }
+        .Dictionary(d) => concat_encode_row_key(d.values(), d.key_index(row), mut out)
+    }
+}
+
+priv fn concat_dictionaries(arrays: [arrow.Array]) -> arrow.Array fails { arrow.Error } {
+    let .Dictionary(first) = arrays[0] else { fail arrow.Error.TypeMismatch }
+    let key_type = first.key_type()
+    let ordered = first.is_ordered()
+    let max_key = concat_dict_key_max(key_type)
+    let key_bw = key_type.byte_width()
+    let total_len = concat_total_len(arrays)?
+    let total_key_bytes = arrow.checked_mul_u64(total_len, key_bw)?
+
+    let key_bytes = std.bytes.Bytes.with_capacity(total_key_bytes)
+    let key_nulls = arrow.NullBuilder.with_capacity(total_len)
+
+    // Chained hash table over canonical row-key encodings (collision-checked).
+    let head_map: Map<u64, u64> = Map.new()
+    let next_in_bucket: Vec<u64> = []
+    let stored_data = std.bytes.Bytes.new()
+    let stored_offs: Vec<u64> = [0u64]
+    let selected_pairs: Vec<(u64, u64)> = []
+    let scratch = std.bytes.Bytes.new()
+
+    let dict_values: Vec<arrow.Array> = Vec.with_capacity(arrays.len())
+    for dict_idx in 0..arrays.len() {
+        let .Dictionary(d) = arrays[dict_idx] else { fail arrow.Error.TypeMismatch }
+        dict_values.push(d.values().to_owned())
+
+        let vals_len = d.values().len()
+        let use_dense = vals_len <= 4096u64
+        let dense_map: Vec<u64> = if use_dense { Vec.with_capacity(vals_len) } else { [] }
+        if use_dense {
+            for _ in 0..vals_len {
+                dense_map.push(std.u64.MAX)
+            }
+        }
+        let sparse_map: Map<u64, u64> = Map.new()
+
+        for row in 0..d.len() {
+            if !d.is_valid(row) {
+                concat_push_dict_key(mut key_bytes, key_type, 0u64)
+                key_nulls.append_null()
+                continue
+            }
+            let val_idx = d.key_index(row)
+            let mapped = if use_dense {
+                dense_map[val_idx]
+            } else {
+                match sparse_map.lookup(val_idx) {
+                    .Some(v) => v
+                    .None => std.u64.MAX
+                }
+            }
+            if mapped == std.u64.MAX {
+                scratch.clear()
+                concat_encode_row_key(d.values(), val_idx, mut scratch)
+                let encoded = scratch.view_of()
+                let h = concat_hash_bytes(encoded)
+                let found = std.u64.MAX
+                if head_map.lookup(h) is .Some(head) {
+                    let cur = head
+                    while cur != std.u64.MAX {
+                        let s = stored_offs[cur]
+                        let e = stored_offs[cur + 1]
+                        if stored_data.view_range(s, e).eq(encoded) {
+                            found = cur
+                            break
+                        }
+                        cur = next_in_bucket[cur]
+                    }
+                }
+                if found != std.u64.MAX {
+                    mapped = found
+                } else {
+                    let new_key = selected_pairs.len()
+                    if new_key > max_key {
+                        fail arrow.Error.IntegerOverflow
+                    }
+                    let prev_head = match head_map.lookup(h) {
+                        .Some(prev) => prev
+                        .None => std.u64.MAX
+                    }
+                    stored_data.push_bytes(encoded)
+                    stored_offs.push(stored_data.len())
+                    next_in_bucket.push(prev_head)
+                    head_map.insert(h, new_key)
+                    selected_pairs.push((dict_idx, val_idx))
+                    mapped = new_key
+                }
+                if use_dense {
+                    dense_map[val_idx] = mapped
+                } else {
+                    sparse_map.insert(val_idx, mapped)
+                }
+            }
+            concat_push_dict_key(mut key_bytes, key_type, mapped)
+            key_nulls.append_valid()
+        }
+    }
+
+    let merged_values = interleave(dict_values.view_of(), selected_pairs.view_of())?
+    let keys_arr = arrow.PrimitiveArray.from_parts(
+        key_type.to_data_type(),
+        arrow.Buffer.from_bytes(move key_bytes),
+        key_nulls.finish(),
+        0,
+        total_len,
+    )?
+    arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(key_type, ordered, move keys_arr, move merged_values)?)
+}

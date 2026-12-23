@@ -1,0 +1,732 @@
+// SPDX-License-Identifier: Apache-2.0
+namespace bloodyarrow
+
+priv fn concat_test_make_fsb(width: i32, rows: [Option<Vec<u8>>]) -> arrow.Array fails { arrow.Error } {
+    let b = arrow.FixedSizeBinaryBuilder.with_capacity(width, rows.len())?
+    for i in 0..rows.len() {
+        match rows[i] {
+            .Some(bs) => b.append(bs.view_of())?
+            .None => b.append_null()
+        }
+    }
+    b.finish()
+}
+
+priv fn concat_test_make_list_i32(rows: [Option<Vec<Option<i32>>>], is_large: bool) -> arrow.Array fails { arrow.Error } {
+    let off_w = if is_large { 8u64 } else { 4u64 }
+    let offs = std.bytes.Bytes.with_capacity((rows.len() + 1) * off_w)
+    if is_large { offs.push_u64_le(0u64) } else { offs.push_u32_le(0u32) }
+    let vals = arrow.Int32Builder.new()
+    let nulls = arrow.NullBuilder.with_capacity(rows.len())
+    for i in 0..rows.len() {
+        match rows[i] {
+            .None => nulls.append_null()
+            .Some(items) => {
+                for j in 0..items.len() {
+                    vals.append_option(items[j])
+                }
+                nulls.append_valid()
+            }
+        }
+        if is_large {
+            offs.push_u64_le(vals.len())
+        } else {
+            offs.push_u32_le(vals.len().to_u32())
+        }
+    }
+    let item = arrow.Field.new("item", .Int32, true)
+    arrow.Array.List(arrow.ListArray.from_parts(
+        move item,
+        is_large,
+        arrow.Buffer.from_bytes(move offs),
+        vals.finish(),
+        nulls.finish(),
+        0,
+        rows.len(),
+    )?)
+}
+
+priv fn concat_test_make_dict_u8_fsb8(start: u64, count: u64) -> arrow.Array fails { arrow.Error } {
+    let vals_b = arrow.FixedSizeBinaryBuilder.with_capacity(8i32, count)?
+    let keys_b = arrow.UInt8Builder.with_capacity(count)
+    for i in 0..count {
+        let bs = std.bytes.Bytes.with_capacity(8u64)
+        bs.push_u64_le(start + i)
+        vals_b.append(bs.view_of())?
+        keys_b.append(i.to_u8())
+    }
+    let .Primitive(keys) = keys_b.finish() else { fail arrow.Error.TypeMismatch }
+    arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(.UInt8, false, move keys, vals_b.finish())?)
+}
+
+priv fn concat_test_make_dict_i8_fsb8(start: u64, count: u64) -> arrow.Array fails { arrow.Error } {
+    let vals_b = arrow.FixedSizeBinaryBuilder.with_capacity(8i32, count)?
+    let keys_b = arrow.Int8Builder.with_capacity(count)
+    for i in 0..count {
+        let bs = std.bytes.Bytes.with_capacity(8u64)
+        bs.push_u64_le(start + i)
+        vals_b.append(bs.view_of())?
+        keys_b.append(i.to_i8())
+    }
+    let .Primitive(keys) = keys_b.finish() else { fail arrow.Error.TypeMismatch }
+    arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(.Int8, false, move keys, vals_b.finish())?)
+}
+
+test "concat rejects empty input and incompatible data types" {
+    assert (try concat([])).err() == .Some(.InvalidBatch)
+    assert (try concat([arrow.Array.from_i32s([1]), arrow.Array.from_i64s([2])])).err() == .Some(.TypeMismatch)
+    assert (try concat([arrow.Array.from_strs(["a"])?, arrow.Array.from_bools([true])])).err() == .Some(.TypeMismatch)
+
+    let d1 = arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(.Decimal128 { precision: 10, scale: 2 }, arrow.Buffer.zeroed(16), arrow.NullBuffer.none(1), 0, 1)?)
+    let d2 = arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(.Decimal128 { precision: 10, scale: 3 }, arrow.Buffer.zeroed(16), arrow.NullBuffer.none(1), 0, 1)?)
+    assert (try concat([move d1, move d2])).err() == .Some(.TypeMismatch)
+
+    let ts1 = arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(.Timestamp { unit: .Microsecond, timezone: .Some("UTC") }, arrow.Buffer.zeroed(8), arrow.NullBuffer.none(1), 0, 1)?)
+    let ts2 = arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(.Timestamp { unit: .Microsecond, timezone: .None }, arrow.Buffer.zeroed(8), arrow.NullBuffer.none(1), 0, 1)?)
+    assert (try concat([move ts1, move ts2])).err() == .Some(.TypeMismatch)
+
+    let fsb1 = concat_test_make_fsb(2i32, [.Some([1u8, 2u8])])?
+    let fsb2 = concat_test_make_fsb(3i32, [.Some([1u8, 2u8, 3u8])])?
+    assert (try concat([move fsb1, move fsb2])).err() == .Some(.TypeMismatch)
+}
+
+test "concat handles single element and Null arrays including u64 overflow" {
+    let single = arrow.Array.from_i64_options([.Some(10), .None, .Some(30), .Some(40)]).into_slice(1, 2)?
+    let out = concat([move single])?
+    assert out.len() == 2 && out.null_count() == 1 && out.is_null(0) && out.is_valid(1)
+    let .Primitive(p) = out else { assert false; return }
+    assert p.offset() == 0 && p.i64_at(1) == 30
+
+    let n1 = arrow.Array.Null(arrow.NullArray.new(3))
+    let n2 = arrow.Array.Null(arrow.NullArray.new(0))
+    let n3 = arrow.Array.Null(arrow.NullArray.new(5))
+    let n_out = concat([move n1, move n2, move n3])?
+    assert n_out.data_type() == .Null && n_out.len() == 8 && n_out.null_count() == 8
+
+    let huge1 = arrow.Array.Null(arrow.NullArray.new(std.u64.MAX - 4u64))
+    let huge2 = arrow.Array.Null(arrow.NullArray.new(10u64))
+    assert (try concat([move huge1, move huge2])).err() == .Some(.IntegerOverflow)
+}
+
+test "concat Boolean arrays with unaligned bit offsets and nulls" {
+    let b1 = arrow.BooleanBuilder.new()
+    for i in 0..17 {
+        if i == 5 || i == 11 { b1.append_null() } else { b1.append(i % 2 == 0) }
+    }
+    let a1 = b1.finish().into_slice(3, 10)?
+
+    let b2 = arrow.BooleanBuilder.new()
+    for i in 0..13 {
+        b2.append(i % 3 == 0)
+    }
+    let a2 = b2.finish().into_slice(5, 6)?
+
+    let res = concat([move a1, move a2])?
+    let .Boolean(out) = res else { assert false; return }
+    assert out.len() == 16 && out.null_count() == 2
+    for i in 0..10 {
+        let orig = i + 3
+        if orig == 5 || orig == 11 {
+            assert !out.is_valid(i)
+        } else {
+            assert out.is_valid(i) && out.value(i) == (orig % 2 == 0)
+        }
+    }
+    for i in 0..6 {
+        let orig = i + 5
+        assert out.is_valid(10 + i) && out.value(10 + i) == (orig % 3 == 0)
+    }
+}
+
+test "concat Primitive arrays across widths 1, 2, 4, 8, and 16 with slices" {
+    // Width 1 (Int8)
+    let i8a = arrow.Int8Builder.with_capacity(4)
+    i8a.append(-128); i8a.append_null(); i8a.append(42); i8a.append(127)
+    let i8b = arrow.Int8Builder.with_capacity(3)
+    i8b.append(-1); i8b.append(0); i8b.append(7)
+    let r1 = concat([i8a.finish().into_slice(1, 3)?, i8b.finish().into_slice(1, 2)?])?
+    let .Primitive(p1) = r1 else { assert false; return }
+    assert p1.len() == 5 && p1.null_count() == 1 && !p1.is_valid(0)
+    assert p1.i8_at(1) == 42 && p1.i8_at(2) == 127 && p1.i8_at(3) == 0 && p1.i8_at(4) == 7
+
+    // Width 2 (UInt16)
+    let u16a = arrow.UInt16Builder.with_capacity(3)
+    u16a.append(100); u16a.append(65535); u16a.append_null()
+    let u16b = arrow.UInt16Builder.with_capacity(2)
+    u16b.append(5); u16b.append(999)
+    let r2 = concat([u16a.finish().into_slice(1, 2)?, u16b.finish()])?
+    let .Primitive(p2) = r2 else { assert false; return }
+    assert p2.len() == 4 && p2.u16_at(0) == 65535 && !p2.is_valid(1) && p2.u16_at(2) == 5 && p2.u16_at(3) == 999
+
+    // Width 4 (Float32)
+    let f32a = arrow.Float32Builder.with_capacity(3)
+    f32a.append(1.5f32); f32a.append_null(); f32a.append(-2.25f32)
+    let f32b = arrow.Float32Builder.with_capacity(2)
+    f32b.append(3.0f32); f32b.append(4.5f32)
+    let r4 = concat([f32a.finish(), f32b.finish().into_slice(1, 1)?])?
+    let .Primitive(p4) = r4 else { assert false; return }
+    assert p4.len() == 4 && p4.f32_at(0) == 1.5f32 && !p4.is_valid(1) && p4.f32_at(2) == -2.25f32 && p4.f32_at(3) == 4.5f32
+
+    // Width 8 (Timestamp with timezone)
+    let ts_dt = arrow.DataType.Timestamp { unit: .Nanosecond, timezone: .Some("UTC") }
+    let tsa_b = arrow.Int64Builder.with_capacity(3)
+    tsa_b.append(1000); tsa_b.append_null(); tsa_b.append(3000)
+    let tsb_b = arrow.Int64Builder.with_capacity(2)
+    tsb_b.append(4000); tsb_b.append(5000)
+    let r8 = concat([tsa_b.finish_as(ts_dt.clone())?, tsb_b.finish_as(ts_dt.clone())?])?
+    assert r8.data_type() == ts_dt
+    let .Primitive(p8) = r8 else { assert false; return }
+    assert p8.len() == 5 && p8.i64_at(0) == 1000 && !p8.is_valid(1) && p8.i64_at(4) == 5000
+
+    // Width 16 (Decimal128)
+    let dec_dt = arrow.DataType.Decimal128 { precision: 38, scale: 4 }
+    let d1_bytes = std.bytes.Bytes.with_capacity(48)
+    d1_bytes.push_u64_le(11u64); d1_bytes.push_u64_le(0u64)
+    d1_bytes.push_u64_le(22u64); d1_bytes.push_u64_le(0u64)
+    d1_bytes.push_u64_le(33u64); d1_bytes.push_u64_le((-1i64).to_u64())
+    let d1_nb = arrow.NullBuilder.with_capacity(3)
+    d1_nb.append_valid(); d1_nb.append_null(); d1_nb.append_valid()
+    let dec1 = arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(dec_dt.clone(), arrow.Buffer.from_bytes(move d1_bytes), d1_nb.finish(), 0, 3)?).into_slice(1, 2)?
+
+    let d2_bytes = std.bytes.Bytes.with_capacity(16)
+    d2_bytes.push_u64_le(44u64); d2_bytes.push_u64_le(2u64)
+    let dec2 = arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(dec_dt.clone(), arrow.Buffer.from_bytes(move d2_bytes), arrow.NullBuffer.none(1), 0, 1)?)
+    let r16 = concat([move dec1, move dec2])?
+    assert r16.data_type() == dec_dt
+    let .Primitive(p16) = r16 else { assert false; return }
+    assert p16.len() == 3 && !p16.is_valid(0)
+    assert p16.decimal128_at(1) == (33u64, -1i64)
+    assert p16.decimal128_at(2) == (44u64, 2i64)
+}
+
+test "concat Binary variants (Utf8, LargeUtf8, Binary, LargeBinary) with slices and nulls" {
+    let s1 = arrow.Array.from_str_options([.Some("skip"), .None, .Some("héllo"), .Some("🦀")])?.into_slice(1, 3)?
+    let s2 = arrow.Array.from_strs([])?
+    let s3 = arrow.Array.from_str_options([.Some("world"), .Some(""), .None])?.into_slice(0, 2)?
+    let sr = concat([move s1, move s2, move s3])?
+    let .Binary(sb) = sr else { assert false; return }
+    assert sb.len() == 5 && sb.null_count() == 1
+    assert sb.get_str(0)? == .None
+    assert sb.get_str(1)? == .Some("héllo")
+    assert sb.get_str(2)? == .Some("🦀")
+    assert sb.get_str(3)? == .Some("world")
+    assert sb.get_str(4)? == .Some("")
+
+    let ls1 = arrow.LargeStringBuilder.with_capacity(3, 16)
+    ls1.append("drop"); ls1.append_null(); ls1.append("large")
+    let ls2 = arrow.LargeStringBuilder.with_capacity(2, 16)
+    ls2.append("utf8"); ls2.append("tail")
+    let lsr = concat([ls1.finish().into_slice(1, 2)?, ls2.finish().into_slice(0, 1)?])?
+    assert lsr.data_type() == .LargeUtf8
+    let .Binary(lsb) = lsr else { assert false; return }
+    assert lsb.len() == 3 && lsb.get_str(0)? == .None && lsb.get_str(1)? == .Some("large") && lsb.get_str(2)? == .Some("utf8")
+
+    let bin1 = arrow.BinaryBuilder.with_capacity(2, 8)
+    bin1.append([0xffu8, 0x00u8])?; bin1.append_null()
+    let bin2 = arrow.BinaryBuilder.with_capacity(1, 4)
+    bin2.append([0xabu8, 0xcdu8, 0xefu8])?
+    let br = concat([bin1.finish(), bin2.finish()])?
+    assert br.data_type() == .Binary
+    let .Binary(bb) = br else { assert false; return }
+    assert bb.len() == 3 && bb.bytes_at(0).eq([0xffu8, 0x00u8]) && !bb.is_valid(1) && bb.bytes_at(2).eq([0xabu8, 0xcdu8, 0xefu8])
+
+    // LargeBinary
+    let lb_offs = std.bytes.Bytes.with_capacity(24)
+    lb_offs.push_u64_le(0u64); lb_offs.push_u64_le(2u64); lb_offs.push_u64_le(3u64)
+    let lb1 = arrow.Array.Binary(arrow.BinaryArray.from_parts(.LargeBinary, arrow.Buffer.from_bytes(move lb_offs), arrow.Buffer.from_slice([1u8, 2u8, 3u8]), arrow.NullBuffer.none(2), 0, 2)?).into_slice(1, 1)?
+    let lb2 = arrow.Array.new_empty(.LargeBinary)?
+    let lbr = concat([move lb1, move lb2])?
+    assert lbr.data_type() == .LargeBinary
+    let .Binary(lbb) = lbr else { assert false; return }
+    assert lbb.len() == 1 && lbb.bytes_at(0).eq([3u8])
+}
+
+test "concat FixedSizeBinary including width 0 and sliced inputs" {
+    let f1 = concat_test_make_fsb(4i32, [.Some([0u8, 0u8, 0u8, 0u8]), .Some([1u8, 2u8, 3u8, 4u8]), .None])?.into_slice(1, 2)?
+    let f2 = concat_test_make_fsb(4i32, [.Some([9u8, 8u8, 7u8, 6u8])])?
+    let res = concat([move f1, move f2])?
+    let .FixedSizeBinary(out) = res else { assert false; return }
+    assert out.len() == 3 && out.null_count() == 1
+    assert out.bytes_at(0).eq([1u8, 2u8, 3u8, 4u8]) && !out.is_valid(1) && out.bytes_at(2).eq([9u8, 8u8, 7u8, 6u8])
+
+    let z1 = concat_test_make_fsb(0i32, [.Some([]), .None])?
+    let z2 = concat_test_make_fsb(0i32, [.Some([])])?
+    let zres = concat([move z1, move z2])?
+    let .FixedSizeBinary(zout) = zres else { assert false; return }
+    assert zout.len() == 3 && zout.byte_width() == 0 && zout.is_valid(0) && !zout.is_valid(1) && zout.is_valid(2)
+}
+
+test "concat List and LargeList with slices, nulls, and offset overflow" {
+    let l1 = concat_test_make_list_i32([
+        .Some([.Some(99)]),
+        .Some([.Some(1), .None]),
+        .None,
+        .Some([]),
+    ], false)?.into_slice(1, 3)?
+    let l2 = concat_test_make_list_i32([
+        .Some([.Some(2), .Some(3), .Some(4)]),
+        .Some([.Some(5)]),
+    ], false)?.into_slice(0, 1)?
+    let res = concat([move l1, move l2])?
+    let .List(out) = res else { assert false; return }
+    assert out.len() == 4 && out.null_count() == 1
+    assert out.value_range(0) == (0u64, 2u64)
+    assert !out.is_valid(1)
+    assert out.value_range(2) == (2u64, 2u64)
+    assert out.value_range(3) == (2u64, 5u64)
+    let .Primitive(vals) = out.values() else { assert false; return }
+    assert vals.len() == 5 && vals.i32_at(0) == 1 && !vals.is_valid(1) && vals.i32_at(2) == 2 && vals.i32_at(4) == 4
+
+    // LargeList
+    let ll1 = concat_test_make_list_i32([.Some([.Some(7)]), .None], true)?
+    let ll2 = concat_test_make_list_i32([.Some([.Some(8), .Some(9)])], true)?
+    let lres = concat([move ll1, move ll2])?
+    let .List(lout) = lres else { assert false; return }
+    assert lout.is_large() && lout.len() == 3 && lout.value_range(2) == (1u64, 3u64)
+
+    // i32 List offset overflow using 0-byte NullArray children (fast, ~20KB RAM)
+    let chunk_n = 4_194_304u64
+    let overflow_lists: Vec<arrow.Array> = Vec.with_capacity(513)
+    for _ in 0..513 {
+        let offs = std.bytes.Bytes.with_capacity(8)
+        offs.push_u32_le(0u32)
+        offs.push_u32_le(chunk_n.to_u32())
+        let item = arrow.Field.new("item", .Null, true)
+        overflow_lists.push(arrow.Array.List(arrow.ListArray.from_parts(
+            move item,
+            false,
+            arrow.Buffer.from_bytes(move offs),
+            arrow.Array.Null(arrow.NullArray.new(chunk_n)),
+            arrow.NullBuffer.none(1),
+            0,
+            1,
+        )?))
+    }
+    assert (try concat(overflow_lists.view_of())).err() == .Some(.IntegerOverflow)
+
+    // i64 LargeList offset overflow using 0-byte NullArray children
+    let big_n = 9_223_372_036_854_775_800u64
+    let lo1 = std.bytes.Bytes.with_capacity(16)
+    lo1.push_u64_le(0u64); lo1.push_u64_le(big_n)
+    let lo2 = std.bytes.Bytes.with_capacity(16)
+    lo2.push_u64_le(0u64); lo2.push_u64_le(100u64)
+    let big_l1 = arrow.Array.List(arrow.ListArray.from_parts(
+        arrow.Field.new("item", .Null, true),
+        true,
+        arrow.Buffer.from_bytes(move lo1),
+        arrow.Array.Null(arrow.NullArray.new(big_n)),
+        arrow.NullBuffer.none(1),
+        0,
+        1,
+    )?)
+    let big_l2 = arrow.Array.List(arrow.ListArray.from_parts(
+        arrow.Field.new("item", .Null, true),
+        true,
+        arrow.Buffer.from_bytes(move lo2),
+        arrow.Array.Null(arrow.NullArray.new(100u64)),
+        arrow.NullBuffer.none(1),
+        0,
+        1,
+    )?)
+    assert (try concat([move big_l1, move big_l2])).err() == .Some(.IntegerOverflow)
+}
+
+test "concat FixedSizeList and Struct arrays including 0-field structs and slices" {
+    let item = arrow.Field.new("item", .Int32, true)
+    let v1 = arrow.Int32Builder.new()
+    v1.append(10); v1.append(20); v1.append(30); v1.append_null(); v1.append(50); v1.append(60)
+    let nb1 = arrow.NullBuilder.new()
+    nb1.append_valid(); nb1.append_valid(); nb1.append_null()
+    let fsl1 = arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(
+        item.clone(), 2i32, v1.finish(), nb1.finish(), 0, 3,
+    )?).into_slice(1, 2)?
+
+    let v2 = arrow.Array.from_i32s([70, 80])
+    let fsl2 = arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(
+        item.clone(), 2i32, move v2, arrow.NullBuffer.none(1), 0, 1,
+    )?)
+    let fres = concat([move fsl1, move fsl2])?
+    let .FixedSizeList(fout) = fres else { assert false; return }
+    assert fout.len() == 3 && fout.list_size() == 2 && fout.null_count() == 1
+    assert fout.is_valid(0) && !fout.is_valid(1) && fout.is_valid(2)
+    let .Primitive(fvals) = fout.values() else { assert false; return }
+    assert fvals.len() == 6 && fvals.i32_at(0) == 30 && !fvals.is_valid(1) && fvals.i32_at(4) == 70 && fvals.i32_at(5) == 80
+
+    // Struct with nulls and slice
+    let sfields: Vec<arrow.Field> = [arrow.Field.new("a", .Int32, true), arrow.Field.new("b", .Utf8, true)]
+    let sn1 = arrow.NullBuilder.new()
+    sn1.append_valid(); sn1.append_null(); sn1.append_valid()
+    let st1 = arrow.Array.Struct(arrow.StructArray.from_parts(
+        sfields.clone(),
+        [arrow.Array.from_i32s([1, 2, 3]), arrow.Array.from_strs(["x", "y", "z"])?],
+        sn1.finish(),
+        3,
+    )?).into_slice(1, 2)?
+    let st2 = arrow.Array.Struct(arrow.StructArray.from_parts(
+        sfields.clone(),
+        [arrow.Array.from_i32s([4]), arrow.Array.from_strs(["w"])?],
+        arrow.NullBuffer.none(1),
+        1,
+    )?)
+    let sres = concat([move st1, move st2])?
+    let .Struct(sout) = sres else { assert false; return }
+    assert sout.len() == 3 && sout.null_count() == 1 && !sout.is_valid(0) && sout.is_valid(1) && sout.is_valid(2)
+    let .Primitive(sa) = sout.column(0) else { assert false; return }
+    let .Binary(sb) = sout.column(1) else { assert false; return }
+    assert sa.i32_at(1) == 3 && sa.i32_at(2) == 4
+    assert sb.get_str(1)? == .Some("z") && sb.get_str(2)? == .Some("w")
+
+    // 0-field Struct with nulls
+    let znb = arrow.NullBuilder.new()
+    znb.append_valid(); znb.append_null()
+    let zs1 = arrow.Array.Struct(arrow.StructArray.from_parts([], [], znb.finish(), 2)?)
+    let zs2 = arrow.Array.Struct(arrow.StructArray.from_parts([], [], arrow.NullBuffer.none(3), 3)?)
+    let zsr = concat([move zs1, move zs2])?
+    let .Struct(zsout) = zsr else { assert false; return }
+    assert zsout.num_fields() == 0 && zsout.len() == 5 && zsout.null_count() == 1 && !zsout.is_valid(1)
+}
+
+test "concat Dictionary merging, value nulls, key nulls, exact key limits (#9366), and overflow" {
+    // UInt8 exact boundary: 128 + 128 = 256 distinct values succeeds
+    let u1 = concat_test_make_dict_u8_fsb8(0, 128)?
+    let u2 = concat_test_make_dict_u8_fsb8(128, 128)?
+    let ures = concat([move u1, move u2])?
+    let .Dictionary(ud) = ures else { assert false; return }
+    assert ud.len() == 256 && ud.values().len() == 256
+    let .FixedSizeBinary(uv) = ud.values() else { assert false; return }
+    for i in 0..256 {
+        assert std.bytes.load_u64_le(uv.bytes_at(ud.key_index(i)), 0) == i
+    }
+
+    // UInt8 overflow: 257 distinct values fails with IntegerOverflow
+    let u_a = concat_test_make_dict_u8_fsb8(0, 128)?
+    let u_b = concat_test_make_dict_u8_fsb8(128, 128)?
+    let u_c = concat_test_make_dict_u8_fsb8(256, 1)?
+    assert (try concat([move u_a, move u_b, move u_c])).err() == .Some(.IntegerOverflow)
+
+    // Int8 exact boundary: 64 + 64 = 128 distinct values succeeds; 129 overflows
+    let s1 = concat_test_make_dict_i8_fsb8(0, 64)?
+    let s2 = concat_test_make_dict_i8_fsb8(64, 64)?
+    let sres = concat([move s1, move s2])?
+    let .Dictionary(sd) = sres else { assert false; return }
+    assert sd.len() == 128 && sd.values().len() == 128
+
+    let s_a = concat_test_make_dict_i8_fsb8(0, 64)?
+    let s_b = concat_test_make_dict_i8_fsb8(64, 64)?
+    let s_c = concat_test_make_dict_i8_fsb8(128, 1)?
+    assert (try concat([move s_a, move s_b, move s_c])).err() == .Some(.IntegerOverflow)
+
+    // Overlapping values deduplicate so Int8 does not overflow even when raw dict sizes exceed 128
+    let dup1 = concat_test_make_dict_i8_fsb8(0, 100)?
+    let dup2 = concat_test_make_dict_i8_fsb8(0, 100)?
+    let dup_res = concat([move dup1, move dup2])?
+    let .Dictionary(dupd) = dup_res else { assert false; return }
+    assert dupd.len() == 200 && dupd.values().len() == 100
+
+    // Nulls in both keys and dictionary values
+    let k1b = arrow.Int32Builder.new()
+    k1b.append(0); k1b.append(2); k1b.append(1); k1b.append_null()
+    let .Primitive(k1) = k1b.finish() else { assert false; return }
+    let v1 = arrow.Array.from_str_options([.Some("foo"), .None, .Some("bar")])?
+    let dict1 = arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(.Int32, false, move k1, move v1)?)
+
+    let k2b = arrow.Int32Builder.new()
+    k2b.append(0); k2b.append(1); k2b.append_null()
+    let .Primitive(k2) = k2b.finish() else { assert false; return }
+    let v2 = arrow.Array.from_str_options([.None, .Some("foo"), .Some("unused")])?
+    let dict2 = arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(.Int32, false, move k2, move v2)?)
+
+    let d_out = concat([move dict1, move dict2])?
+    let .Dictionary(dm) = d_out else { assert false; return }
+    assert dm.len() == 7 && dm.null_count() == 2
+    // Distinct referenced values: "foo", "bar", None => 3 values (unused dropped, "foo" & None deduplicated)
+    assert dm.values().len() == 3
+    let .Binary(dv) = dm.values() else { assert false; return }
+    assert dm.is_valid(0) && dv.get_str(dm.key_index(0))? == .Some("foo")
+    assert dm.is_valid(1) && dv.get_str(dm.key_index(1))? == .Some("bar")
+    assert dm.is_valid(2) && dv.get_str(dm.key_index(2))? == .None
+    assert !dm.is_valid(3)
+    assert dm.is_valid(4) && dv.get_str(dm.key_index(4))? == .None
+    assert dm.is_valid(5) && dv.get_str(dm.key_index(5))? == .Some("foo")
+    assert !dm.is_valid(6)
+}
+
+test "concat_batches handles empty slices, 0-column row counts, and schema validation" {
+    let schema = arrow.Schema.new([
+        arrow.Field.new("a", .Int32, false),
+        arrow.Field.new("b", .Utf8, true),
+    ])
+    let empty_res = concat_batches(schema, [])?
+    assert empty_res.schema() == schema && empty_res.num_rows() == 0 && empty_res.num_columns() == 2
+
+    // 0-column batches preserve explicit summed row counts
+    let zero_schema = arrow.Schema.new([])
+    let zb1 = arrow.RecordBatch.with_row_count(zero_schema.clone(), [], 100)?
+    let zb2 = arrow.RecordBatch.with_row_count(zero_schema.clone(), [], 250)?
+    let zres = concat_batches(zero_schema, [move zb1, move zb2])?
+    assert zres.num_columns() == 0 && zres.num_rows() == 350
+    let zempty = concat_batches(zero_schema, [])?
+    assert zempty.num_columns() == 0 && zempty.num_rows() == 0
+
+    // Different field names with compatible types adopt target schema
+    let s1 = arrow.Schema.new([arrow.Field.new("x", .Int32, false)])
+    let s2 = arrow.Schema.new([arrow.Field.new("y", .Int32, false)])
+    let b1 = arrow.RecordBatch.new(move s1, [arrow.Array.from_i32s([1, 2])])?
+    let b2 = arrow.RecordBatch.new(move s2, [arrow.Array.from_i32s([3, 4])])?
+    let target = arrow.Schema.new([arrow.Field.new("z", .Int32, false)])
+    let cb = concat_batches(target, [move b1, move b2])?
+    assert cb.schema() == target && cb.num_rows() == 4
+    let .Primitive(cp) = cb.column(0) else { assert false; return }
+    assert cp.i32_at(0) == 1 && cp.i32_at(3) == 4
+
+    // Incompatible column count / type / nullability errors
+    let bad_cols = arrow.RecordBatch.new(arrow.Schema.new([]), [])?
+    assert (try concat_batches(target, [move bad_cols])).err() == .Some(.ColumnCountMismatch)
+    let bad_type = arrow.RecordBatch.new(arrow.Schema.new([arrow.Field.new("z", .Utf8, false)]), [arrow.Array.from_strs(["hi"])?])?
+    assert (try concat_batches(target, [move bad_type])).err() == .Some(.TypeMismatch)
+    let has_null = arrow.RecordBatch.new(
+        arrow.Schema.new([arrow.Field.new("z", .Int32, true)]),
+        [arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(.Int32, arrow.Buffer.zeroed(4), arrow.NullBuffer.new_null(1), 0, 1)?)],
+    )?
+    assert (try concat_batches(target, [move has_null])).err() == .Some(.NullabilityViolation)
+}
+
+test "concat nested Dictionary inside List and FixedSizeList including overflow" {
+    // FixedSizeList<Dictionary<UInt8, FixedSizeBinary(8)>> overflow check
+    let dict_dt = arrow.DataType.Dictionary {
+        key_type: .UInt8,
+        value_type: Box.new(.FixedSizeBinary { byte_width: 8i32 }),
+        ordered: false,
+    }
+    let item = arrow.Field.new("item", move dict_dt, false)
+    let da = concat_test_make_dict_u8_fsb8(0, 200)?
+    let db = concat_test_make_dict_u8_fsb8(200, 200)?
+    let la = arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(item.clone(), 1i32, move da, arrow.NullBuffer.none(200), 0, 200)?)
+    let lb = arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(item.clone(), 1i32, move db, arrow.NullBuffer.none(200), 0, 200)?)
+    assert (try concat([move la, move lb])).err() == .Some(.IntegerOverflow)
+
+    // Overlapping values inside FixedSizeList<Dictionary<UInt8, FixedSizeBinary(8)>> deduplicate and succeed
+    let dc = concat_test_make_dict_u8_fsb8(0, 200)?
+    let dd = concat_test_make_dict_u8_fsb8(50, 200)?
+    let lc = arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(item.clone(), 1i32, move dc, arrow.NullBuffer.none(200), 0, 200)?)
+    let ld = arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(item.clone(), 1i32, move dd, arrow.NullBuffer.none(200), 0, 200)?)
+    let ok = concat([move lc, move ld])?
+    let .FixedSizeList(fok) = ok else { assert false; return }
+    assert fok.len() == 400
+    let .Dictionary(dok) = fok.values() else { assert false; return }
+    assert dok.len() == 400 && dok.values().len() == 250
+}
+
+test "concat matches scalar reference for sliced List, FixedSizeList, and Struct arrays" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let num_arrays = 1 + (rng.next() % 5)
+    let list_arrays: Vec<arrow.Array> = []
+    let fsl_arrays: Vec<arrow.Array> = []
+    let struct_arrays: Vec<arrow.Array> = []
+    let exp_lists: Vec<Option<Vec<Option<i32>>>> = []
+    let exp_fsl_valid: Vec<bool> = []
+    let exp_fsl_vals: Vec<Option<i32>> = []
+    let exp_st_valid: Vec<bool> = []
+    let exp_st_a: Vec<Option<i32>> = []
+
+    for _ in 0..num_arrays {
+        let raw_len = rng.next() % 12
+        let lead = if raw_len == 0 { 0u64 } else { rng.next() % raw_len }
+        let slice_len = rng.next() % (raw_len - lead + 1)
+
+        let lrows: Vec<Option<Vec<Option<i32>>>> = []
+        let fsl_nb = arrow.NullBuilder.with_capacity(raw_len)
+        let fsl_vb = arrow.Int32Builder.with_capacity(raw_len * 2)
+        let st_nb = arrow.NullBuilder.with_capacity(raw_len)
+        let st_ab = arrow.Int32Builder.with_capacity(raw_len)
+
+        for r in 0..raw_len {
+            let in_slice = r >= lead && r < lead + slice_len
+            if rng.next() % 4 == 0 {
+                lrows.push(.None)
+                if in_slice { exp_lists.push(.None) }
+            } else {
+                let m = rng.next() % 4
+                let items: Vec<Option<i32>> = []
+                for _ in 0..m {
+                    if rng.next() % 4 == 0 { items.push(.None) } else { items.push(.Some(rng.range_i64(-1000, 1000).to_i32())) }
+                }
+                if in_slice { exp_lists.push(.Some(items.clone())) }
+                lrows.push(.Some(move items))
+            }
+
+            let fv = rng.next() % 4 != 0
+            if fv { fsl_nb.append_valid() } else { fsl_nb.append_null() }
+            if in_slice { exp_fsl_valid.push(fv) }
+            for _ in 0..2 {
+                if rng.next() % 4 == 0 {
+                    fsl_vb.append_null()
+                    if in_slice { exp_fsl_vals.push(.None) }
+                } else {
+                    let x = rng.range_i64(-1000, 1000).to_i32()
+                    fsl_vb.append(x)
+                    if in_slice { exp_fsl_vals.push(.Some(x)) }
+                }
+            }
+
+            let sv = rng.next() % 4 != 0
+            if sv { st_nb.append_valid() } else { st_nb.append_null() }
+            if in_slice { exp_st_valid.push(sv) }
+            if rng.next() % 4 == 0 {
+                st_ab.append_null()
+                if in_slice { exp_st_a.push(.None) }
+            } else {
+                let x = rng.range_i64(-1000, 1000).to_i32()
+                st_ab.append(x)
+                if in_slice { exp_st_a.push(.Some(x)) }
+            }
+        }
+        list_arrays.push(concat_test_make_list_i32(lrows.view_of(), false)?.into_slice(lead, slice_len)?)
+        fsl_arrays.push(arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(
+            arrow.Field.new("item", .Int32, true), 2i32, fsl_vb.finish(), fsl_nb.finish(), 0, raw_len,
+        )?).into_slice(lead, slice_len)?)
+        let sfs: Vec<arrow.Field> = [arrow.Field.new("a", .Int32, true)]
+        struct_arrays.push(arrow.Array.Struct(arrow.StructArray.from_parts(
+            move sfs, [st_ab.finish()], st_nb.finish(), raw_len,
+        )?).into_slice(lead, slice_len)?)
+    }
+
+    let cl = concat(list_arrays.view_of())?
+    let .List(ol) = cl else { assert false; return }
+    let .Primitive(olv) = ol.values() else { assert false; return }
+    assert ol.len() == exp_lists.len()
+    for i in 0..exp_lists.len() {
+        match exp_lists[i] {
+            .None => assert !ol.is_valid(i)
+            .Some(items) => {
+                assert ol.is_valid(i)
+                let (s, e) = ol.value_range(i)
+                assert e - s == items.len()
+                for k in 0..items.len() {
+                    match items[k] {
+                        .Some(v) => assert olv.is_valid(s + k) && olv.i32_at(s + k) == v
+                        .None => assert !olv.is_valid(s + k)
+                    }
+                }
+            }
+        }
+    }
+
+    let cf = concat(fsl_arrays.view_of())?
+    let .FixedSizeList(of) = cf else { assert false; return }
+    let .Primitive(ofv) = of.values() else { assert false; return }
+    assert of.len() == exp_fsl_valid.len()
+    for i in 0..exp_fsl_valid.len() {
+        assert of.is_valid(i) == exp_fsl_valid[i]
+        for k in 0..2 {
+            match exp_fsl_vals[i * 2 + k] {
+                .Some(v) => assert ofv.is_valid(i * 2 + k) && ofv.i32_at(i * 2 + k) == v
+                .None => assert !ofv.is_valid(i * 2 + k)
+            }
+        }
+    }
+
+    let cs = concat(struct_arrays.view_of())?
+    let .Struct(os) = cs else { assert false; return }
+    let .Primitive(osa) = os.column(0) else { assert false; return }
+    assert os.len() == exp_st_valid.len()
+    for i in 0..exp_st_valid.len() {
+        assert os.is_valid(i) == exp_st_valid[i]
+        match exp_st_a[i] {
+            .Some(v) => assert osa.is_valid(i) && osa.i32_at(i) == v
+            .None => assert !osa.is_valid(i)
+        }
+    }
+}
+
+test "concat matches scalar reference across sliced arrays with random nulls" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let num_arrays = 1 + (rng.next() % 6)
+    let prim_arrays: Vec<arrow.Array> = []
+    let bool_arrays: Vec<arrow.Array> = []
+    let str_arrays: Vec<arrow.Array> = []
+    let dict_arrays: Vec<arrow.Array> = []
+    let exp_i64: Vec<Option<i64>> = []
+    let exp_bool: Vec<Option<bool>> = []
+    let exp_str: Vec<Option<str>> = []
+    let vocab: [str; 6] = ["alpha", "beta", "gamma", "", "δelta", "🦀"]
+
+    for _ in 0..num_arrays {
+        let raw_len = rng.next() % 25
+        let lead = if raw_len == 0 { 0u64 } else { rng.next() % raw_len }
+        let slice_len = rng.next() % (raw_len - lead + 1)
+
+        let pb = arrow.Int64Builder.with_capacity(raw_len)
+        let bb = arrow.BooleanBuilder.with_capacity(raw_len)
+        let sb = arrow.StringBuilder.with_capacity(raw_len, raw_len * 6)
+        let dkb = arrow.Int16Builder.with_capacity(raw_len)
+
+        for i in 0..raw_len {
+            let v = rng.range_i64(-100000, 100000)
+            let p_null = rng.next() % 4 == 0
+            if p_null { pb.append_null() } else { pb.append(v) }
+
+            let b_choice = rng.next() % 3
+            if b_choice == 0 { bb.append_null() } else { bb.append(b_choice == 1) }
+
+            let s_idx = rng.next() % 8
+            if s_idx >= 6 {
+                sb.append_null()
+                dkb.append_null()
+            } else {
+                sb.append(vocab[s_idx])?
+                dkb.append(s_idx.to_i16())
+            }
+
+            if i >= lead && i < lead + slice_len {
+                exp_i64.push(if p_null { .None } else { .Some(v) })
+                exp_bool.push(if b_choice == 0 { .None } else { .Some(b_choice == 1) })
+                exp_str.push(if s_idx >= 6 { .None } else { .Some(vocab[s_idx].clone()) })
+            }
+        }
+        prim_arrays.push(pb.finish().into_slice(lead, slice_len)?)
+        bool_arrays.push(bb.finish().into_slice(lead, slice_len)?)
+        str_arrays.push(sb.finish().into_slice(lead, slice_len)?)
+        let .Primitive(dk) = dkb.finish() else { assert false; return }
+        let dvals = arrow.Array.from_strs(vocab)?
+        let dict_arr = arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(.Int16, false, move dk, move dvals)?)
+        dict_arrays.push(dict_arr.into_slice(lead, slice_len)?)
+    }
+
+    let cp = concat(prim_arrays.view_of())?
+    let cb = concat(bool_arrays.view_of())?
+    let cs = concat(str_arrays.view_of())?
+    let cd = concat(dict_arrays.view_of())?
+
+    let .Primitive(op) = cp else { assert false; return }
+    let .Boolean(ob) = cb else { assert false; return }
+    let .Binary(os) = cs else { assert false; return }
+    let .Dictionary(od) = cd else { assert false; return }
+    let .Binary(odv) = od.values() else { assert false; return }
+
+    assert op.len() == exp_i64.len()
+    assert ob.len() == exp_bool.len()
+    assert os.len() == exp_str.len()
+    assert od.len() == exp_str.len()
+
+    for i in 0..exp_i64.len() {
+        match exp_i64[i] {
+            .Some(v) => assert op.is_valid(i) && op.i64_at(i) == v
+            .None => assert !op.is_valid(i)
+        }
+        match exp_bool[i] {
+            .Some(v) => assert ob.is_valid(i) && ob.value(i) == v
+            .None => assert !ob.is_valid(i)
+        }
+        match exp_str[i] {
+            .Some(v) => {
+                assert os.is_valid(i) && os.get_str(i)? == .Some(v.clone())
+                assert od.is_valid(i) && odv.get_str(od.key_index(i))? == .Some(v.clone())
+            }
+            .None => {
+                assert !os.is_valid(i)
+                assert !od.is_valid(i)
+            }
+        }
+    }
+}

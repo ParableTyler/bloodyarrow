@@ -1,0 +1,663 @@
+// SPDX-License-Identifier: Apache-2.0
+// Adapted from Apache Arrow Rust 60.2.0, arrow-ord/src/cmp.rs.
+// Copyright 2016-2026 The Apache Software Foundation. See NOTICE.
+namespace bloodyarrow
+
+/// Scalar operand for array-vs-scalar comparison kernels.
+@derive(Eq, Show)
+pub enum ScalarValue {
+    Null
+    Boolean(bool)
+    Int8(i8)
+    Int16(i16)
+    Int32(i32)
+    Int64(i64)
+    UInt8(u8)
+    UInt16(u16)
+    UInt32(u32)
+    UInt64(u64)
+    Float32(f32)
+    Float64(f64)
+    Binary(Vec<u8>)
+    Utf8(str)
+}
+
+@derive(Copy, Eq)
+priv enum CmpOp {
+    Equal
+    NotEqual
+    Less
+    LessEqual
+    Greater
+    GreaterEqual
+    Distinct
+    NotDistinct
+}
+
+@inline(always)
+priv fn cmp_is_distinct(op: CmpOp) -> bool {
+    op is .Distinct | .NotDistinct
+}
+
+@inline(always)
+priv fn cmp_eval_ord(op: CmpOp, ord: std.Ordering) -> bool {
+    match op {
+        .Equal | .NotDistinct => ord is .Equal
+        .NotEqual | .Distinct => !(ord is .Equal)
+        .Less => ord is .Less
+        .LessEqual => !(ord is .Greater)
+        .Greater => ord is .Greater
+        .GreaterEqual => !(ord is .Less)
+    }
+}
+
+@inline(always)
+priv fn cmp_f32_key(v: f32) -> u32 {
+    let bits: u32 = v.to_bits()
+    if (bits & 0x8000_0000u32) != 0u32 {
+        bits ^ 0xFFFF_FFFFu32
+    } else {
+        bits ^ 0x8000_0000u32
+    }
+}
+
+@inline(always)
+priv fn cmp_f64_key(v: f64) -> u64 {
+    let bits: u64 = v.to_bits()
+    if (bits & 0x8000_0000_0000_0000u64) != 0u64 {
+        bits ^ 0xFFFF_FFFF_FFFF_FFFFu64
+    } else {
+        bits ^ 0x8000_0000_0000_0000u64
+    }
+}
+
+@inline(always)
+priv fn cmp_decimal128_ord(a: (u64, i64), b: (u64, i64)) -> std.Ordering {
+    let (a_lo, a_hi) = a
+    let (b_lo, b_hi) = b
+    if a_hi < b_hi { return .Less }
+    if a_hi > b_hi { return .Greater }
+    a_lo.cmp(b_lo)
+}
+
+priv fn cmp_bytes_str_ord(a: [u8], b: str) -> std.Ordering {
+    let alen: u64 = a.len()
+    let blen: u64 = b.len()
+    let n: u64 = if alen < blen { alen } else { blen }
+    for i in 0u64..n {
+        let ab: u8 = a[i]
+        let bb: u8 = b.byte(i)
+        if ab < bb { return .Less }
+        if ab > bb { return .Greater }
+    }
+    alen.cmp(blen)
+}
+
+/// True iff `a` is a leaf type supported by `cmp` kernels (after at most one Dictionary unwrap).
+priv fn cmp_supports_leaf(a: arrow.Array) -> bool {
+    match a {
+        .Null(_) | .Boolean(_) | .Primitive(_) | .Binary(_) | .FixedSizeBinary(_) => true
+        .List(_) | .FixedSizeList(_) | .Struct(_) | .Dictionary(_) => false
+    }
+}
+
+priv fn cmp_null_array_result(op: CmpOp, len: u64) -> arrow.BooleanArray fails { arrow.Error } {
+    if len == 0u64 {
+        return arrow.BooleanArray.from_parts(arrow.Buffer.empty(), arrow.NullBuffer.none(0u64), 0u64, 0u64)?
+    }
+    match op {
+        .Distinct => {
+            let nb: u64 = arrow.bit_ceil_bytes(len)
+            arrow.BooleanArray.from_parts(arrow.Buffer.zeroed(nb), arrow.NullBuffer.none(len), 0u64, len)?
+        }
+        .NotDistinct => {
+            let b = arrow.BitmapBuilder.with_capacity(len)
+            b.append_n(len, true)
+            arrow.BooleanArray.from_parts(b.finish_buffer(), arrow.NullBuffer.none(len), 0u64, len)?
+        }
+        _ => {
+            let nb: u64 = arrow.bit_ceil_bytes(len)
+            arrow.BooleanArray.from_parts(arrow.Buffer.zeroed(nb), arrow.NullBuffer.new_null(len), 0u64, len)?
+        }
+    }
+}
+
+priv fn cmp_finish_bool(
+    op: CmpOp,
+    move vals: arrow.BitmapBuilder,
+    move nulls: arrow.NullBuilder,
+    len: u64
+) -> arrow.BooleanArray fails { arrow.Error } {
+    let out_nulls: arrow.NullBuffer = if cmp_is_distinct(op) {
+        arrow.NullBuffer.none(len)
+    } else {
+        nulls.finish()
+    }
+    arrow.BooleanArray.from_parts(vals.finish_buffer(), move out_nulls, 0u64, len)?
+}
+
+@inline(always)
+priv fn cmp_emit_missing(
+    op: CmpOp,
+    l_valid: bool,
+    r_valid: bool,
+    mut vals: arrow.BitmapBuilder,
+    mut nulls: arrow.NullBuilder
+) {
+    match op {
+        .Distinct => vals.append(l_valid != r_valid)
+        .NotDistinct => vals.append(l_valid == r_valid)
+        _ => {
+            vals.append(false)
+            nulls.append_null()
+        }
+    }
+}
+
+@inline(always)
+priv fn cmp_emit_valid(
+    op: CmpOp,
+    res: bool,
+    mut vals: arrow.BitmapBuilder,
+    mut nulls: arrow.NullBuilder
+) {
+    vals.append(res)
+    if !cmp_is_distinct(op) {
+        nulls.append_valid()
+    }
+}
+
+/// Compare two valid slots in compatible leaf arrays (already verified same `DataType`).
+priv fn cmp_leaf_ord(l: arrow.Array, li: u64, r: arrow.Array, ri: u64) -> std.Ordering fails { arrow.Error } {
+    match (l, r) {
+        (.Boolean(la), .Boolean(rb)) => la.value(li).cmp(rb.value(ri))
+        (.Primitive(la), .Primitive(rb)) => {
+            match la.data_type() {
+                .Int8 => la.i8_at(li).cmp(rb.i8_at(ri))
+                .Int16 => la.i16_at(li).cmp(rb.i16_at(ri))
+                .Int32 | .Date32 | .Time32 { .. } => la.i32_at(li).cmp(rb.i32_at(ri))
+                .Int64 | .Date64 | .Time64 { .. } | .Timestamp { .. } | .Duration { .. } => la.i64_at(li).cmp(rb.i64_at(ri))
+                .UInt8 => la.u8_at(li).cmp(rb.u8_at(ri))
+                .UInt16 => la.u16_at(li).cmp(rb.u16_at(ri))
+                .UInt32 => la.u32_at(li).cmp(rb.u32_at(ri))
+                .UInt64 => la.u64_at(li).cmp(rb.u64_at(ri))
+                .Float32 => cmp_f32_key(la.f32_at(li)).cmp(cmp_f32_key(rb.f32_at(ri)))
+                .Float64 => cmp_f64_key(la.f64_at(li)).cmp(cmp_f64_key(rb.f64_at(ri)))
+                .Decimal128 { .. } => cmp_decimal128_ord(la.decimal128_at(li), rb.decimal128_at(ri))
+                _ => fail arrow.Error.TypeMismatch
+            }
+        }
+        (.Binary(la), .Binary(rb)) => std.slice.cmp(la.bytes_at(li), rb.bytes_at(ri))
+        (.FixedSizeBinary(la), .FixedSizeBinary(rb)) => std.slice.cmp(la.bytes_at(li), rb.bytes_at(ri))
+        _ => fail arrow.Error.TypeMismatch
+    }
+}
+
+priv fn cmp_resolve_row(a: arrow.Array, row: u64) -> (bool, u64) {
+    match a {
+        .Null(_) => (false, 0u64)
+        .Dictionary(d) => {
+            if !d.is_valid(row) { return (false, 0u64) }
+            let k: u64 = d.key_index(row)
+            if !d.values().is_valid(k) { return (false, 0u64) }
+            (true, k)
+        }
+        _ => (a.is_valid(row), row)
+    }
+}
+
+/// Fast path when neither `lhs` nor `rhs` is a `DictionaryArray`.
+priv fn cmp_arrays_direct(op: CmpOp, lhs: arrow.Array, rhs: arrow.Array) -> arrow.BooleanArray fails { arrow.Error } {
+    let n: u64 = lhs.len()
+    if n == 0u64 {
+        return arrow.BooleanArray.from_parts(arrow.Buffer.empty(), arrow.NullBuffer.none(0u64), 0u64, 0u64)?
+    }
+    let vals = arrow.BitmapBuilder.with_capacity(n)
+    let nulls = arrow.NullBuilder.with_capacity(n)
+    let has_nulls: bool = lhs.has_nulls() || rhs.has_nulls()
+
+    match (lhs, rhs) {
+        (.Null(_), .Null(_)) => return cmp_null_array_result(op, n)?
+        (.Boolean(la), .Boolean(rb)) => {
+            for i in 0u64..n {
+                if has_nulls {
+                    let lv: bool = la.is_valid(i)
+                    let rv: bool = rb.is_valid(i)
+                    if !lv || !rv {
+                        cmp_emit_missing(op, lv, rv, mut vals, mut nulls)
+                        continue
+                    }
+                }
+                cmp_emit_valid(op, cmp_eval_ord(op, la.value(i).cmp(rb.value(i))), mut vals, mut nulls)
+            }
+        }
+        (.Primitive(la), .Primitive(rb)) => {
+            match la.data_type() {
+                .Int8 => {
+                    for i in 0u64..n {
+                        if has_nulls {
+                            let lv: bool = la.is_valid(i)
+                            let rv: bool = rb.is_valid(i)
+                            if !lv || !rv { cmp_emit_missing(op, lv, rv, mut vals, mut nulls); continue }
+                        }
+                        cmp_emit_valid(op, cmp_eval_ord(op, la.i8_at(i).cmp(rb.i8_at(i))), mut vals, mut nulls)
+                    }
+                }
+                .Int16 => {
+                    for i in 0u64..n {
+                        if has_nulls {
+                            let lv: bool = la.is_valid(i)
+                            let rv: bool = rb.is_valid(i)
+                            if !lv || !rv { cmp_emit_missing(op, lv, rv, mut vals, mut nulls); continue }
+                        }
+                        cmp_emit_valid(op, cmp_eval_ord(op, la.i16_at(i).cmp(rb.i16_at(i))), mut vals, mut nulls)
+                    }
+                }
+                .Int32 | .Date32 | .Time32 { .. } => {
+                    for i in 0u64..n {
+                        if has_nulls {
+                            let lv: bool = la.is_valid(i)
+                            let rv: bool = rb.is_valid(i)
+                            if !lv || !rv { cmp_emit_missing(op, lv, rv, mut vals, mut nulls); continue }
+                        }
+                        cmp_emit_valid(op, cmp_eval_ord(op, la.i32_at(i).cmp(rb.i32_at(i))), mut vals, mut nulls)
+                    }
+                }
+                .Int64 | .Date64 | .Time64 { .. } | .Timestamp { .. } | .Duration { .. } => {
+                    for i in 0u64..n {
+                        if has_nulls {
+                            let lv: bool = la.is_valid(i)
+                            let rv: bool = rb.is_valid(i)
+                            if !lv || !rv { cmp_emit_missing(op, lv, rv, mut vals, mut nulls); continue }
+                        }
+                        cmp_emit_valid(op, cmp_eval_ord(op, la.i64_at(i).cmp(rb.i64_at(i))), mut vals, mut nulls)
+                    }
+                }
+                .UInt8 => {
+                    for i in 0u64..n {
+                        if has_nulls {
+                            let lv: bool = la.is_valid(i)
+                            let rv: bool = rb.is_valid(i)
+                            if !lv || !rv { cmp_emit_missing(op, lv, rv, mut vals, mut nulls); continue }
+                        }
+                        cmp_emit_valid(op, cmp_eval_ord(op, la.u8_at(i).cmp(rb.u8_at(i))), mut vals, mut nulls)
+                    }
+                }
+                .UInt16 => {
+                    for i in 0u64..n {
+                        if has_nulls {
+                            let lv: bool = la.is_valid(i)
+                            let rv: bool = rb.is_valid(i)
+                            if !lv || !rv { cmp_emit_missing(op, lv, rv, mut vals, mut nulls); continue }
+                        }
+                        cmp_emit_valid(op, cmp_eval_ord(op, la.u16_at(i).cmp(rb.u16_at(i))), mut vals, mut nulls)
+                    }
+                }
+                .UInt32 => {
+                    for i in 0u64..n {
+                        if has_nulls {
+                            let lv: bool = la.is_valid(i)
+                            let rv: bool = rb.is_valid(i)
+                            if !lv || !rv { cmp_emit_missing(op, lv, rv, mut vals, mut nulls); continue }
+                        }
+                        cmp_emit_valid(op, cmp_eval_ord(op, la.u32_at(i).cmp(rb.u32_at(i))), mut vals, mut nulls)
+                    }
+                }
+                .UInt64 => {
+                    for i in 0u64..n {
+                        if has_nulls {
+                            let lv: bool = la.is_valid(i)
+                            let rv: bool = rb.is_valid(i)
+                            if !lv || !rv { cmp_emit_missing(op, lv, rv, mut vals, mut nulls); continue }
+                        }
+                        cmp_emit_valid(op, cmp_eval_ord(op, la.u64_at(i).cmp(rb.u64_at(i))), mut vals, mut nulls)
+                    }
+                }
+                .Float32 => {
+                    for i in 0u64..n {
+                        if has_nulls {
+                            let lv: bool = la.is_valid(i)
+                            let rv: bool = rb.is_valid(i)
+                            if !lv || !rv { cmp_emit_missing(op, lv, rv, mut vals, mut nulls); continue }
+                        }
+                        let ord: std.Ordering = cmp_f32_key(la.f32_at(i)).cmp(cmp_f32_key(rb.f32_at(i)))
+                        cmp_emit_valid(op, cmp_eval_ord(op, ord), mut vals, mut nulls)
+                    }
+                }
+                .Float64 => {
+                    for i in 0u64..n {
+                        if has_nulls {
+                            let lv: bool = la.is_valid(i)
+                            let rv: bool = rb.is_valid(i)
+                            if !lv || !rv { cmp_emit_missing(op, lv, rv, mut vals, mut nulls); continue }
+                        }
+                        let ord: std.Ordering = cmp_f64_key(la.f64_at(i)).cmp(cmp_f64_key(rb.f64_at(i)))
+                        cmp_emit_valid(op, cmp_eval_ord(op, ord), mut vals, mut nulls)
+                    }
+                }
+                .Decimal128 { .. } => {
+                    for i in 0u64..n {
+                        if has_nulls {
+                            let lv: bool = la.is_valid(i)
+                            let rv: bool = rb.is_valid(i)
+                            if !lv || !rv { cmp_emit_missing(op, lv, rv, mut vals, mut nulls); continue }
+                        }
+                        let ord: std.Ordering = cmp_decimal128_ord(la.decimal128_at(i), rb.decimal128_at(i))
+                        cmp_emit_valid(op, cmp_eval_ord(op, ord), mut vals, mut nulls)
+                    }
+                }
+                _ => fail arrow.Error.TypeMismatch
+            }
+        }
+        (.Binary(la), .Binary(rb)) => {
+            for i in 0u64..n {
+                if has_nulls {
+                    let lv: bool = la.is_valid(i)
+                    let rv: bool = rb.is_valid(i)
+                    if !lv || !rv { cmp_emit_missing(op, lv, rv, mut vals, mut nulls); continue }
+                }
+                let ord: std.Ordering = std.slice.cmp(la.bytes_at(i), rb.bytes_at(i))
+                cmp_emit_valid(op, cmp_eval_ord(op, ord), mut vals, mut nulls)
+            }
+        }
+        (.FixedSizeBinary(la), .FixedSizeBinary(rb)) => {
+            for i in 0u64..n {
+                if has_nulls {
+                    let lv: bool = la.is_valid(i)
+                    let rv: bool = rb.is_valid(i)
+                    if !lv || !rv { cmp_emit_missing(op, lv, rv, mut vals, mut nulls); continue }
+                }
+                let ord: std.Ordering = std.slice.cmp(la.bytes_at(i), rb.bytes_at(i))
+                cmp_emit_valid(op, cmp_eval_ord(op, ord), mut vals, mut nulls)
+            }
+        }
+        _ => fail arrow.Error.UnsupportedType
+    }
+    cmp_finish_bool(op, move vals, move nulls, n)?
+}
+
+/// Dictionary-aware path when at least one side is a single-level `DictionaryArray`.
+priv fn cmp_arrays_dict(
+    op: CmpOp,
+    lhs: arrow.Array,
+    l_leaf: arrow.Array,
+    rhs: arrow.Array,
+    r_leaf: arrow.Array
+) -> arrow.BooleanArray fails { arrow.Error } {
+    let n: u64 = lhs.len()
+    if n == 0u64 {
+        return arrow.BooleanArray.from_parts(arrow.Buffer.empty(), arrow.NullBuffer.none(0u64), 0u64, 0u64)?
+    }
+    if l_leaf is .Null(_) {
+        return cmp_null_array_result(op, n)?
+    }
+    let vals = arrow.BitmapBuilder.with_capacity(n)
+    let nulls = arrow.NullBuilder.with_capacity(n)
+    for i in 0u64..n {
+        let (lv, li) = cmp_resolve_row(lhs, i)
+        let (rv, ri) = cmp_resolve_row(rhs, i)
+        if !lv || !rv {
+            cmp_emit_missing(op, lv, rv, mut vals, mut nulls)
+        } else {
+            let ord: std.Ordering = cmp_leaf_ord(l_leaf, li, r_leaf, ri)?
+            cmp_emit_valid(op, cmp_eval_ord(op, ord), mut vals, mut nulls)
+        }
+    }
+    cmp_finish_bool(op, move vals, move nulls, n)?
+}
+
+priv fn cmp_compare_arrays(op: CmpOp, lhs: arrow.Array, rhs: arrow.Array) -> arrow.BooleanArray fails { arrow.Error } {
+    if lhs.len() != rhs.len() {
+        fail arrow.Error.LengthMismatch
+    }
+    match (lhs, rhs) {
+        (.Dictionary(ld), .Dictionary(rd)) => {
+            let ll: view arrow.Array = ld.values()
+            let rl: view arrow.Array = rd.values()
+            if !cmp_supports_leaf(ll) || !cmp_supports_leaf(rl) {
+                fail arrow.Error.UnsupportedType
+            }
+            if ll.data_type() != rl.data_type() {
+                fail arrow.Error.TypeMismatch
+            }
+            cmp_arrays_dict(op, lhs, ll, rhs, rl)?
+        }
+        (.Dictionary(ld), _) => {
+            let ll: view arrow.Array = ld.values()
+            if !cmp_supports_leaf(ll) || !cmp_supports_leaf(rhs) {
+                fail arrow.Error.UnsupportedType
+            }
+            if ll.data_type() != rhs.data_type() {
+                fail arrow.Error.TypeMismatch
+            }
+            cmp_arrays_dict(op, lhs, ll, rhs, rhs)?
+        }
+        (_, .Dictionary(rd)) => {
+            let rl: view arrow.Array = rd.values()
+            if !cmp_supports_leaf(lhs) || !cmp_supports_leaf(rl) {
+                fail arrow.Error.UnsupportedType
+            }
+            if lhs.data_type() != rl.data_type() {
+                fail arrow.Error.TypeMismatch
+            }
+            cmp_arrays_dict(op, lhs, lhs, rhs, rl)?
+        }
+        _ => {
+            if !cmp_supports_leaf(lhs) || !cmp_supports_leaf(rhs) {
+                fail arrow.Error.UnsupportedType
+            }
+            if lhs.data_type() != rhs.data_type() {
+                fail arrow.Error.TypeMismatch
+            }
+            cmp_arrays_direct(op, lhs, rhs)?
+        }
+    }
+}
+
+priv fn cmp_check_scalar_type(leaf: arrow.Array, rhs: ScalarValue) fails { arrow.Error } {
+    if rhs is .Null { return }
+    match (leaf, rhs) {
+        (.Boolean(_), .Boolean(_)) => ()
+        (.Primitive(p), _) => {
+            match (p.data_type(), rhs) {
+                (.Int8, .Int8(_)) => ()
+                (.Int16, .Int16(_)) => ()
+                (.Int32, .Int32(_)) | (.Date32, .Int32(_)) | (.Time32 { .. }, .Int32(_)) => ()
+                (.Int64, .Int64(_))
+                    | (.Date64, .Int64(_))
+                    | (.Time64 { .. }, .Int64(_))
+                    | (.Timestamp { .. }, .Int64(_))
+                    | (.Duration { .. }, .Int64(_)) => ()
+                (.UInt8, .UInt8(_)) => ()
+                (.UInt16, .UInt16(_)) => ()
+                (.UInt32, .UInt32(_)) => ()
+                (.UInt64, .UInt64(_)) => ()
+                (.Float32, .Float32(_)) => ()
+                (.Float64, .Float64(_)) => ()
+                _ => fail arrow.Error.TypeMismatch
+            }
+        }
+        (.Binary(b), .Utf8(_)) => {
+            if !b.is_utf8() { fail arrow.Error.TypeMismatch }
+        }
+        (.Binary(b), .Binary(_)) => {
+            if b.is_utf8() { fail arrow.Error.TypeMismatch }
+        }
+        (.FixedSizeBinary(f), .Binary(rv)) => {
+            if rv.len() != f.byte_width() { fail arrow.Error.TypeMismatch }
+        }
+        _ => fail arrow.Error.TypeMismatch
+    }
+}
+
+priv fn cmp_leaf_scalar_ord(leaf: arrow.Array, idx: u64, rhs: ScalarValue) -> std.Ordering fails { arrow.Error } {
+    match (leaf, rhs) {
+        (.Boolean(b), .Boolean(rv)) => b.value(idx).cmp(rv)
+        (.Primitive(p), _) => {
+            match (p.data_type(), rhs) {
+                (.Int8, .Int8(rv)) => p.i8_at(idx).cmp(rv)
+                (.Int16, .Int16(rv)) => p.i16_at(idx).cmp(rv)
+                (.Int32, .Int32(rv)) | (.Date32, .Int32(rv)) | (.Time32 { .. }, .Int32(rv)) => p.i32_at(idx).cmp(rv)
+                (.Int64, .Int64(rv))
+                    | (.Date64, .Int64(rv))
+                    | (.Time64 { .. }, .Int64(rv))
+                    | (.Timestamp { .. }, .Int64(rv))
+                    | (.Duration { .. }, .Int64(rv)) => p.i64_at(idx).cmp(rv)
+                (.UInt8, .UInt8(rv)) => p.u8_at(idx).cmp(rv)
+                (.UInt16, .UInt16(rv)) => p.u16_at(idx).cmp(rv)
+                (.UInt32, .UInt32(rv)) => p.u32_at(idx).cmp(rv)
+                (.UInt64, .UInt64(rv)) => p.u64_at(idx).cmp(rv)
+                (.Float32, .Float32(rv)) => cmp_f32_key(p.f32_at(idx)).cmp(cmp_f32_key(rv))
+                (.Float64, .Float64(rv)) => cmp_f64_key(p.f64_at(idx)).cmp(cmp_f64_key(rv))
+                _ => fail arrow.Error.TypeMismatch
+            }
+        }
+        (.Binary(b), .Utf8(rv)) => cmp_bytes_str_ord(b.bytes_at(idx), rv)
+        (.Binary(b), .Binary(rv)) => std.slice.cmp(b.bytes_at(idx), rv.view_of())
+        (.FixedSizeBinary(f), .Binary(rv)) => std.slice.cmp(f.bytes_at(idx), rv.view_of())
+        _ => fail arrow.Error.TypeMismatch
+    }
+}
+
+priv fn cmp_scalar_with_leaf(
+    op: CmpOp,
+    lhs: arrow.Array,
+    leaf: arrow.Array,
+    rhs: ScalarValue
+) -> arrow.BooleanArray fails { arrow.Error } {
+    if !cmp_supports_leaf(leaf) {
+        fail arrow.Error.UnsupportedType
+    }
+    cmp_check_scalar_type(leaf, rhs)?
+    let n: u64 = lhs.len()
+    if n == 0u64 {
+        return arrow.BooleanArray.from_parts(arrow.Buffer.empty(), arrow.NullBuffer.none(0u64), 0u64, 0u64)?
+    }
+    if rhs is .Null {
+        if leaf is .Null(_) {
+            return cmp_null_array_result(op, n)?
+        }
+        match op {
+            .Distinct => {
+                let vals = arrow.BitmapBuilder.with_capacity(n)
+                for i in 0u64..n {
+                    let (lv, _) = cmp_resolve_row(lhs, i)
+                    vals.append(lv)
+                }
+                return arrow.BooleanArray.from_parts(vals.finish_buffer(), arrow.NullBuffer.none(n), 0u64, n)?
+            }
+            .NotDistinct => {
+                let vals = arrow.BitmapBuilder.with_capacity(n)
+                for i in 0u64..n {
+                    let (lv, _) = cmp_resolve_row(lhs, i)
+                    vals.append(!lv)
+                }
+                return arrow.BooleanArray.from_parts(vals.finish_buffer(), arrow.NullBuffer.none(n), 0u64, n)?
+            }
+            _ => {
+                let nb: u64 = arrow.bit_ceil_bytes(n)
+                return arrow.BooleanArray.from_parts(arrow.Buffer.zeroed(nb), arrow.NullBuffer.new_null(n), 0u64, n)?
+            }
+        }
+    }
+
+    let vals = arrow.BitmapBuilder.with_capacity(n)
+    let nulls = arrow.NullBuilder.with_capacity(n)
+    for i in 0u64..n {
+        let (lv, li) = cmp_resolve_row(lhs, i)
+        if !lv {
+            cmp_emit_missing(op, false, true, mut vals, mut nulls)
+        } else {
+            let ord: std.Ordering = cmp_leaf_scalar_ord(leaf, li, rhs)?
+            cmp_emit_valid(op, cmp_eval_ord(op, ord), mut vals, mut nulls)
+        }
+    }
+    cmp_finish_bool(op, move vals, move nulls, n)?
+}
+
+priv fn cmp_compare_scalar(op: CmpOp, lhs: arrow.Array, rhs: ScalarValue) -> arrow.BooleanArray fails { arrow.Error } {
+    match lhs {
+        .Dictionary(ld) => cmp_scalar_with_leaf(op, lhs, ld.values(), rhs)?
+        _ => cmp_scalar_with_leaf(op, lhs, lhs, rhs)?
+    }
+}
+
+/// Elementwise `lhs == rhs` (null propagates; floats use IEEE 754 `total_cmp`).
+pub fn eq(lhs: arrow.Array, rhs: arrow.Array) -> arrow.BooleanArray fails { arrow.Error } {
+    cmp_compare_arrays(.Equal, lhs, rhs)?
+}
+
+/// Elementwise `lhs != rhs` (null propagates; floats use IEEE 754 `total_cmp`).
+pub fn neq(lhs: arrow.Array, rhs: arrow.Array) -> arrow.BooleanArray fails { arrow.Error } {
+    cmp_compare_arrays(.NotEqual, lhs, rhs)?
+}
+
+/// Elementwise `lhs < rhs` (null propagates; floats use IEEE 754 `total_cmp`).
+pub fn lt(lhs: arrow.Array, rhs: arrow.Array) -> arrow.BooleanArray fails { arrow.Error } {
+    cmp_compare_arrays(.Less, lhs, rhs)?
+}
+
+/// Elementwise `lhs <= rhs` (null propagates; floats use IEEE 754 `total_cmp`).
+pub fn lt_eq(lhs: arrow.Array, rhs: arrow.Array) -> arrow.BooleanArray fails { arrow.Error } {
+    cmp_compare_arrays(.LessEqual, lhs, rhs)?
+}
+
+/// Elementwise `lhs > rhs` (null propagates; floats use IEEE 754 `total_cmp`).
+pub fn gt(lhs: arrow.Array, rhs: arrow.Array) -> arrow.BooleanArray fails { arrow.Error } {
+    cmp_compare_arrays(.Greater, lhs, rhs)?
+}
+
+/// Elementwise `lhs >= rhs` (null propagates; floats use IEEE 754 `total_cmp`).
+pub fn gt_eq(lhs: arrow.Array, rhs: arrow.Array) -> arrow.BooleanArray fails { arrow.Error } {
+    cmp_compare_arrays(.GreaterEqual, lhs, rhs)?
+}
+
+/// Elementwise `lhs IS DISTINCT FROM rhs` (never null; null vs null is false).
+pub fn distinct(lhs: arrow.Array, rhs: arrow.Array) -> arrow.BooleanArray fails { arrow.Error } {
+    cmp_compare_arrays(.Distinct, lhs, rhs)?
+}
+
+/// Elementwise `lhs IS NOT DISTINCT FROM rhs` (never null; null vs null is true).
+pub fn not_distinct(lhs: arrow.Array, rhs: arrow.Array) -> arrow.BooleanArray fails { arrow.Error } {
+    cmp_compare_arrays(.NotDistinct, lhs, rhs)?
+}
+
+/// Elementwise `lhs == rhs` against a scalar value.
+pub fn eq_scalar(lhs: arrow.Array, rhs: ScalarValue) -> arrow.BooleanArray fails { arrow.Error } {
+    cmp_compare_scalar(.Equal, lhs, rhs)?
+}
+
+/// Elementwise `lhs != rhs` against a scalar value.
+pub fn neq_scalar(lhs: arrow.Array, rhs: ScalarValue) -> arrow.BooleanArray fails { arrow.Error } {
+    cmp_compare_scalar(.NotEqual, lhs, rhs)?
+}
+
+/// Elementwise `lhs < rhs` against a scalar value.
+pub fn lt_scalar(lhs: arrow.Array, rhs: ScalarValue) -> arrow.BooleanArray fails { arrow.Error } {
+    cmp_compare_scalar(.Less, lhs, rhs)?
+}
+
+/// Elementwise `lhs <= rhs` against a scalar value.
+pub fn lt_eq_scalar(lhs: arrow.Array, rhs: ScalarValue) -> arrow.BooleanArray fails { arrow.Error } {
+    cmp_compare_scalar(.LessEqual, lhs, rhs)?
+}
+
+/// Elementwise `lhs > rhs` against a scalar value.
+pub fn gt_scalar(lhs: arrow.Array, rhs: ScalarValue) -> arrow.BooleanArray fails { arrow.Error } {
+    cmp_compare_scalar(.Greater, lhs, rhs)?
+}
+
+/// Elementwise `lhs >= rhs` against a scalar value.
+pub fn gt_eq_scalar(lhs: arrow.Array, rhs: ScalarValue) -> arrow.BooleanArray fails { arrow.Error } {
+    cmp_compare_scalar(.GreaterEqual, lhs, rhs)?
+}
+
+/// Elementwise `lhs IS DISTINCT FROM rhs` against a scalar value (never null).
+pub fn distinct_scalar(lhs: arrow.Array, rhs: ScalarValue) -> arrow.BooleanArray fails { arrow.Error } {
+    cmp_compare_scalar(.Distinct, lhs, rhs)?
+}
+
+/// Elementwise `lhs IS NOT DISTINCT FROM rhs` against a scalar value (never null).
+pub fn not_distinct_scalar(lhs: arrow.Array, rhs: ScalarValue) -> arrow.BooleanArray fails { arrow.Error } {
+    cmp_compare_scalar(.NotDistinct, lhs, rhs)?
+}

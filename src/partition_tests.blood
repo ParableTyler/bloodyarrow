@@ -1,0 +1,338 @@
+// SPDX-License-Identifier: Apache-2.0
+namespace bloodyarrow
+
+priv fn part_test_range(start: u64, end: u64) -> PartitionRange {
+    PartitionRange { start, end }
+}
+
+priv fn part_test_i64_masked(vals: [i64], valid: [bool]) -> arrow.Array fails { arrow.Error } {
+    assert vals.len() == valid.len()
+    let raw = std.bytes.Bytes.with_capacity(vals.len() * 8u64)
+    let nb = arrow.NullBuilder.with_capacity(vals.len())
+    for i in 0u64..vals.len() {
+        raw.push_u64_le(vals[i].to_u64())
+        if valid[i] { nb.append_valid() } else { nb.append_null() }
+    }
+    arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(
+        .Int64,
+        arrow.Buffer.from_bytes(move raw),
+        nb.finish(),
+        0u64,
+        vals.len(),
+    )?)
+}
+
+priv fn part_test_dict_i32(keys: [Option<i32>], move values: arrow.Array) -> arrow.Array fails { arrow.Error } {
+    let kb = arrow.Int32Builder.with_capacity(keys.len())
+    for i in 0u64..keys.len() { kb.append_option(keys[i]) }
+    let .Primitive(kp) = arrow.Int32Builder.finish(move kb) else { fail arrow.Error.TypeMismatch }
+    arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(.Int32, false, move kp, move values)?)
+}
+
+priv fn part_test_verify_invariants(cols: [arrow.Array], ranges: [PartitionRange]) fails { arrow.Error } {
+    let n: u64 = cols[0u64].len()
+    if n == 0u64 {
+        assert ranges.is_empty()
+        return
+    }
+    assert !ranges.is_empty()
+    assert ranges[0u64].start == 0u64
+    assert ranges[ranges.len() - 1u64].end == n
+    let opts = SortOptions { descending: false, nulls_first: true }
+    for r in 0u64..ranges.len() {
+        let rg = ranges[r]
+        assert rg.start < rg.end
+        if r > 0u64 {
+            assert ranges[r - 1u64].end == rg.start
+            // Boundary row (rg.start - 1) vs rg.start must differ in at least one column.
+            let any_diff: bool = false
+            for c in 0u64..cols.len() {
+                if !(compare_array_values(cols[c], rg.start - 1u64, cols[c], rg.start, opts)? is .Equal) {
+                    any_diff = true
+                    break
+                }
+            }
+            assert any_diff
+        }
+        // Every adjacent pair inside [rg.start, rg.end) must be equal in ALL columns.
+        for row in rg.start..(rg.end - 1u64) {
+            for c in 0u64..cols.len() {
+                assert compare_array_values(cols[c], row, cols[c], row + 1u64, opts)? is .Equal
+            }
+        }
+    }
+}
+
+test "partition handles empty, unaligned, small, all-equal, and all-null inputs" {
+    assert (try partition([])).err() == .Some(.ColumnCountMismatch)
+    let unaligned: Vec<arrow.Array> = [
+        arrow.Array.from_i64_options([.None, .Some(-1)]),
+        arrow.Array.from_strs(["foo"])?,
+    ]
+    assert (try partition(unaligned.view_of())).err() == .Some(.LengthMismatch)
+
+    let empty_cols: Vec<arrow.Array> = [
+        arrow.Array.from_i32s([]),
+        arrow.Array.from_i32s([]),
+    ]
+    assert partition(empty_cols.view_of())? == []
+
+    let single_row: Vec<arrow.Array> = [
+        arrow.Array.from_i32s([1]),
+        arrow.Array.from_i32s([1]),
+    ]
+    assert partition(single_row.view_of())? == [part_test_range(0u64, 1u64)]
+
+    // Single column [1, 2, 2, 2, 2, 2, 2, 2, 9]
+    let single_col: Vec<arrow.Array> = [arrow.Array.from_i64s([1, 2, 2, 2, 2, 2, 2, 2, 9])]
+    assert partition(single_col.view_of())? == [part_test_range(0u64, 1u64), part_test_range(1u64, 8u64), part_test_range(8u64, 9u64)]
+
+    // All equal (200 rows)
+    let eq_b = arrow.Int64Builder.with_capacity(200u64)
+    for _ in 0u64..200u64 { eq_b.append(1i64) }
+    let eq_cols: Vec<arrow.Array> = [arrow.Int64Builder.finish(move eq_b)]
+    assert partition(eq_cols.view_of())? == [part_test_range(0u64, 200u64)]
+
+    // All nulls (NullArray + all-null Int8)
+    let i8_null_b = arrow.Int8Builder.with_capacity(200u64)
+    for _ in 0u64..200u64 { i8_null_b.append_null() }
+    let null_cols: Vec<arrow.Array> = [
+        arrow.Array.Null(arrow.NullArray.new(200u64)),
+        arrow.Int8Builder.finish(move i8_null_b),
+    ]
+    assert partition(null_cols.view_of())? == [part_test_range(0u64, 200u64)]
+}
+
+test "partition matches Arrow Rust multi-column and masked-null test cases" {
+    // Docstring example: x=[1,1,1,1,2,3], y=[1,2,2,2,1,1] -> [0..1, 1..4, 4..5, 5..6]
+    let doc_cols: Vec<arrow.Array> = [
+        arrow.Array.from_i64s([1, 1, 1, 1, 2, 3]),
+        arrow.Array.from_i64s([1, 2, 2, 2, 1, 1]),
+    ]
+    assert partition(doc_cols.view_of())? == [
+        part_test_range(0u64, 1u64),
+        part_test_range(1u64, 4u64),
+        part_test_range(4u64, 5u64),
+        part_test_range(5u64, 6u64),
+    ]
+
+    // Non-unique multi-column with nulls
+    let c_multi: Vec<arrow.Array> = [
+        arrow.Array.from_i64_options([.None, .Some(-1), .Some(-1), .Some(1)]),
+        arrow.Array.from_str_options([.Some("foo"), .Some("bar"), .Some("bar"), .Some("bar")])?,
+    ]
+    assert partition(c_multi.view_of())? == [
+        part_test_range(0u64, 1u64),
+        part_test_range(1u64, 3u64),
+        part_test_range(3u64, 4u64),
+    ]
+
+    // Masked nulls: differing garbage payloads in null slots must NOT create false boundaries!
+    let c_masked: Vec<arrow.Array> = [
+        arrow.Array.from_i64s([1, 1, 1, 1, 1, 1, 1, 1, 1]),
+        part_test_i64_masked(
+            [1, 1, 2, 2, 2, 3, 99, 3, 3],
+            [false, true, true, true, true, false, false, true, false],
+        )?,
+        part_test_i64_masked(
+            [1, 1, 2, 2, 2, 2, 2, 3, 7],
+            [true, true, true, true, false, true, true, true, false],
+        )?,
+    ]
+    assert partition(c_masked.view_of())? == [
+        part_test_range(0u64, 1u64),
+        part_test_range(1u64, 2u64),
+        part_test_range(2u64, 4u64),
+        part_test_range(4u64, 5u64),
+        part_test_range(5u64, 7u64),
+        part_test_range(7u64, 8u64),
+        part_test_range(8u64, 9u64),
+    ]
+}
+
+test "partition handles floats total_cmp, Dictionary, nested Dictionary, Struct, and zero-copy slices" {
+    // Float64: -0.0 vs +0.0 split; -NaN vs +NaN split; consecutive +NaNs merge
+    let neg_zero = std.f64.from_bits(0x8000_0000_0000_0000u64)
+    let neg_nan = std.f64.from_bits(0xFFF8_0000_0000_0000u64)
+    let pos_nan = std.f64.from_bits(0x7FF8_0000_0000_0000u64)
+    let f_cols: Vec<arrow.Array> = [
+        arrow.Array.from_f64s([neg_nan, neg_nan, neg_zero, 0.0, pos_nan, pos_nan]),
+    ]
+    assert partition(f_cols.view_of())? == [
+        part_test_range(0u64, 2u64),
+        part_test_range(2u64, 3u64),
+        part_test_range(3u64, 4u64),
+        part_test_range(4u64, 6u64),
+    ]
+
+    // Dictionary with both null keys and null values -> consecutive logical nulls merge!
+    let dv = arrow.Array.from_str_options([.Some("x"), .None, .Some("y")])?
+    let dict = part_test_dict_i32([.Some(0i32), .Some(0i32), .None, .Some(1i32), .Some(2i32)], move dv)?
+    let d_cols: Vec<arrow.Array> = [move dict]
+    assert partition(d_cols.view_of())? == [
+        part_test_range(0u64, 2u64),
+        part_test_range(2u64, 4u64),
+        part_test_range(4u64, 5u64),
+    ]
+
+    // Nested Dictionary: outer keys [0, 0, 1, 2, 2] -> inner ["x", "y", "x"] -> ["x", "x", "y", "x", "x"]
+    let inner_dict = part_test_dict_i32([.Some(0i32), .Some(1i32), .Some(0i32)], arrow.Array.from_strs(["x", "y"])?)?
+    let outer_dict = part_test_dict_i32([.Some(0i32), .Some(0i32), .Some(1i32), .Some(2i32), .Some(2i32)], move inner_dict)?
+    let nd_cols: Vec<arrow.Array> = [move outer_dict]
+    assert partition(nd_cols.view_of())? == [
+        part_test_range(0u64, 2u64),
+        part_test_range(2u64, 3u64),
+        part_test_range(3u64, 5u64),
+    ]
+
+    // StructArray (matches Arrow Rust test_partition_nested)
+    let st = arrow.Array.Struct(arrow.StructArray.from_parts(
+        [arrow.Field.new("f1", .Int64, true)],
+        [arrow.Array.from_i64_options([.None, .None, .Some(1), .Some(2), .Some(2), .Some(2), .Some(3), .Some(4)])],
+        arrow.NullBuffer.none(8u64),
+        8u64,
+    )?)
+    let nested_cols: Vec<arrow.Array> = [
+        move st,
+        arrow.Array.from_i64s([1, 1, 1, 2, 3, 3, 3, 4]),
+    ]
+    assert partition(nested_cols.view_of())? == [
+        part_test_range(0u64, 2u64),
+        part_test_range(2u64, 3u64),
+        part_test_range(3u64, 4u64),
+        part_test_range(4u64, 6u64),
+        part_test_range(6u64, 7u64),
+        part_test_range(7u64, 8u64),
+    ]
+
+    // Zero-copy sliced columns at different non-zero offsets & bit offsets
+    let s1 = arrow.Array.from_i64_options([.Some(9), .Some(9), .Some(1), .Some(1), .None, .None, .Some(2)]).into_slice(2u64, 5u64)?
+    let s2 = arrow.Array.from_str_options([.Some("z"), .Some("a"), .Some("a"), .Some("b"), .Some("b"), .Some("b")])?.into_slice(1u64, 5u64)?
+    let sliced_cols: Vec<arrow.Array> = [move s1, move s2]
+    assert partition(sliced_cols.view_of())? == [
+        part_test_range(0u64, 2u64),
+        part_test_range(2u64, 4u64),
+        part_test_range(4u64, 5u64),
+    ]
+}
+
+test "partition satisfies contiguity, intra-equality, and boundary-inequality across random sliced tables" (seed: u64) {
+    let n: u64 = 1u64 + (std.hash.mix64(seed) % 90u64)
+    let off0: u64 = 1u64 + (std.hash.mix64(seed ^ 3u64) % 7u64)
+    let off1: u64 = 1u64 + (std.hash.mix64(seed ^ 5u64) % 7u64)
+    let off2: u64 = 1u64 + (std.hash.mix64(seed ^ 7u64) % 7u64)
+
+    let b0 = arrow.Int64Builder.with_capacity(n + off0 + 2u64)
+    let b1 = arrow.BooleanBuilder.with_capacity(n + off1 + 2u64)
+    let b2 = arrow.StringBuilder.with_capacity(n + off2 + 2u64, (n + off2 + 2u64) * 3u64)
+    let strs: Vec<str> = ["a", "a", "b", ""]
+
+    // Build run-heavy columns so partitions have varied lengths (1 to ~10)
+    let v0: i64 = 0i64
+    let v0_null: bool = false
+    for i in 0u64..(n + off0 + 2u64) {
+        let h: u64 = std.hash.mix64(seed ^ (i * 11u64 + 1u64))
+        if h % 4u64 == 0u64 {
+            v0_null = (h & 8u64) == 0u64
+            v0 = (h % 5u64).to_i64()
+        }
+        if v0_null { b0.append_null() } else { b0.append(v0) }
+    }
+
+    let v1: bool = false
+    let v1_null: bool = false
+    for i in 0u64..(n + off1 + 2u64) {
+        let h: u64 = std.hash.mix64(seed ^ (i * 13u64 + 2u64))
+        if h % 3u64 == 0u64 {
+            v1_null = h % 7u64 == 0u64
+            v1 = (h & 1u64) != 0u64
+        }
+        if v1_null { b1.append_null() } else { b1.append(v1) }
+    }
+
+    let v2: u64 = 0u64
+    let v2_null: bool = false
+    for i in 0u64..(n + off2 + 2u64) {
+        let h: u64 = std.hash.mix64(seed ^ (i * 17u64 + 3u64))
+        if h % 3u64 == 0u64 {
+            v2_null = h % 6u64 == 0u64
+            v2 = h % strs.len()
+        }
+        if v2_null { b2.append_null() } else { b2.append(strs[v2])? }
+    }
+
+    let cols: Vec<arrow.Array> = [
+        arrow.Int64Builder.finish(move b0).into_slice(off0, n)?,
+        arrow.BooleanBuilder.finish(move b1).into_slice(off1, n)?,
+        arrow.StringBuilder.finish(move b2).into_slice(off2, n)?,
+    ]
+    let ranges = partition(cols.view_of())?
+    part_test_verify_invariants(cols.view_of(), ranges.view_of())?
+
+    // Also verify single-column slice invariance against compact slice
+    let compact0: Vec<arrow.Array> = [cols[0u64].slice(0u64, n)?]
+    assert partition(compact0.view_of())? == partition(cols.view_of()[0u64..1u64])?
+}
+
+test "partition handles Decimal128, Float32, FixedSizeBinary, and ListArray" {
+    // Decimal128 differing only in low word or only in high word
+    let raw = std.bytes.Bytes.new()
+    raw.push_u64_le(1u64); raw.push_u64_le(0u64) // (1, 0)
+    raw.push_u64_le(1u64); raw.push_u64_le(0u64) // (1, 0)
+    raw.push_u64_le(2u64); raw.push_u64_le(0u64) // (2, 0)
+    raw.push_u64_le(2u64); raw.push_u64_le(1u64) // (2, 1)
+    let dec = arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(
+        .Decimal128 { precision: 38u8, scale: 2i8 },
+        arrow.Buffer.from_bytes(move raw),
+        arrow.NullBuffer.none(4u64),
+        0u64,
+        4u64,
+    )?)
+    assert partition([move dec])? == [
+        part_test_range(0u64, 2u64),
+        part_test_range(2u64, 3u64),
+        part_test_range(3u64, 4u64),
+    ]
+
+    // FixedSizeBinary with nulls
+    let fb = arrow.FixedSizeBinaryBuilder.with_capacity(2i32, 5u64)?
+    fb.append([1u8, 2u8])?
+    fb.append([1u8, 2u8])?
+    fb.append_null()
+    fb.append_null()
+    fb.append([1u8, 3u8])?
+    assert partition([arrow.FixedSizeBinaryBuilder.finish(move fb)])? == [
+        part_test_range(0u64, 2u64),
+        part_test_range(2u64, 4u64),
+        part_test_range(4u64, 5u64),
+    ]
+
+    // ListArray: [[1, 2], [1, 2], [1, None], None, None]
+    let off = std.bytes.Bytes.new()
+    off.push_u32_le(0u32)
+    off.push_u32_le(2u32)
+    off.push_u32_le(4u32)
+    off.push_u32_le(6u32)
+    off.push_u32_le(6u32)
+    off.push_u32_le(6u32)
+    let lnb = arrow.NullBuilder.with_capacity(5u64)
+    lnb.append_valid()
+    lnb.append_valid()
+    lnb.append_valid()
+    lnb.append_null()
+    lnb.append_null()
+    let la = arrow.Array.List(arrow.ListArray.from_parts(
+        arrow.Field.new("item", .Int64, true),
+        false,
+        arrow.Buffer.from_bytes(move off),
+        arrow.Array.from_i64_options([.Some(1), .Some(2), .Some(1), .Some(2), .Some(1), .None]),
+        lnb.finish(),
+        0u64,
+        5u64,
+    )?)
+    assert partition([move la])? == [
+        part_test_range(0u64, 2u64),
+        part_test_range(2u64, 3u64),
+        part_test_range(3u64, 5u64),
+    ]
+}

@@ -1,0 +1,1152 @@
+// Adapted from Apache Arrow Rust 60.2.0:
+// - arrow-arith/src/numeric.rs (Apache-2.0)
+// - arrow-select/src/nullif.rs (Apache-2.0)
+// - arrow-select/src/zip.rs (Apache-2.0)
+// Copyright 2016-2026 The Apache Software Foundation. See NOTICE.
+namespace bloodyarrow
+
+// ---------------------------------------------------------------------------
+// Internal bit helpers (all prefixed `arith_`, `nullif_`, or `zip_`)
+// ---------------------------------------------------------------------------
+
+@inline(always)
+@overflow(wrap)
+priv fn arith_load_bit_word(bytes: [u8], bit_off: u64, word_idx: u64) -> u64 {
+    let abs_bit: u64 = bit_off + (word_idx << 6u64)
+    let byte_idx: u64 = abs_bit >> 3u64
+    let shift: u64 = abs_bit & 7u64
+    if shift == 0u64 {
+        return std.bytes.load_u64_le(bytes, byte_idx)
+    }
+    let lo: u64 = std.bytes.load_u64_le(bytes, byte_idx)
+    let hi: u64 = bytes[byte_idx + 8u64].to_u64()
+    (lo >> shift) | (hi << (64u64 - shift))
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn arith_load_bit_tail(bytes: [u8], bit_off: u64, rem_bits: u64) -> u64 {
+    let start_byte: u64 = bit_off >> 3u64
+    let shift: u64 = bit_off & 7u64
+    let need_bytes: u64 = (shift + rem_bits + 7u64) >> 3u64
+    let first_cnt: u64 = if need_bytes > 8u64 { 8u64 } else { need_bytes }
+    let lo: u64 = 0u64
+    for j in 0u64..first_cnt {
+        lo = lo | (bytes[start_byte + j].to_u64() << (j << 3u64))
+    }
+    let word: u64 = if shift == 0u64 {
+        lo
+    } else if need_bytes == 9u64 {
+        let hi: u64 = bytes[start_byte + 8u64].to_u64()
+        (lo >> shift) | (hi << (64u64 - shift))
+    } else {
+        lo >> shift
+    }
+    word & ((1u64 << rem_bits) - 1u64)
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn arith_store_bit_tail(mut dst: [u8], byte_off: u64, word: u64, rem_bits: u64) {
+    let masked: u64 = word & ((1u64 << rem_bits) - 1u64)
+    let tail_bytes: u64 = arrow.bit_ceil_bytes(rem_bits)
+    for j in 0u64..tail_bytes {
+        dst[byte_off + j] = (masked >> (j << 3u64)).to_u8()
+    }
+}
+
+/// Bitwise AND of two `NullView`s into a compact 0-offset `NullBuffer`.
+@overflow(wrap)
+priv fn arith_nulls_union(ln: arrow.NullView, rn: arrow.NullView, len: u64) -> arrow.NullBuffer fails { arrow.Error } {
+    let l_has: bool = ln.has_bitmap() && ln.null_count() > 0u64
+    let r_has: bool = rn.has_bitmap() && rn.null_count() > 0u64
+    if !l_has && !r_has {
+        return arrow.NullBuffer.none(len)
+    }
+    if !l_has {
+        return rn.to_owned()
+    }
+    if !r_has {
+        return ln.to_owned()
+    }
+    let nb: u64 = arrow.bit_ceil_bytes(len)
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(nb)
+    let dst: [u8] = out.slice_mut(0u64, nb)
+    let lb: [u8] = ln.raw_bytes()
+    let lo: u64 = ln.bit_offset()
+    let rb: [u8] = rn.raw_bytes()
+    let ro: u64 = rn.bit_offset()
+    let full_words: u64 = len >> 6u64
+    let rem_bits: u64 = len & 63u64
+    let valid_count: u64 = 0u64
+    for w in 0u64..full_words {
+        let v: u64 = arith_load_bit_word(lb, lo, w) & arith_load_bit_word(rb, ro, w)
+        valid_count += v.popcount()
+        std.bytes.store_u64_le_slice(mut dst, w << 3u64, v)
+    }
+    if rem_bits > 0u64 {
+        let tail_bit: u64 = full_words << 6u64
+        let mask: u64 = (1u64 << rem_bits) - 1u64
+        let v: u64 = (arith_load_bit_tail(lb, lo + tail_bit, rem_bits) & arith_load_bit_tail(rb, ro + tail_bit, rem_bits)) & mask
+        valid_count += v.popcount()
+        arith_store_bit_tail(mut dst, full_words << 3u64, v, rem_bits)
+    }
+    let nc: u64 = len - valid_count
+    arrow.NullBuffer.from_parts(arrow.Buffer.from_bytes(move out), 0u64, len, nc)?
+}
+
+// ---------------------------------------------------------------------------
+// Element-wise numeric arithmetic (Int8..64, UInt8..64, Float32, Float64)
+// ---------------------------------------------------------------------------
+
+@derive(Copy)
+priv enum arith_Op {
+    Add
+    AddWrapping
+    Sub
+    SubWrapping
+    Mul
+    MulWrapping
+    Div
+    Rem
+}
+
+@inline(always)
+priv fn arith_i8_eval(op: arith_Op, a: i8, b: i8) -> i8 fails { arrow.Error } {
+    match op {
+        .Add => try { a.checked_add(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .AddWrapping => a.wrapping_add(b)
+        .Sub => try { a.checked_sub(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .SubWrapping => a.wrapping_sub(b)
+        .Mul => try { a.checked_mul(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .MulWrapping => a.wrapping_mul(b)
+        .Div => try { a.checked_div(b)? } catch { std.DivByZero => fail arrow.Error.IntegerOverflow, std.Overflow => fail arrow.Error.IntegerOverflow }
+        .Rem => {
+            if b == 0i8 { fail arrow.Error.IntegerOverflow }
+            if b == -1i8 { 0i8 } else { a % b }
+        }
+    }
+}
+
+@inline(always)
+priv fn arith_i16_eval(op: arith_Op, a: i16, b: i16) -> i16 fails { arrow.Error } {
+    match op {
+        .Add => try { a.checked_add(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .AddWrapping => a.wrapping_add(b)
+        .Sub => try { a.checked_sub(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .SubWrapping => a.wrapping_sub(b)
+        .Mul => try { a.checked_mul(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .MulWrapping => a.wrapping_mul(b)
+        .Div => try { a.checked_div(b)? } catch { std.DivByZero => fail arrow.Error.IntegerOverflow, std.Overflow => fail arrow.Error.IntegerOverflow }
+        .Rem => {
+            if b == 0i16 { fail arrow.Error.IntegerOverflow }
+            if b == -1i16 { 0i16 } else { a % b }
+        }
+    }
+}
+
+@inline(always)
+priv fn arith_i32_eval(op: arith_Op, a: i32, b: i32) -> i32 fails { arrow.Error } {
+    match op {
+        .Add => try { a.checked_add(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .AddWrapping => a.wrapping_add(b)
+        .Sub => try { a.checked_sub(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .SubWrapping => a.wrapping_sub(b)
+        .Mul => try { a.checked_mul(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .MulWrapping => a.wrapping_mul(b)
+        .Div => try { a.checked_div(b)? } catch { std.DivByZero => fail arrow.Error.IntegerOverflow, std.Overflow => fail arrow.Error.IntegerOverflow }
+        .Rem => {
+            if b == 0i32 { fail arrow.Error.IntegerOverflow }
+            if b == -1i32 { 0i32 } else { a % b }
+        }
+    }
+}
+
+@inline(always)
+priv fn arith_i64_eval(op: arith_Op, a: i64, b: i64) -> i64 fails { arrow.Error } {
+    match op {
+        .Add => try { a.checked_add(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .AddWrapping => a.wrapping_add(b)
+        .Sub => try { a.checked_sub(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .SubWrapping => a.wrapping_sub(b)
+        .Mul => try { a.checked_mul(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .MulWrapping => a.wrapping_mul(b)
+        .Div => try { a.checked_div(b)? } catch { std.DivByZero => fail arrow.Error.IntegerOverflow, std.Overflow => fail arrow.Error.IntegerOverflow }
+        .Rem => {
+            if b == 0i64 { fail arrow.Error.IntegerOverflow }
+            if b == -1i64 { 0i64 } else { a % b }
+        }
+    }
+}
+
+@inline(always)
+priv fn arith_u8_eval(op: arith_Op, a: u8, b: u8) -> u8 fails { arrow.Error } {
+    match op {
+        .Add => try { a.checked_add(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .AddWrapping => a.wrapping_add(b)
+        .Sub => try { a.checked_sub(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .SubWrapping => a.wrapping_sub(b)
+        .Mul => try { a.checked_mul(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .MulWrapping => a.wrapping_mul(b)
+        .Div => try { a.checked_div(b)? } catch { std.DivByZero => fail arrow.Error.IntegerOverflow }
+        .Rem => try { a.checked_rem(b)? } catch { std.DivByZero => fail arrow.Error.IntegerOverflow }
+    }
+}
+
+@inline(always)
+priv fn arith_u16_eval(op: arith_Op, a: u16, b: u16) -> u16 fails { arrow.Error } {
+    match op {
+        .Add => try { a.checked_add(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .AddWrapping => a.wrapping_add(b)
+        .Sub => try { a.checked_sub(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .SubWrapping => a.wrapping_sub(b)
+        .Mul => try { a.checked_mul(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .MulWrapping => a.wrapping_mul(b)
+        .Div => try { a.checked_div(b)? } catch { std.DivByZero => fail arrow.Error.IntegerOverflow }
+        .Rem => try { a.checked_rem(b)? } catch { std.DivByZero => fail arrow.Error.IntegerOverflow }
+    }
+}
+
+@inline(always)
+priv fn arith_u32_eval(op: arith_Op, a: u32, b: u32) -> u32 fails { arrow.Error } {
+    match op {
+        .Add => try { a.checked_add(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .AddWrapping => a.wrapping_add(b)
+        .Sub => try { a.checked_sub(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .SubWrapping => a.wrapping_sub(b)
+        .Mul => try { a.checked_mul(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .MulWrapping => a.wrapping_mul(b)
+        .Div => try { a.checked_div(b)? } catch { std.DivByZero => fail arrow.Error.IntegerOverflow }
+        .Rem => try { a.checked_rem(b)? } catch { std.DivByZero => fail arrow.Error.IntegerOverflow }
+    }
+}
+
+@inline(always)
+priv fn arith_u64_eval(op: arith_Op, a: u64, b: u64) -> u64 fails { arrow.Error } {
+    match op {
+        .Add => try { a.checked_add(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .AddWrapping => a.wrapping_add(b)
+        .Sub => try { a.checked_sub(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .SubWrapping => a.wrapping_sub(b)
+        .Mul => try { a.checked_mul(b)? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+        .MulWrapping => a.wrapping_mul(b)
+        .Div => try { a.checked_div(b)? } catch { std.DivByZero => fail arrow.Error.IntegerOverflow }
+        .Rem => try { a.checked_rem(b)? } catch { std.DivByZero => fail arrow.Error.IntegerOverflow }
+    }
+}
+
+@inline(always)
+priv fn arith_f32_eval(op: arith_Op, a: f32, b: f32) -> f32 {
+    match op {
+        .Add | .AddWrapping => a + b
+        .Sub | .SubWrapping => a - b
+        .Mul | .MulWrapping => a * b
+        .Div => a / b
+        .Rem => a % b
+    }
+}
+
+@inline(always)
+priv fn arith_f64_eval(op: arith_Op, a: f64, b: f64) -> f64 {
+    match op {
+        .Add | .AddWrapping => a + b
+        .Sub | .SubWrapping => a - b
+        .Mul | .MulWrapping => a * b
+        .Div => a / b
+        .Rem => a % b
+    }
+}
+
+priv fn arith_is_fallible_int_op(op: arith_Op) -> bool {
+    op is .Add | .Sub | .Mul | .Div | .Rem
+}
+
+@overflow(wrap)
+priv fn arith_bin_i8(lr: [u8], rr: [u8], nulls: arrow.NullBuffer, len: u64, op: arith_Op) -> arrow.Buffer fails { arrow.Error } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(len)
+    let dst: [u8] = out.slice_mut(0u64, len)
+    if !arith_is_fallible_int_op(op) || nulls.null_count() == 0u64 {
+        for i in 0u64..len {
+            dst[i] = arith_i8_eval(op, lr[i].to_i8(), rr[i].to_i8())?.to_u8()
+        }
+    } else {
+        for i in 0u64..len {
+            if nulls.is_valid(i) {
+                dst[i] = arith_i8_eval(op, lr[i].to_i8(), rr[i].to_i8())?.to_u8()
+            }
+        }
+    }
+    arrow.Buffer.from_bytes(move out)
+}
+
+@overflow(wrap)
+priv fn arith_bin_i16(lr: [u8], rr: [u8], nulls: arrow.NullBuffer, len: u64, op: arith_Op) -> arrow.Buffer fails { arrow.Error } {
+    let bytes_len: u64 = len << 1u64
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(bytes_len)
+    let dst: [u8] = out.slice_mut(0u64, bytes_len)
+    if !arith_is_fallible_int_op(op) || nulls.null_count() == 0u64 {
+        for i in 0u64..len {
+            let off: u64 = i << 1u64
+            let v: i16 = arith_i16_eval(op, std.bytes.load_i16_le(lr, off), std.bytes.load_i16_le(rr, off))?
+            std.bytes.store_u16_le_slice(mut dst, off, v.to_u16())
+        }
+    } else {
+        for i in 0u64..len {
+            if nulls.is_valid(i) {
+                let off: u64 = i << 1u64
+                let v: i16 = arith_i16_eval(op, std.bytes.load_i16_le(lr, off), std.bytes.load_i16_le(rr, off))?
+                std.bytes.store_u16_le_slice(mut dst, off, v.to_u16())
+            }
+        }
+    }
+    arrow.Buffer.from_bytes(move out)
+}
+
+@overflow(wrap)
+priv fn arith_bin_i32(lr: [u8], rr: [u8], nulls: arrow.NullBuffer, len: u64, op: arith_Op) -> arrow.Buffer fails { arrow.Error } {
+    let bytes_len: u64 = len << 2u64
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(bytes_len)
+    let dst: [u8] = out.slice_mut(0u64, bytes_len)
+    if !arith_is_fallible_int_op(op) || nulls.null_count() == 0u64 {
+        for i in 0u64..len {
+            let off: u64 = i << 2u64
+            let v: i32 = arith_i32_eval(op, std.bytes.load_i32_le(lr, off), std.bytes.load_i32_le(rr, off))?
+            std.bytes.store_u32_le_slice(mut dst, off, v.to_u32())
+        }
+    } else {
+        for i in 0u64..len {
+            if nulls.is_valid(i) {
+                let off: u64 = i << 2u64
+                let v: i32 = arith_i32_eval(op, std.bytes.load_i32_le(lr, off), std.bytes.load_i32_le(rr, off))?
+                std.bytes.store_u32_le_slice(mut dst, off, v.to_u32())
+            }
+        }
+    }
+    arrow.Buffer.from_bytes(move out)
+}
+
+@overflow(wrap)
+priv fn arith_bin_i64(lr: [u8], rr: [u8], nulls: arrow.NullBuffer, len: u64, op: arith_Op) -> arrow.Buffer fails { arrow.Error } {
+    let bytes_len: u64 = len << 3u64
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(bytes_len)
+    let dst: [u8] = out.slice_mut(0u64, bytes_len)
+    if !arith_is_fallible_int_op(op) || nulls.null_count() == 0u64 {
+        for i in 0u64..len {
+            let off: u64 = i << 3u64
+            let v: i64 = arith_i64_eval(op, std.bytes.load_i64_le(lr, off), std.bytes.load_i64_le(rr, off))?
+            std.bytes.store_u64_le_slice(mut dst, off, v.to_u64())
+        }
+    } else {
+        for i in 0u64..len {
+            if nulls.is_valid(i) {
+                let off: u64 = i << 3u64
+                let v: i64 = arith_i64_eval(op, std.bytes.load_i64_le(lr, off), std.bytes.load_i64_le(rr, off))?
+                std.bytes.store_u64_le_slice(mut dst, off, v.to_u64())
+            }
+        }
+    }
+    arrow.Buffer.from_bytes(move out)
+}
+
+@overflow(wrap)
+priv fn arith_bin_u8(lr: [u8], rr: [u8], nulls: arrow.NullBuffer, len: u64, op: arith_Op) -> arrow.Buffer fails { arrow.Error } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(len)
+    let dst: [u8] = out.slice_mut(0u64, len)
+    if !arith_is_fallible_int_op(op) || nulls.null_count() == 0u64 {
+        for i in 0u64..len {
+            dst[i] = arith_u8_eval(op, lr[i], rr[i])?
+        }
+    } else {
+        for i in 0u64..len {
+            if nulls.is_valid(i) {
+                dst[i] = arith_u8_eval(op, lr[i], rr[i])?
+            }
+        }
+    }
+    arrow.Buffer.from_bytes(move out)
+}
+
+@overflow(wrap)
+priv fn arith_bin_u16(lr: [u8], rr: [u8], nulls: arrow.NullBuffer, len: u64, op: arith_Op) -> arrow.Buffer fails { arrow.Error } {
+    let bytes_len: u64 = len << 1u64
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(bytes_len)
+    let dst: [u8] = out.slice_mut(0u64, bytes_len)
+    if !arith_is_fallible_int_op(op) || nulls.null_count() == 0u64 {
+        for i in 0u64..len {
+            let off: u64 = i << 1u64
+            let v: u16 = arith_u16_eval(op, std.bytes.load_u16_le(lr, off), std.bytes.load_u16_le(rr, off))?
+            std.bytes.store_u16_le_slice(mut dst, off, v)
+        }
+    } else {
+        for i in 0u64..len {
+            if nulls.is_valid(i) {
+                let off: u64 = i << 1u64
+                let v: u16 = arith_u16_eval(op, std.bytes.load_u16_le(lr, off), std.bytes.load_u16_le(rr, off))?
+                std.bytes.store_u16_le_slice(mut dst, off, v)
+            }
+        }
+    }
+    arrow.Buffer.from_bytes(move out)
+}
+
+@overflow(wrap)
+priv fn arith_bin_u32(lr: [u8], rr: [u8], nulls: arrow.NullBuffer, len: u64, op: arith_Op) -> arrow.Buffer fails { arrow.Error } {
+    let bytes_len: u64 = len << 2u64
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(bytes_len)
+    let dst: [u8] = out.slice_mut(0u64, bytes_len)
+    if !arith_is_fallible_int_op(op) || nulls.null_count() == 0u64 {
+        for i in 0u64..len {
+            let off: u64 = i << 2u64
+            let v: u32 = arith_u32_eval(op, std.bytes.load_u32_le(lr, off), std.bytes.load_u32_le(rr, off))?
+            std.bytes.store_u32_le_slice(mut dst, off, v)
+        }
+    } else {
+        for i in 0u64..len {
+            if nulls.is_valid(i) {
+                let off: u64 = i << 2u64
+                let v: u32 = arith_u32_eval(op, std.bytes.load_u32_le(lr, off), std.bytes.load_u32_le(rr, off))?
+                std.bytes.store_u32_le_slice(mut dst, off, v)
+            }
+        }
+    }
+    arrow.Buffer.from_bytes(move out)
+}
+
+@overflow(wrap)
+priv fn arith_bin_u64(lr: [u8], rr: [u8], nulls: arrow.NullBuffer, len: u64, op: arith_Op) -> arrow.Buffer fails { arrow.Error } {
+    let bytes_len: u64 = len << 3u64
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(bytes_len)
+    let dst: [u8] = out.slice_mut(0u64, bytes_len)
+    if !arith_is_fallible_int_op(op) || nulls.null_count() == 0u64 {
+        for i in 0u64..len {
+            let off: u64 = i << 3u64
+            let v: u64 = arith_u64_eval(op, std.bytes.load_u64_le(lr, off), std.bytes.load_u64_le(rr, off))?
+            std.bytes.store_u64_le_slice(mut dst, off, v)
+        }
+    } else {
+        for i in 0u64..len {
+            if nulls.is_valid(i) {
+                let off: u64 = i << 3u64
+                let v: u64 = arith_u64_eval(op, std.bytes.load_u64_le(lr, off), std.bytes.load_u64_le(rr, off))?
+                std.bytes.store_u64_le_slice(mut dst, off, v)
+            }
+        }
+    }
+    arrow.Buffer.from_bytes(move out)
+}
+
+@overflow(wrap)
+priv fn arith_bin_f32(lr: [u8], rr: [u8], len: u64, op: arith_Op) -> arrow.Buffer {
+    let bytes_len: u64 = len << 2u64
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(bytes_len)
+    let dst: [u8] = out.slice_mut(0u64, bytes_len)
+    for i in 0u64..len {
+        let off: u64 = i << 2u64
+        let a: f32 = std.f32.from_bits(std.bytes.load_u32_le(lr, off))
+        let b: f32 = std.f32.from_bits(std.bytes.load_u32_le(rr, off))
+        std.bytes.store_u32_le_slice(mut dst, off, arith_f32_eval(op, a, b).to_bits())
+    }
+    arrow.Buffer.from_bytes(move out)
+}
+
+@overflow(wrap)
+priv fn arith_bin_f64(lr: [u8], rr: [u8], len: u64, op: arith_Op) -> arrow.Buffer {
+    let bytes_len: u64 = len << 3u64
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(bytes_len)
+    let dst: [u8] = out.slice_mut(0u64, bytes_len)
+    for i in 0u64..len {
+        let off: u64 = i << 3u64
+        let a: f64 = std.f64.from_bits(std.bytes.load_u64_le(lr, off))
+        let b: f64 = std.f64.from_bits(std.bytes.load_u64_le(rr, off))
+        std.bytes.store_u64_le_slice(mut dst, off, arith_f64_eval(op, a, b).to_bits())
+    }
+    arrow.Buffer.from_bytes(move out)
+}
+
+priv fn arith_binary_dispatch(lhs: arrow.Array, rhs: arrow.Array, op: arith_Op) -> arrow.Array fails { arrow.Error } {
+    if lhs.data_type() != rhs.data_type() {
+        fail arrow.Error.TypeMismatch
+    }
+    let .Primitive(lp) = lhs else { fail arrow.Error.UnsupportedType }
+    let .Primitive(rp) = rhs else { fail arrow.Error.TypeMismatch }
+    let dt: arrow.DataType = lp.data_type().to_owned()
+    if !(dt is .Int8 | .Int16 | .Int32 | .Int64 | .UInt8 | .UInt16 | .UInt32 | .UInt64 | .Float32 | .Float64) {
+        fail arrow.Error.UnsupportedType
+    }
+    if lp.len() != rp.len() {
+        fail arrow.Error.LengthMismatch
+    }
+    let len: u64 = lp.len()
+    if len == 0u64 {
+        return arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(
+            move dt,
+            arrow.Buffer.empty(),
+            arrow.NullBuffer.none(0u64),
+            0u64,
+            0u64,
+        )?)
+    }
+    let nulls: arrow.NullBuffer = arith_nulls_union(lp.nulls_view(), rp.nulls_view(), len)?
+    let lr: [u8] = lp.raw_values()
+    let rr: [u8] = rp.raw_values()
+    let values: arrow.Buffer = match dt {
+        .Int8 => arith_bin_i8(lr, rr, nulls, len, op)?
+        .Int16 => arith_bin_i16(lr, rr, nulls, len, op)?
+        .Int32 => arith_bin_i32(lr, rr, nulls, len, op)?
+        .Int64 => arith_bin_i64(lr, rr, nulls, len, op)?
+        .UInt8 => arith_bin_u8(lr, rr, nulls, len, op)?
+        .UInt16 => arith_bin_u16(lr, rr, nulls, len, op)?
+        .UInt32 => arith_bin_u32(lr, rr, nulls, len, op)?
+        .UInt64 => arith_bin_u64(lr, rr, nulls, len, op)?
+        .Float32 => arith_bin_f32(lr, rr, len, op)
+        .Float64 => arith_bin_f64(lr, rr, len, op)
+        _ => fail arrow.Error.UnsupportedType
+    }
+    arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(move dt, move values, move nulls, 0u64, len)?)
+}
+
+/// Perform checked `lhs + rhs` on numeric arrays. Fails `IntegerOverflow` on valid-row integer overflow.
+pub fn add(lhs: arrow.Array, rhs: arrow.Array) -> arrow.Array fails { arrow.Error } {
+    arith_binary_dispatch(lhs, rhs, .Add)?
+}
+
+/// Perform wrapping `lhs + rhs` on numeric arrays.
+pub fn add_wrapping(lhs: arrow.Array, rhs: arrow.Array) -> arrow.Array fails { arrow.Error } {
+    arith_binary_dispatch(lhs, rhs, .AddWrapping)?
+}
+
+/// Perform checked `lhs - rhs` on numeric arrays. Fails `IntegerOverflow` on valid-row integer overflow.
+pub fn sub(lhs: arrow.Array, rhs: arrow.Array) -> arrow.Array fails { arrow.Error } {
+    arith_binary_dispatch(lhs, rhs, .Sub)?
+}
+
+/// Perform wrapping `lhs - rhs` on numeric arrays.
+pub fn sub_wrapping(lhs: arrow.Array, rhs: arrow.Array) -> arrow.Array fails { arrow.Error } {
+    arith_binary_dispatch(lhs, rhs, .SubWrapping)?
+}
+
+/// Perform checked `lhs * rhs` on numeric arrays. Fails `IntegerOverflow` on valid-row integer overflow.
+pub fn mul(lhs: arrow.Array, rhs: arrow.Array) -> arrow.Array fails { arrow.Error } {
+    arith_binary_dispatch(lhs, rhs, .Mul)?
+}
+
+/// Perform wrapping `lhs * rhs` on numeric arrays.
+pub fn mul_wrapping(lhs: arrow.Array, rhs: arrow.Array) -> arrow.Array fails { arrow.Error } {
+    arith_binary_dispatch(lhs, rhs, .MulWrapping)?
+}
+
+/// Perform `lhs / rhs`. Fails `IntegerOverflow` on valid-row integer divide-by-zero or `MIN / -1`;
+/// floating-point division follows IEEE 754 (no error on 0.0).
+pub fn div(lhs: arrow.Array, rhs: arrow.Array) -> arrow.Array fails { arrow.Error } {
+    arith_binary_dispatch(lhs, rhs, .Div)?
+}
+
+/// Perform `lhs % rhs`. Fails `IntegerOverflow` on valid-row integer remainder-by-zero;
+/// signed `MIN % -1` returns `0` matching Arrow Rust; floats follow IEEE 754.
+pub fn rem(lhs: arrow.Array, rhs: arrow.Array) -> arrow.Array fails { arrow.Error } {
+    arith_binary_dispatch(lhs, rhs, .Rem)?
+}
+
+@overflow(wrap)
+priv fn arith_neg_dispatch(input: arrow.Array, wrapping: bool) -> arrow.Array fails { arrow.Error } {
+    let .Primitive(p) = input else { fail arrow.Error.UnsupportedType }
+    let dt: arrow.DataType = p.data_type().to_owned()
+    if !wrapping && (dt is .UInt8 | .UInt16 | .UInt32 | .UInt64) {
+        fail arrow.Error.UnsupportedType
+    }
+    if !(dt is .Int8 | .Int16 | .Int32 | .Int64 | .UInt8 | .UInt16 | .UInt32 | .UInt64 | .Float32 | .Float64) {
+        fail arrow.Error.UnsupportedType
+    }
+    let len: u64 = p.len()
+    if len == 0u64 {
+        return arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(
+            move dt,
+            arrow.Buffer.empty(),
+            arrow.NullBuffer.none(0u64),
+            0u64,
+            0u64,
+        )?)
+    }
+    let raw: [u8] = p.raw_values()
+    let nulls: arrow.NullBuffer = p.nulls_view().to_owned()
+    let has_nulls: bool = nulls.null_count() > 0u64
+    let bw: u64 = p.byte_width()
+    let out_bytes: u64 = len * bw
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(out_bytes)
+    let dst: [u8] = out.slice_mut(0u64, out_bytes)
+    match dt {
+        .Int8 => {
+            for i in 0u64..len {
+                if !wrapping && has_nulls && !nulls.is_valid(i) { continue }
+                let x: i8 = raw[i].to_i8()
+                let v: i8 = if wrapping {
+                    0i8.wrapping_sub(x)
+                } else {
+                    try { x.checked_neg()? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+                }
+                dst[i] = v.to_u8()
+            }
+        }
+        .Int16 => {
+            for i in 0u64..len {
+                if !wrapping && has_nulls && !nulls.is_valid(i) { continue }
+                let off: u64 = i << 1u64
+                let x: i16 = std.bytes.load_i16_le(raw, off)
+                let v: i16 = if wrapping {
+                    0i16.wrapping_sub(x)
+                } else {
+                    try { x.checked_neg()? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+                }
+                std.bytes.store_u16_le_slice(mut dst, off, v.to_u16())
+            }
+        }
+        .Int32 => {
+            for i in 0u64..len {
+                if !wrapping && has_nulls && !nulls.is_valid(i) { continue }
+                let off: u64 = i << 2u64
+                let x: i32 = std.bytes.load_i32_le(raw, off)
+                let v: i32 = if wrapping {
+                    0i32.wrapping_sub(x)
+                } else {
+                    try { x.checked_neg()? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+                }
+                std.bytes.store_u32_le_slice(mut dst, off, v.to_u32())
+            }
+        }
+        .Int64 => {
+            for i in 0u64..len {
+                if !wrapping && has_nulls && !nulls.is_valid(i) { continue }
+                let off: u64 = i << 3u64
+                let x: i64 = std.bytes.load_i64_le(raw, off)
+                let v: i64 = if wrapping {
+                    0i64.wrapping_sub(x)
+                } else {
+                    try { x.checked_neg()? } catch { std.Overflow => fail arrow.Error.IntegerOverflow }
+                }
+                std.bytes.store_u64_le_slice(mut dst, off, v.to_u64())
+            }
+        }
+        .UInt8 => {
+            for i in 0u64..len {
+                dst[i] = 0u8.wrapping_sub(raw[i])
+            }
+        }
+        .UInt16 => {
+            for i in 0u64..len {
+                let off: u64 = i << 1u64
+                std.bytes.store_u16_le_slice(mut dst, off, 0u16.wrapping_sub(std.bytes.load_u16_le(raw, off)))
+            }
+        }
+        .UInt32 => {
+            for i in 0u64..len {
+                let off: u64 = i << 2u64
+                std.bytes.store_u32_le_slice(mut dst, off, 0u32.wrapping_sub(std.bytes.load_u32_le(raw, off)))
+            }
+        }
+        .UInt64 => {
+            for i in 0u64..len {
+                let off: u64 = i << 3u64
+                std.bytes.store_u64_le_slice(mut dst, off, 0u64.wrapping_sub(std.bytes.load_u64_le(raw, off)))
+            }
+        }
+        .Float32 => {
+            for i in 0u64..len {
+                let off: u64 = i << 2u64
+                let bits: u32 = std.bytes.load_u32_le(raw, off) ^ 0x8000_0000u32
+                std.bytes.store_u32_le_slice(mut dst, off, bits)
+            }
+        }
+        .Float64 => {
+            for i in 0u64..len {
+                let off: u64 = i << 3u64
+                let bits: u64 = std.bytes.load_u64_le(raw, off) ^ 0x8000_0000_0000_0000u64
+                std.bytes.store_u64_le_slice(mut dst, off, bits)
+            }
+        }
+        _ => fail arrow.Error.UnsupportedType
+    }
+    arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(move dt, arrow.Buffer.from_bytes(move out), move nulls, 0u64, len)?)
+}
+
+/// Checked negation on signed integer and floating-point arrays.
+/// Fails `UnsupportedType` on unsigned integer arrays; fails `IntegerOverflow` on valid signed `MIN`.
+pub fn neg(input: arrow.Array) -> arrow.Array fails { arrow.Error } {
+    arith_neg_dispatch(input, false)?
+}
+
+/// Wrapping negation on signed integer, unsigned integer, and floating-point arrays.
+pub fn neg_wrapping(input: arrow.Array) -> arrow.Array fails { arrow.Error } {
+    arith_neg_dispatch(input, true)?
+}
+
+// ---------------------------------------------------------------------------
+// nullif (from arrow-select/src/nullif.rs)
+// ---------------------------------------------------------------------------
+
+/// Compute `left_valid & !(right_val & right_valid)` in a single bit-packed 64-bit word pass.
+@overflow(wrap)
+priv fn nullif_combine_nulls(left_nv: arrow.NullView, right: arrow.BooleanArray, len: u64) -> arrow.NullBuffer fails { arrow.Error } {
+    let nb: u64 = arrow.bit_ceil_bytes(len)
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(nb)
+    let dst: [u8] = out.slice_mut(0u64, nb)
+    let l_has: bool = left_nv.has_bitmap() && left_nv.null_count() > 0u64
+    let r_nv: arrow.NullView = right.nulls_view()
+    let r_has: bool = r_nv.has_bitmap() && r_nv.null_count() > 0u64
+    let lb: [u8] = left_nv.raw_bytes()
+    let lo: u64 = left_nv.bit_offset()
+    let rv: [u8] = right.values_bytes()
+    let ro: u64 = right.offset()
+    let rnb: [u8] = r_nv.raw_bytes()
+    let rno: u64 = r_nv.bit_offset()
+    let full_words: u64 = len >> 6u64
+    let rem_bits: u64 = len & 63u64
+    let valid_count: u64 = 0u64
+    for w in 0u64..full_words {
+        let should_null: u64 = if r_has {
+            arith_load_bit_word(rv, ro, w) & arith_load_bit_word(rnb, rno, w)
+        } else {
+            arith_load_bit_word(rv, ro, w)
+        }
+        let valid: u64 = if l_has {
+            arith_load_bit_word(lb, lo, w) & (should_null ^ std.u64.MAX)
+        } else {
+            should_null ^ std.u64.MAX
+        }
+        valid_count += valid.popcount()
+        std.bytes.store_u64_le_slice(mut dst, w << 3u64, valid)
+    }
+    if rem_bits > 0u64 {
+        let tail_bit: u64 = full_words << 6u64
+        let mask: u64 = (1u64 << rem_bits) - 1u64
+        let should_null: u64 = if r_has {
+            arith_load_bit_tail(rv, ro + tail_bit, rem_bits) & arith_load_bit_tail(rnb, rno + tail_bit, rem_bits)
+        } else {
+            arith_load_bit_tail(rv, ro + tail_bit, rem_bits)
+        }
+        let valid: u64 = if l_has {
+            arith_load_bit_tail(lb, lo + tail_bit, rem_bits) & (should_null ^ std.u64.MAX)
+        } else {
+            (should_null ^ std.u64.MAX) & mask
+        }
+        let valid_masked: u64 = valid & mask
+        valid_count += valid_masked.popcount()
+        arith_store_bit_tail(mut dst, full_words << 3u64, valid_masked, rem_bits)
+    }
+    let nc: u64 = len - valid_count
+    arrow.NullBuffer.from_parts(arrow.Buffer.from_bytes(move out), 0u64, len, nc)?
+}
+
+priv fn nullif_binary_kind(b: arrow.BinaryArray) -> arrow.BinaryKind {
+    if b.is_utf8() {
+        if b.is_large() { arrow.BinaryKind.LargeUtf8 } else { arrow.BinaryKind.Utf8 }
+    } else {
+        if b.is_large() { arrow.BinaryKind.LargeBinary } else { arrow.BinaryKind.Binary }
+    }
+}
+
+/// Return a new array with the same values as `left`, setting elements to null where `right` is `Some(true)`.
+/// Elements where `right` is `Some(false)` or `None` pass through unchanged.
+pub fn nullif(left: arrow.Array, right: arrow.BooleanArray) -> arrow.Array fails { arrow.Error } {
+    if left.len() != right.len() {
+        fail arrow.Error.LengthMismatch
+    }
+    let len: u64 = left.len()
+    if len == 0u64 {
+        return left.slice(0u64, 0u64)?
+    }
+    match left {
+        .Null(n) => arrow.Array.Null(arrow.NullArray.new(n.len()))
+        .Boolean(b) => {
+            let new_nulls: arrow.NullBuffer = nullif_combine_nulls(b.nulls_view(), right, len)?
+            let vals: std.bytes.Bytes = arrow.copy_bit_slice(b.values_bytes(), b.offset(), len)
+            arrow.Array.Boolean(arrow.BooleanArray.from_parts(
+                arrow.Buffer.from_bytes(move vals),
+                move new_nulls,
+                0u64,
+                len,
+            )?)
+        }
+        .Primitive(p) => {
+            let new_nulls: arrow.NullBuffer = nullif_combine_nulls(p.nulls_view(), right, len)?
+            arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(
+                p.data_type().to_owned(),
+                arrow.Buffer.from_slice(p.raw_values()),
+                move new_nulls,
+                0u64,
+                len,
+            )?)
+        }
+        .Binary(b) => {
+            let new_nulls: arrow.NullBuffer = nullif_combine_nulls(b.nulls_view(), right, len)?
+            let compacted: arrow.BinaryArray = b.slice(0u64, len)?
+            let kind: arrow.BinaryKind = nullif_binary_kind(compacted)
+            arrow.Array.Binary(arrow.BinaryArray.from_parts(
+                kind,
+                arrow.Buffer.from_slice(compacted.offsets_bytes()),
+                arrow.Buffer.from_slice(compacted.data_bytes()),
+                move new_nulls,
+                0u64,
+                len,
+            )?)
+        }
+        .FixedSizeBinary(f) => {
+            let new_nulls: arrow.NullBuffer = nullif_combine_nulls(f.nulls_view(), right, len)?
+            arrow.Array.FixedSizeBinary(arrow.FixedSizeBinaryArray.from_parts(
+                f.byte_width().to_i32(),
+                arrow.Buffer.from_slice(f.raw_data()),
+                move new_nulls,
+                0u64,
+                len,
+            )?)
+        }
+        .List(l) => {
+            let new_nulls: arrow.NullBuffer = nullif_combine_nulls(l.nulls_view(), right, len)?
+            let compacted: arrow.ListArray = l.slice(0u64, len)?
+            let child: arrow.Array = compacted.values().slice(0u64, compacted.values().len())?
+            arrow.Array.List(arrow.ListArray.from_parts(
+                compacted.item_field().to_owned(),
+                compacted.is_large(),
+                arrow.Buffer.from_slice(compacted.offsets_bytes()),
+                move child,
+                move new_nulls,
+                0u64,
+                len,
+            )?)
+        }
+        .FixedSizeList(fl) => {
+            let new_nulls: arrow.NullBuffer = nullif_combine_nulls(fl.nulls_view(), right, len)?
+            let compacted: arrow.FixedSizeListArray = fl.slice(0u64, len)?
+            let child: arrow.Array = compacted.values().slice(0u64, compacted.values().len())?
+            arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(
+                compacted.item_field().to_owned(),
+                compacted.list_size().to_i32(),
+                move child,
+                move new_nulls,
+                0u64,
+                len,
+            )?)
+        }
+        .Struct(st) => {
+            let new_nulls: arrow.NullBuffer = nullif_combine_nulls(st.nulls_view(), right, len)?
+            let nf: u64 = st.num_fields()
+            let fs_view: [arrow.Field] = st.fields()
+            let fields: Vec<arrow.Field> = Vec.with_capacity(nf)
+            let cols: Vec<arrow.Array> = Vec.with_capacity(nf)
+            for i in 0u64..nf {
+                fields.push(fs_view[i].clone())
+                cols.push(st.column(i).slice(0u64, len)?)
+            }
+            arrow.Array.Struct(arrow.StructArray.from_parts(move fields, move cols, move new_nulls, len)?)
+        }
+        .Dictionary(d) => {
+            let keys: view arrow.PrimitiveArray = d.keys()
+            let new_nulls: arrow.NullBuffer = nullif_combine_nulls(keys.nulls_view(), right, len)?
+            let new_keys: arrow.PrimitiveArray = arrow.PrimitiveArray.from_parts(
+                keys.data_type().to_owned(),
+                arrow.Buffer.from_slice(keys.raw_values()),
+                move new_nulls,
+                0u64,
+                len,
+            )?
+            let vals: arrow.Array = d.values().slice(0u64, d.values().len())?
+            arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(
+                d.key_type(),
+                d.is_ordered(),
+                move new_keys,
+                move vals,
+            )?)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// zip (from arrow-select/src/zip.rs)
+// ---------------------------------------------------------------------------
+
+/// Compact `mask` to a 0-offset bitmask where nulls in `mask` are treated as `false` (`sel = val & valid`).
+@overflow(wrap)
+priv fn zip_prep_mask(mask: arrow.BooleanArray) -> std.bytes.Bytes {
+    let len: u64 = mask.len()
+    if len == 0u64 {
+        return std.bytes.Bytes.new()
+    }
+    let nv: arrow.NullView = mask.nulls_view()
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        return arrow.copy_bit_slice(mask.values_bytes(), mask.offset(), len)
+    }
+    let nb: u64 = arrow.bit_ceil_bytes(len)
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(nb)
+    let dst: [u8] = out.slice_mut(0u64, nb)
+    let vb: [u8] = mask.values_bytes()
+    let vo: u64 = mask.offset()
+    let nbytes: [u8] = nv.raw_bytes()
+    let no: u64 = nv.bit_offset()
+    let full_words: u64 = len >> 6u64
+    let rem_bits: u64 = len & 63u64
+    for w in 0u64..full_words {
+        let v: u64 = arith_load_bit_word(vb, vo, w) & arith_load_bit_word(nbytes, no, w)
+        std.bytes.store_u64_le_slice(mut dst, w << 3u64, v)
+    }
+    if rem_bits > 0u64 {
+        let tail_bit: u64 = full_words << 6u64
+        let v: u64 = arith_load_bit_tail(vb, vo + tail_bit, rem_bits) & arith_load_bit_tail(nbytes, no + tail_bit, rem_bits)
+        arith_store_bit_tail(mut dst, full_words << 3u64, v, rem_bits)
+    }
+    out
+}
+
+/// Bit-packed validity selection `(sel & t_valid) | (!sel & f_valid)`.
+@overflow(wrap)
+priv fn zip_select_nulls(sel: [u8], tn: arrow.NullView, fn_v: arrow.NullView, len: u64) -> arrow.NullBuffer fails { arrow.Error } {
+    let t_has: bool = tn.has_bitmap() && tn.null_count() > 0u64
+    let f_has: bool = fn_v.has_bitmap() && fn_v.null_count() > 0u64
+    if !t_has && !f_has {
+        return arrow.NullBuffer.none(len)
+    }
+    let nb: u64 = arrow.bit_ceil_bytes(len)
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(nb)
+    let dst: [u8] = out.slice_mut(0u64, nb)
+    let tb: [u8] = tn.raw_bytes()
+    let to: u64 = tn.bit_offset()
+    let fb: [u8] = fn_v.raw_bytes()
+    let fo: u64 = fn_v.bit_offset()
+    let full_words: u64 = len >> 6u64
+    let rem_bits: u64 = len & 63u64
+    let valid_count: u64 = 0u64
+    for w in 0u64..full_words {
+        let sw: u64 = std.bytes.load_u64_le(sel, w << 3u64)
+        let tw: u64 = if t_has { arith_load_bit_word(tb, to, w) } else { std.u64.MAX }
+        let fw: u64 = if f_has { arith_load_bit_word(fb, fo, w) } else { std.u64.MAX }
+        let v: u64 = (sw & tw) | ((sw ^ std.u64.MAX) & fw)
+        valid_count += v.popcount()
+        std.bytes.store_u64_le_slice(mut dst, w << 3u64, v)
+    }
+    if rem_bits > 0u64 {
+        let tail_bit: u64 = full_words << 6u64
+        let mask: u64 = (1u64 << rem_bits) - 1u64
+        let sw: u64 = arith_load_bit_tail(sel, tail_bit, rem_bits)
+        let tw: u64 = if t_has { arith_load_bit_tail(tb, to + tail_bit, rem_bits) } else { mask }
+        let fw: u64 = if f_has { arith_load_bit_tail(fb, fo + tail_bit, rem_bits) } else { mask }
+        let v: u64 = ((sw & tw) | ((sw ^ std.u64.MAX) & fw)) & mask
+        valid_count += v.popcount()
+        arith_store_bit_tail(mut dst, full_words << 3u64, v, rem_bits)
+    }
+    let nc: u64 = len - valid_count
+    arrow.NullBuffer.from_parts(arrow.Buffer.from_bytes(move out), 0u64, len, nc)?
+}
+
+/// Bit-packed zip of two `BooleanArray`s.
+@overflow(wrap)
+priv fn zip_boolean(sel: [u8], t: arrow.BooleanArray, f: arrow.BooleanArray, len: u64) -> arrow.Array fails { arrow.Error } {
+    let nb: u64 = arrow.bit_ceil_bytes(len)
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(nb)
+    let dst: [u8] = out.slice_mut(0u64, nb)
+    let tv: [u8] = t.values_bytes()
+    let to: u64 = t.offset()
+    let fv: [u8] = f.values_bytes()
+    let fo: u64 = f.offset()
+    let full_words: u64 = len >> 6u64
+    let rem_bits: u64 = len & 63u64
+    for w in 0u64..full_words {
+        let sw: u64 = std.bytes.load_u64_le(sel, w << 3u64)
+        let tw: u64 = arith_load_bit_word(tv, to, w)
+        let fw: u64 = arith_load_bit_word(fv, fo, w)
+        let v: u64 = (sw & tw) | ((sw ^ std.u64.MAX) & fw)
+        std.bytes.store_u64_le_slice(mut dst, w << 3u64, v)
+    }
+    if rem_bits > 0u64 {
+        let tail_bit: u64 = full_words << 6u64
+        let sw: u64 = arith_load_bit_tail(sel, tail_bit, rem_bits)
+        let tw: u64 = arith_load_bit_tail(tv, to + tail_bit, rem_bits)
+        let fw: u64 = arith_load_bit_tail(fv, fo + tail_bit, rem_bits)
+        let v: u64 = (sw & tw) | ((sw ^ std.u64.MAX) & fw)
+        arith_store_bit_tail(mut dst, full_words << 3u64, v, rem_bits)
+    }
+    let nulls: arrow.NullBuffer = zip_select_nulls(sel, t.nulls_view(), f.nulls_view(), len)?
+    arrow.Array.Boolean(arrow.BooleanArray.from_parts(arrow.Buffer.from_bytes(move out), move nulls, 0u64, len)?)
+}
+
+/// Zip raw fixed-width byte buffers of `len` elements each of `bw` bytes.
+@overflow(wrap)
+priv fn zip_fixed_bytes(sel: [u8], tr: [u8], fr: [u8], len: u64, bw: u64) -> arrow.Buffer fails { arrow.Error } {
+    if bw == 0u64 {
+        return arrow.Buffer.empty()
+    }
+    let total_bytes: u64 = arrow.checked_mul_u64(len, bw)?
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(total_bytes)
+    let dst: [u8] = out.slice_mut(0u64, total_bytes)
+    let full_words: u64 = len >> 6u64
+    let rem_bits: u64 = len & 63u64
+    let block_bytes: u64 = bw << 6u64
+    for w in 0u64..full_words {
+        let sw: u64 = std.bytes.load_u64_le(sel, w << 3u64)
+        let base_elem: u64 = w << 6u64
+        let base_byte: u64 = base_elem * bw
+        if sw == std.u64.MAX {
+            let _ = std.slice.copy_from<u8>(mut dst[base_byte..base_byte + block_bytes], tr[base_byte..base_byte + block_bytes])
+        } else if sw == 0u64 {
+            let _ = std.slice.copy_from<u8>(mut dst[base_byte..base_byte + block_bytes], fr[base_byte..base_byte + block_bytes])
+        } else if bw == 8u64 {
+            let bits: u64 = sw
+            for k in 0u64..64u64 {
+                let off: u64 = base_byte + (k << 3u64)
+                let v: u64 = if (bits & 1u64) != 0u64 { std.bytes.load_u64_le(tr, off) } else { std.bytes.load_u64_le(fr, off) }
+                std.bytes.store_u64_le_slice(mut dst, off, v)
+                bits = bits >> 1u64
+            }
+        } else if bw == 4u64 {
+            let bits: u64 = sw
+            for k in 0u64..64u64 {
+                let off: u64 = base_byte + (k << 2u64)
+                let v: u32 = if (bits & 1u64) != 0u64 { std.bytes.load_u32_le(tr, off) } else { std.bytes.load_u32_le(fr, off) }
+                std.bytes.store_u32_le_slice(mut dst, off, v)
+                bits = bits >> 1u64
+            }
+        } else if bw == 2u64 {
+            let bits: u64 = sw
+            for k in 0u64..64u64 {
+                let off: u64 = base_byte + (k << 1u64)
+                let v: u16 = if (bits & 1u64) != 0u64 { std.bytes.load_u16_le(tr, off) } else { std.bytes.load_u16_le(fr, off) }
+                std.bytes.store_u16_le_slice(mut dst, off, v)
+                bits = bits >> 1u64
+            }
+        } else if bw == 1u64 {
+            let bits: u64 = sw
+            for k in 0u64..64u64 {
+                let off: u64 = base_byte + k
+                dst[off] = if (bits & 1u64) != 0u64 { tr[off] } else { fr[off] }
+                bits = bits >> 1u64
+            }
+        } else {
+            let bits: u64 = sw
+            for k in 0u64..64u64 {
+                let off: u64 = base_byte + k * bw
+                if (bits & 1u64) != 0u64 {
+                    let _ = std.slice.copy_from<u8>(mut dst[off..off + bw], tr[off..off + bw])
+                } else {
+                    let _ = std.slice.copy_from<u8>(mut dst[off..off + bw], fr[off..off + bw])
+                }
+                bits = bits >> 1u64
+            }
+        }
+    }
+    if rem_bits > 0u64 {
+        let base_elem: u64 = full_words << 6u64
+        let bits: u64 = arith_load_bit_tail(sel, base_elem, rem_bits)
+        for k in 0u64..rem_bits {
+            let off: u64 = (base_elem + k) * bw
+            if (bits & 1u64) != 0u64 {
+                let _ = std.slice.copy_from<u8>(mut dst[off..off + bw], tr[off..off + bw])
+            } else {
+                let _ = std.slice.copy_from<u8>(mut dst[off..off + bw], fr[off..off + bw])
+            }
+            bits = bits >> 1u64
+        }
+    }
+    arrow.Buffer.from_bytes(move out)
+}
+
+/// Zip two `BinaryArray`s of matching `BinaryKind` (`Binary`, `LargeBinary`, `Utf8`, `LargeUtf8`).
+priv fn zip_binary(sel: [u8], t: arrow.BinaryArray, f: arrow.BinaryArray, len: u64) -> arrow.Array fails { arrow.Error } {
+    let is_large: bool = t.is_large()
+    let kind: arrow.BinaryKind = nullif_binary_kind(t)
+    let off_stride: u64 = if is_large { 8u64 } else { 4u64 }
+    let offsets: std.bytes.Bytes = std.bytes.Bytes.with_capacity((len + 1u64) * off_stride)
+    if is_large { offsets.push_u64_le(0u64) } else { offsets.push_u32_le(0u32) }
+    let data: std.bytes.Bytes = std.bytes.Bytes.new()
+    let nb: arrow.NullBuilder = arrow.NullBuilder.with_capacity(len)
+    for i in 0u64..len {
+        let take_t: bool = arrow.get_bit(sel, i)
+        if take_t {
+            if t.is_valid(i) {
+                let item: [u8] = t.bytes_at(i)
+                let next: u64 = arrow.checked_add_u64(data.len(), item.len())?
+                if !is_large && next > 2_147_483_647u64 { fail arrow.Error.IntegerOverflow }
+                data.push_bytes(item)
+                nb.append_valid()
+            } else {
+                nb.append_null()
+            }
+        } else {
+            if f.is_valid(i) {
+                let item: [u8] = f.bytes_at(i)
+                let next: u64 = arrow.checked_add_u64(data.len(), item.len())?
+                if !is_large && next > 2_147_483_647u64 { fail arrow.Error.IntegerOverflow }
+                data.push_bytes(item)
+                nb.append_valid()
+            } else {
+                nb.append_null()
+            }
+        }
+        if is_large {
+            offsets.push_u64_le(data.len())
+        } else {
+            offsets.push_u32_le(data.len().to_u32())
+        }
+    }
+    arrow.Array.Binary(arrow.BinaryArray.from_parts(
+        kind,
+        arrow.Buffer.from_bytes(move offsets),
+        arrow.Buffer.from_bytes(move data),
+        nb.finish(),
+        0u64,
+        len,
+    )?)
+}
+
+/// Zip two arrays of equal type and length using `mask`:
+/// where `mask[i]` is `Some(true)`, take `truthy[i]`; where `mask[i]` is `Some(false)` or `None`, take `falsy[i]`.
+pub fn zip(mask: arrow.BooleanArray, truthy: arrow.Array, falsy: arrow.Array) -> arrow.Array fails { arrow.Error } {
+    if truthy.data_type() != falsy.data_type() {
+        fail arrow.Error.TypeMismatch
+    }
+    let len: u64 = mask.len()
+    if truthy.len() != len || falsy.len() != len {
+        fail arrow.Error.LengthMismatch
+    }
+    if len == 0u64 {
+        return truthy.slice(0u64, 0u64)?
+    }
+    let sel_buf: std.bytes.Bytes = zip_prep_mask(mask)
+    let sel: [u8] = sel_buf.view_of()
+    match (truthy, falsy) {
+        (.Null(_), .Null(_)) => arrow.Array.Null(arrow.NullArray.new(len))
+        (.Boolean(t), .Boolean(f)) => zip_boolean(sel, t, f, len)?
+        (.Primitive(t), .Primitive(f)) => {
+            let nulls: arrow.NullBuffer = zip_select_nulls(sel, t.nulls_view(), f.nulls_view(), len)?
+            let vals: arrow.Buffer = zip_fixed_bytes(sel, t.raw_values(), f.raw_values(), len, t.byte_width())?
+            arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(
+                t.data_type().to_owned(),
+                move vals,
+                move nulls,
+                0u64,
+                len,
+            )?)
+        }
+        (.Binary(t), .Binary(f)) => zip_binary(sel, t, f, len)?
+        (.FixedSizeBinary(t), .FixedSizeBinary(f)) => {
+            let nulls: arrow.NullBuffer = zip_select_nulls(sel, t.nulls_view(), f.nulls_view(), len)?
+            let vals: arrow.Buffer = zip_fixed_bytes(sel, t.raw_data(), f.raw_data(), len, t.byte_width())?
+            arrow.Array.FixedSizeBinary(arrow.FixedSizeBinaryArray.from_parts(
+                t.byte_width().to_i32(),
+                move vals,
+                move nulls,
+                0u64,
+                len,
+            )?)
+        }
+        (.Struct(t), .Struct(f)) => {
+            let nulls: arrow.NullBuffer = zip_select_nulls(sel, t.nulls_view(), f.nulls_view(), len)?
+            let nf: u64 = t.num_fields()
+            let fs_view: [arrow.Field] = t.fields()
+            let fields: Vec<arrow.Field> = Vec.with_capacity(nf)
+            let cols: Vec<arrow.Array> = Vec.with_capacity(nf)
+            for i in 0u64..nf {
+                fields.push(fs_view[i].clone())
+                cols.push(zip(mask, t.column(i), f.column(i))?)
+            }
+            arrow.Array.Struct(arrow.StructArray.from_parts(move fields, move cols, move nulls, len)?)
+        }
+        _ => fail arrow.Error.UnsupportedType
+    }
+}

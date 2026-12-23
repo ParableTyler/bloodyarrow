@@ -1,0 +1,498 @@
+// Adapted from Apache Arrow Rust 60.2.0, arrow-arith/src/boolean.rs (Apache-2.0).
+// Copyright 2016-2026 The Apache Software Foundation. See NOTICE.
+namespace bloodyarrow
+
+// ---------------------------------------------------------------------------
+// Bit-packed word helpers (all handle arbitrary non-zero bit offsets)
+// ---------------------------------------------------------------------------
+
+/// Load 64 logical bits starting at `bit_off + word_idx * 64` from LSB-first `bytes`.
+/// Caller guarantees `bit_off + (word_idx + 1) * 64 <= bytes.len() * 8`.
+@inline(always)
+@overflow(wrap)
+priv fn bool_load_word(bytes: [u8], bit_off: u64, word_idx: u64) -> u64 {
+    let abs_bit: u64 = bit_off + (word_idx << 6u64)
+    let byte_idx: u64 = abs_bit >> 3u64
+    let shift: u64 = abs_bit & 7u64
+    if shift == 0u64 {
+        return std.bytes.load_u64_le(bytes, byte_idx)
+    }
+    let lo: u64 = std.bytes.load_u64_le(bytes, byte_idx)
+    let hi: u64 = bytes[byte_idx + 8u64].to_u64()
+    (lo >> shift) | (hi << (64u64 - shift))
+}
+
+/// Load `rem_bits` (`1 <= rem_bits < 64`) logical bits starting at `bit_off`, masked to `rem_bits`.
+@inline(always)
+@overflow(wrap)
+priv fn bool_load_tail(bytes: [u8], bit_off: u64, rem_bits: u64) -> u64 {
+    let start_byte: u64 = bit_off >> 3u64
+    let shift: u64 = bit_off & 7u64
+    let need_bytes: u64 = (shift + rem_bits + 7u64) >> 3u64
+    let first_cnt: u64 = if need_bytes > 8u64 { 8u64 } else { need_bytes }
+    let lo: u64 = 0u64
+    for j in 0u64..first_cnt {
+        lo = lo | (bytes[start_byte + j].to_u64() << (j << 3u64))
+    }
+    let word: u64 = if shift == 0u64 {
+        lo
+    } else if need_bytes == 9u64 {
+        let hi: u64 = bytes[start_byte + 8u64].to_u64()
+        (lo >> shift) | (hi << (64u64 - shift))
+    } else {
+        lo >> shift
+    }
+    word & ((1u64 << rem_bits) - 1u64)
+}
+
+/// Write `rem_bits` (`1 <= rem_bits < 64`) masked bits of `word` to `dst` at `byte_off`.
+@inline(always)
+@overflow(wrap)
+priv fn bool_store_tail(mut dst: [u8], byte_off: u64, word: u64, rem_bits: u64) {
+    let masked: u64 = word & ((1u64 << rem_bits) - 1u64)
+    let tail_bytes: u64 = arrow.bit_ceil_bytes(rem_bits)
+    for j in 0u64..tail_bytes {
+        dst[byte_off + j] = (masked >> (j << 3u64)).to_u8()
+    }
+}
+
+/// Build an all-false (`val == false`) or all-true (`val == true`) 0-offset bit buffer of `len` bits.
+@overflow(wrap)
+priv fn bool_fill_bits(len: u64, val: bool) -> arrow.Buffer {
+    if len == 0u64 {
+        return arrow.Buffer.empty()
+    }
+    let nb: u64 = arrow.bit_ceil_bytes(len)
+    if !val {
+        return arrow.Buffer.zeroed(nb)
+    }
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(nb)
+    out.resize(nb, 0xffu8)
+    let rem: u64 = len & 7u64
+    if rem != 0u64 {
+        let mask: u8 = ((1u32 << rem.to_u32()) - 1u32).to_u8()
+        out.set(nb - 1u64, mask)
+    }
+    arrow.Buffer.from_bytes(move out)
+}
+
+/// Invert `len` bits starting at `bit_off` in `src` into a fresh 0-offset `arrow.Buffer`.
+@overflow(wrap)
+priv fn bool_invert_bits(src: [u8], bit_off: u64, len: u64) -> arrow.Buffer {
+    if len == 0u64 {
+        return arrow.Buffer.empty()
+    }
+    let nb: u64 = arrow.bit_ceil_bytes(len)
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(nb)
+    let dst: [u8] = out.slice_mut(0u64, nb)
+    let full_words: u64 = len >> 6u64
+    let rem_bits: u64 = len & 63u64
+    for w in 0u64..full_words {
+        let v: u64 = bool_load_word(src, bit_off, w) ^ std.u64.MAX
+        std.bytes.store_u64_le_slice(mut dst, w << 3u64, v)
+    }
+    if rem_bits > 0u64 {
+        let v: u64 = bool_load_tail(src, bit_off + (full_words << 6u64), rem_bits) ^ std.u64.MAX
+        bool_store_tail(mut dst, full_words << 3u64, v, rem_bits)
+    }
+    arrow.Buffer.from_bytes(move out)
+}
+
+@derive(Copy)
+priv enum bool_BinOp {
+    And
+    Or
+    AndNot
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn bool_apply_bin(op: bool_BinOp, a: u64, b: u64) -> u64 {
+    match op {
+        .And => a & b
+        .Or => a | b
+        .AndNot => a & (b ^ std.u64.MAX)
+    }
+}
+
+/// Bitwise binary operation over two arbitrary-offset bit slices of length `len`.
+@overflow(wrap)
+priv fn bool_bin_values(
+    lhs: [u8],
+    lhs_off: u64,
+    rhs: [u8],
+    rhs_off: u64,
+    len: u64,
+    op: bool_BinOp
+) -> arrow.Buffer {
+    if len == 0u64 {
+        return arrow.Buffer.empty()
+    }
+    let nb: u64 = arrow.bit_ceil_bytes(len)
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(nb)
+    let dst: [u8] = out.slice_mut(0u64, nb)
+    let full_words: u64 = len >> 6u64
+    let rem_bits: u64 = len & 63u64
+    for w in 0u64..full_words {
+        let lw: u64 = bool_load_word(lhs, lhs_off, w)
+        let rw: u64 = bool_load_word(rhs, rhs_off, w)
+        std.bytes.store_u64_le_slice(mut dst, w << 3u64, bool_apply_bin(op, lw, rw))
+    }
+    if rem_bits > 0u64 {
+        let tail_bit: u64 = full_words << 6u64
+        let lw: u64 = bool_load_tail(lhs, lhs_off + tail_bit, rem_bits)
+        let rw: u64 = bool_load_tail(rhs, rhs_off + tail_bit, rem_bits)
+        bool_store_tail(mut dst, full_words << 3u64, bool_apply_bin(op, lw, rw), rem_bits)
+    }
+    arrow.Buffer.from_bytes(move out)
+}
+
+/// Union of two `NullView`s (result valid iff both inputs are valid), single-pass word loop.
+@overflow(wrap)
+priv fn bool_nulls_union(ln: arrow.NullView, rn: arrow.NullView, len: u64) -> arrow.NullBuffer fails { arrow.Error } {
+    let l_has: bool = ln.has_bitmap() && ln.null_count() > 0u64
+    let r_has: bool = rn.has_bitmap() && rn.null_count() > 0u64
+    if !l_has && !r_has {
+        return arrow.NullBuffer.none(len)
+    }
+    if !l_has {
+        return rn.to_owned()
+    }
+    if !r_has {
+        return ln.to_owned()
+    }
+    let nb: u64 = arrow.bit_ceil_bytes(len)
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(nb)
+    let dst: [u8] = out.slice_mut(0u64, nb)
+    let lb: [u8] = ln.raw_bytes()
+    let lo: u64 = ln.bit_offset()
+    let rb: [u8] = rn.raw_bytes()
+    let ro: u64 = rn.bit_offset()
+    let full_words: u64 = len >> 6u64
+    let rem_bits: u64 = len & 63u64
+    let valid_count: u64 = 0u64
+    for w in 0u64..full_words {
+        let v: u64 = bool_load_word(lb, lo, w) & bool_load_word(rb, ro, w)
+        valid_count += v.popcount()
+        std.bytes.store_u64_le_slice(mut dst, w << 3u64, v)
+    }
+    if rem_bits > 0u64 {
+        let tail_bit: u64 = full_words << 6u64
+        let mask: u64 = (1u64 << rem_bits) - 1u64
+        let v: u64 = (bool_load_tail(lb, lo + tail_bit, rem_bits) & bool_load_tail(rb, ro + tail_bit, rem_bits)) & mask
+        valid_count += v.popcount()
+        bool_store_tail(mut dst, full_words << 3u64, v, rem_bits)
+    }
+    let nc: u64 = len - valid_count
+    arrow.NullBuffer.from_parts(arrow.Buffer.from_bytes(move out), 0u64, len, nc)?
+}
+
+/// Shared binary kernel for standard SQL null-propagating boolean ops (`and`, `or`, `and_not`).
+priv fn bool_binary_kernel(
+    left: arrow.BooleanArray,
+    right: arrow.BooleanArray,
+    op: bool_BinOp
+) -> arrow.BooleanArray fails { arrow.Error } {
+    if left.len() != right.len() {
+        fail arrow.Error.LengthMismatch
+    }
+    let len: u64 = left.len()
+    if len == 0u64 {
+        return arrow.BooleanArray.from_parts(arrow.Buffer.empty(), arrow.NullBuffer.none(0u64), 0u64, 0u64)?
+    }
+    let values: arrow.Buffer = bool_bin_values(
+        left.values_bytes(),
+        left.offset(),
+        right.values_bytes(),
+        right.offset(),
+        len,
+        op,
+    )
+    let nulls: arrow.NullBuffer = bool_nulls_union(left.nulls_view(), right.nulls_view(), len)?
+    arrow.BooleanArray.from_parts(move values, move nulls, 0u64, len)?
+}
+
+@derive(Copy)
+priv enum bool_KleeneOp {
+    And
+    Or
+    AndNot
+}
+
+/// One-sided Kleene validity word when only one operand has nulls.
+/// `n_word` is the nullable side's validity bits; `other_val` is the non-null side's value bits.
+@inline(always)
+@overflow(wrap)
+priv fn bool_kleene_one_sided_valid(n_word: u64, other_val: u64, invert_other: bool) -> u64 {
+    if invert_other {
+        n_word | (other_val ^ std.u64.MAX)
+    } else {
+        n_word | other_val
+    }
+}
+
+/// Single-pass one-sided Kleene null buffer computation.
+@overflow(wrap)
+priv fn bool_kleene_nulls_one_sided(
+    nv: arrow.NullView,
+    other_vals: [u8],
+    other_off: u64,
+    len: u64,
+    invert_other: bool
+) -> arrow.NullBuffer fails { arrow.Error } {
+    let nb: u64 = arrow.bit_ceil_bytes(len)
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(nb)
+    let dst: [u8] = out.slice_mut(0u64, nb)
+    let nb_bytes: [u8] = nv.raw_bytes()
+    let nb_off: u64 = nv.bit_offset()
+    let full_words: u64 = len >> 6u64
+    let rem_bits: u64 = len & 63u64
+    let valid_count: u64 = 0u64
+    for w in 0u64..full_words {
+        let a: u64 = bool_load_word(nb_bytes, nb_off, w)
+        let b: u64 = bool_load_word(other_vals, other_off, w)
+        let v: u64 = bool_kleene_one_sided_valid(a, b, invert_other)
+        valid_count += v.popcount()
+        std.bytes.store_u64_le_slice(mut dst, w << 3u64, v)
+    }
+    if rem_bits > 0u64 {
+        let tail_bit: u64 = full_words << 6u64
+        let mask: u64 = (1u64 << rem_bits) - 1u64
+        let a: u64 = bool_load_tail(nb_bytes, nb_off + tail_bit, rem_bits)
+        let b: u64 = bool_load_tail(other_vals, other_off + tail_bit, rem_bits)
+        let v: u64 = bool_kleene_one_sided_valid(a, b, invert_other) & mask
+        valid_count += v.popcount()
+        bool_store_tail(mut dst, full_words << 3u64, v, rem_bits)
+    }
+    let nc: u64 = len - valid_count
+    arrow.NullBuffer.from_parts(arrow.Buffer.from_bytes(move out), 0u64, len, nc)?
+}
+
+/// Quaternary Kleene validity word when both sides have nulls.
+/// `a` = left valid, `b` = left value, `c` = right valid, `d` = right value.
+@inline(always)
+@overflow(wrap)
+priv fn bool_kleene_both_valid(op: bool_KleeneOp, a: u64, b: u64, c: u64, d: u64) -> u64 {
+    let nb: u64 = b ^ std.u64.MAX
+    let nd: u64 = d ^ std.u64.MAX
+    match op {
+        // (a | (c & !d)) & (c | (a & !b))
+        .And => (a | (c & nd)) & (c | (a & nb))
+        // (a | (c & d)) & (c | (a & b))
+        .Or => (a | (c & d)) & (c | (a & b))
+        // and_kleene(left, !right): substitute !d for d => (a | (c & d)) & (c | (a & !b))
+        .AndNot => (a | (c & d)) & (c | (a & nb))
+    }
+}
+
+/// Shared Kleene kernel for `and_kleene`, `or_kleene`, and `and_not_kleene`.
+@overflow(wrap)
+priv fn bool_kleene_kernel(
+    left: arrow.BooleanArray,
+    right: arrow.BooleanArray,
+    op: bool_KleeneOp
+) -> arrow.BooleanArray fails { arrow.Error } {
+    if left.len() != right.len() {
+        fail arrow.Error.LengthMismatch
+    }
+    let len: u64 = left.len()
+    if len == 0u64 {
+        return arrow.BooleanArray.from_parts(arrow.Buffer.empty(), arrow.NullBuffer.none(0u64), 0u64, 0u64)?
+    }
+    let lv: [u8] = left.values_bytes()
+    let lo: u64 = left.offset()
+    let rv: [u8] = right.values_bytes()
+    let ro: u64 = right.offset()
+    let ln: arrow.NullView = left.nulls_view()
+    let rn: arrow.NullView = right.nulls_view()
+    let l_has: bool = ln.has_bitmap() && ln.null_count() > 0u64
+    let r_has: bool = rn.has_bitmap() && rn.null_count() > 0u64
+
+    let bin_op: bool_BinOp = match op {
+        .And => .And
+        .Or => .Or
+        .AndNot => .AndNot
+    }
+    let values: arrow.Buffer = bool_bin_values(lv, lo, rv, ro, len, bin_op)
+
+    if !l_has && !r_has {
+        return arrow.BooleanArray.from_parts(move values, arrow.NullBuffer.none(len), 0u64, len)?
+    }
+    if l_has && !r_has {
+        // Right is all-valid. Output valid iff left valid OR right forces the result:
+        // And: right == false (!d); Or: right == true (d); AndNot: !right == false <=> right == true (d).
+        let inv: bool = op is .And
+        let nulls: arrow.NullBuffer = bool_kleene_nulls_one_sided(ln, rv, ro, len, inv)?
+        return arrow.BooleanArray.from_parts(move values, move nulls, 0u64, len)?
+    }
+    if !l_has && r_has {
+        // Left is all-valid. Output valid iff right valid OR left forces the result:
+        // And / AndNot: left == false (!b); Or: left == true (b).
+        let inv: bool = !(op is .Or)
+        let nulls: arrow.NullBuffer = bool_kleene_nulls_one_sided(rn, lv, lo, len, inv)?
+        return arrow.BooleanArray.from_parts(move values, move nulls, 0u64, len)?
+    }
+
+    // Both sides have nulls: quaternary bit-packed pass.
+    let nb: u64 = arrow.bit_ceil_bytes(len)
+    let out: std.bytes.Bytes = std.bytes.Bytes.zeroed(nb)
+    let dst: [u8] = out.slice_mut(0u64, nb)
+    let lnb: [u8] = ln.raw_bytes()
+    let lno: u64 = ln.bit_offset()
+    let rnb: [u8] = rn.raw_bytes()
+    let rno: u64 = rn.bit_offset()
+    let full_words: u64 = len >> 6u64
+    let rem_bits: u64 = len & 63u64
+    let valid_count: u64 = 0u64
+    for w in 0u64..full_words {
+        let a: u64 = bool_load_word(lnb, lno, w)
+        let b: u64 = bool_load_word(lv, lo, w)
+        let c: u64 = bool_load_word(rnb, rno, w)
+        let d: u64 = bool_load_word(rv, ro, w)
+        let v: u64 = bool_kleene_both_valid(op, a, b, c, d)
+        valid_count += v.popcount()
+        std.bytes.store_u64_le_slice(mut dst, w << 3u64, v)
+    }
+    if rem_bits > 0u64 {
+        let tail_bit: u64 = full_words << 6u64
+        let mask: u64 = (1u64 << rem_bits) - 1u64
+        let a: u64 = bool_load_tail(lnb, lno + tail_bit, rem_bits)
+        let b: u64 = bool_load_tail(lv, lo + tail_bit, rem_bits)
+        let c: u64 = bool_load_tail(rnb, rno + tail_bit, rem_bits)
+        let d: u64 = bool_load_tail(rv, ro + tail_bit, rem_bits)
+        let v: u64 = bool_kleene_both_valid(op, a, b, c, d) & mask
+        valid_count += v.popcount()
+        bool_store_tail(mut dst, full_words << 3u64, v, rem_bits)
+    }
+    let nc: u64 = len - valid_count
+    let nulls: arrow.NullBuffer = arrow.NullBuffer.from_parts(arrow.Buffer.from_bytes(move out), 0u64, len, nc)?
+    arrow.BooleanArray.from_parts(move values, move nulls, 0u64, len)?
+}
+
+/// Return true iff `input` has any logical nulls (including inside nested dictionary values).
+priv fn bool_has_logical_nulls(input: arrow.Array) -> bool {
+    match input {
+        .Null(n) => n.len() > 0u64
+        .Dictionary(d) => d.null_count() > 0u64 || bool_has_logical_nulls(d.values())
+        _ => input.null_count() > 0u64
+    }
+}
+
+/// Evaluate whether row `i` of `input` is logically valid (handling Null and Dictionary arrays).
+priv fn bool_is_logically_valid(input: arrow.Array, i: u64) -> bool {
+    match input {
+        .Null(_) => false
+        .Dictionary(d) => {
+            if !d.is_valid(i) {
+                return false
+            }
+            let k: u64 = d.key_index(i)
+            bool_is_logically_valid(d.values(), k)
+        }
+        _ => input.is_valid(i)
+    }
+}
+
+/// Return a non-null `BooleanArray` for `is_null` (`want_null == true`) or `is_not_null`.
+priv fn bool_null_predicate(input: arrow.Array, want_null: bool) -> arrow.BooleanArray fails { arrow.Error } {
+    let len: u64 = input.len()
+    if len == 0u64 {
+        return arrow.BooleanArray.from_parts(arrow.Buffer.empty(), arrow.NullBuffer.none(0u64), 0u64, 0u64)?
+    }
+    match input {
+        .Null(_) => {
+            let values: arrow.Buffer = bool_fill_bits(len, want_null)
+            arrow.BooleanArray.from_parts(move values, arrow.NullBuffer.none(len), 0u64, len)?
+        }
+        .Dictionary(d) => {
+            if !bool_has_logical_nulls(d.values()) {
+                return bool_null_predicate_from_view(d.keys().nulls_view(), len, want_null)?
+            }
+            let bb: arrow.BitmapBuilder = arrow.BitmapBuilder.with_capacity(len)
+            for i in 0u64..len {
+                let valid: bool = bool_is_logically_valid(input, i)
+                bb.append(if want_null { !valid } else { valid })
+            }
+            arrow.BooleanArray.from_parts(bb.finish_buffer(), arrow.NullBuffer.none(len), 0u64, len)?
+        }
+        .Boolean(x) => bool_null_predicate_from_view(x.nulls_view(), len, want_null)?
+        .Primitive(x) => bool_null_predicate_from_view(x.nulls_view(), len, want_null)?
+        .Binary(x) => bool_null_predicate_from_view(x.nulls_view(), len, want_null)?
+        .FixedSizeBinary(x) => bool_null_predicate_from_view(x.nulls_view(), len, want_null)?
+        .List(x) => bool_null_predicate_from_view(x.nulls_view(), len, want_null)?
+        .FixedSizeList(x) => bool_null_predicate_from_view(x.nulls_view(), len, want_null)?
+        .Struct(x) => bool_null_predicate_from_view(x.nulls_view(), len, want_null)?
+    }
+}
+
+priv fn bool_null_predicate_from_view(
+    nv: arrow.NullView,
+    len: u64,
+    want_null: bool
+) -> arrow.BooleanArray fails { arrow.Error } {
+    if !nv.has_bitmap() || nv.null_count() == 0u64 {
+        let values: arrow.Buffer = bool_fill_bits(len, !want_null)
+        return arrow.BooleanArray.from_parts(move values, arrow.NullBuffer.none(len), 0u64, len)?
+    }
+    let values: arrow.Buffer = if want_null {
+        bool_invert_bits(nv.raw_bytes(), nv.bit_offset(), len)
+    } else {
+        arrow.Buffer.from_bytes(arrow.copy_bit_slice(nv.raw_bytes(), nv.bit_offset(), len))
+    }
+    arrow.BooleanArray.from_parts(move values, arrow.NullBuffer.none(len), 0u64, len)?
+}
+
+// ---------------------------------------------------------------------------
+// Public Boolean Kernels
+// ---------------------------------------------------------------------------
+
+/// Element-wise logical AND with SQL null propagation (null if either side is null).
+pub fn and(left: arrow.BooleanArray, right: arrow.BooleanArray) -> arrow.BooleanArray fails { arrow.Error } {
+    bool_binary_kernel(left, right, .And)?
+}
+
+/// Element-wise logical OR with SQL null propagation (null if either side is null).
+pub fn or(left: arrow.BooleanArray, right: arrow.BooleanArray) -> arrow.BooleanArray fails { arrow.Error } {
+    bool_binary_kernel(left, right, .Or)?
+}
+
+/// Element-wise logical AND with 3-valued Kleene logic (`false AND null = false`).
+pub fn and_kleene(left: arrow.BooleanArray, right: arrow.BooleanArray) -> arrow.BooleanArray fails { arrow.Error } {
+    bool_kleene_kernel(left, right, .And)?
+}
+
+/// Element-wise logical OR with 3-valued Kleene logic (`true OR null = true`).
+pub fn or_kleene(left: arrow.BooleanArray, right: arrow.BooleanArray) -> arrow.BooleanArray fails { arrow.Error } {
+    bool_kleene_kernel(left, right, .Or)?
+}
+
+/// Element-wise `left AND NOT right` with SQL null propagation.
+pub fn and_not(left: arrow.BooleanArray, right: arrow.BooleanArray) -> arrow.BooleanArray fails { arrow.Error } {
+    bool_binary_kernel(left, right, .AndNot)?
+}
+
+/// Element-wise `left AND NOT right` with 3-valued Kleene logic (`and_kleene(left, not(right))`).
+pub fn and_not_kleene(left: arrow.BooleanArray, right: arrow.BooleanArray) -> arrow.BooleanArray fails { arrow.Error } {
+    bool_kleene_kernel(left, right, .AndNot)?
+}
+
+/// Element-wise logical NOT preserving null positions.
+pub fn not(input: arrow.BooleanArray) -> arrow.BooleanArray fails { arrow.Error } {
+    let len: u64 = input.len()
+    if len == 0u64 {
+        return arrow.BooleanArray.from_parts(arrow.Buffer.empty(), arrow.NullBuffer.none(0u64), 0u64, 0u64)?
+    }
+    let values: arrow.Buffer = bool_invert_bits(input.values_bytes(), input.offset(), len)
+    let nulls: arrow.NullBuffer = input.nulls_view().to_owned()
+    arrow.BooleanArray.from_parts(move values, move nulls, 0u64, len)?
+}
+
+/// Return a non-null `BooleanArray` indicating whether each logical element of `input` is null.
+pub fn is_null(input: arrow.Array) -> arrow.BooleanArray fails { arrow.Error } {
+    bool_null_predicate(input, true)?
+}
+
+/// Return a non-null `BooleanArray` indicating whether each logical element of `input` is non-null.
+pub fn is_not_null(input: arrow.Array) -> arrow.BooleanArray fails { arrow.Error } {
+    bool_null_predicate(input, false)?
+}

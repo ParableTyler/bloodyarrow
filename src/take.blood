@@ -14,8 +14,8 @@ pub fn take_record_batch_indices(batch: arrow.RecordBatch, indices: [u64]) -> ar
     take_batch_checked(batch, indices)?
 }
 
-/// Gather primitive or Null values by a nullable integer array. All valid
-/// indices must be in bounds. Invalid slots do not read their payload.
+/// Gather values from any Arrow array by a nullable integer index array.
+/// All valid indices must be in bounds. Invalid slots do not read their payload.
 pub fn take(values: arrow.Array, indices: arrow.Array) -> arrow.Array fails { arrow.Error } {
     let checked = checked_take_indices(indices, values.len())?
     take_checked(values, checked)?
@@ -68,23 +68,31 @@ priv fn take_batch_checked(batch: arrow.RecordBatch, indices: [u64]) -> arrow.Re
 }
 
 priv fn take_checked(values: arrow.Array, indices: [u64]) -> arrow.Array fails { arrow.Error } {
+    if indices.is_empty() { return arrow.Array.new_empty(values.data_type())? }
     match values {
-        .Primitive(p) => take_primitive(p, indices)?,
         .Null(_) => arrow.Array.Null(arrow.NullArray.new(indices.len())),
-        _ => fail arrow.Error.UnsupportedType,
+        .Boolean(b) => take_boolean(b, indices)?,
+        .Primitive(p) => take_primitive(p, indices)?,
+        .Binary(b) => take_bytes(b, indices)?,
+        .FixedSizeBinary(b) => take_fixed_size_binary(b, indices)?,
+        .Dictionary(d) => take_dict(d, indices)?,
+        .List(l) => take_list(l, indices)?,
+        .FixedSizeList(l) => take_fixed_size_list(l, indices)?,
+        .Struct(s) => take_struct(s, indices)?,
     }
 }
 
 // Fuse take_native and take_nulls. Arrow's raw_values and is_valid honor
 // independent byte and bit offsets. No null bitmap is allocated until needed.
-priv fn take_primitive(values: arrow.PrimitiveArray, indices: [u64]) -> arrow.Array fails { arrow.Error } {
+priv fn take_primitive_array(values: arrow.PrimitiveArray, indices: [u64]) -> arrow.PrimitiveArray fails { arrow.Error } {
     let width = values.byte_width()
     if indices.len() > std.u64.MAX / width { fail arrow.Error.IntegerOverflow }
     let src = values.raw_values()
     let bytes = std.bytes.Bytes.with_capacity(indices.len() * width)
     let nulls = arrow.NullBuilder.with_capacity(indices.len())
+    let has_src_nulls = values.null_count() > 0
     for index in indices {
-        if index == std.u64.MAX || !values.is_valid(index) {
+        if index == std.u64.MAX || (has_src_nulls && !values.is_valid(index)) {
             bytes.resize(bytes.len() + width, 0)
             nulls.append_null()
         } else {
@@ -93,5 +101,435 @@ priv fn take_primitive(values: arrow.PrimitiveArray, indices: [u64]) -> arrow.Ar
             nulls.append_valid()
         }
     }
-    arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(values.data_type().to_owned(), arrow.Buffer.from_bytes(move bytes), arrow.NullBuilder.finish(move nulls), 0, indices.len())?)
+    arrow.PrimitiveArray.from_parts(
+        values.data_type().to_owned(),
+        arrow.Buffer.from_bytes(move bytes),
+        arrow.NullBuilder.finish(move nulls),
+        0,
+        indices.len(),
+    )?
+}
+
+priv fn take_primitive(values: arrow.PrimitiveArray, indices: [u64]) -> arrow.Array fails { arrow.Error } {
+    arrow.Array.Primitive(take_primitive_array(values, indices)?)
+}
+
+// Honor independent value and validity bit offsets in BooleanArray.
+priv fn take_boolean(values: arrow.BooleanArray, indices: [u64]) -> arrow.Array fails { arrow.Error } {
+    let bits = arrow.BitmapBuilder.with_capacity(indices.len())
+    let nulls = arrow.NullBuilder.with_capacity(indices.len())
+    let has_src_nulls = values.null_count() > 0
+    for index in indices {
+        if index == std.u64.MAX || (has_src_nulls && !values.is_valid(index)) {
+            bits.append(false)
+            nulls.append_null()
+        } else {
+            bits.append(values.value(index))
+            nulls.append_valid()
+        }
+    }
+    arrow.Array.Boolean(arrow.BooleanArray.from_parts(
+        arrow.BitmapBuilder.finish_buffer(move bits),
+        arrow.NullBuilder.finish(move nulls),
+        0,
+        indices.len(),
+    )?)
+}
+
+// Two-pass gather for Utf8, LargeUtf8, Binary and LargeBinary: pass 1 checks
+// i32/i64 offset overflow before allocating the payload buffer.
+priv fn take_bytes(values: arrow.BinaryArray, indices: [u64]) -> arrow.Array fails { arrow.Error } {
+    let is_large = values.is_large()
+    let is_utf8 = values.is_utf8()
+    let off_width: u64 = if is_large { 8 } else { 4 }
+    let max_off: u64 = if is_large { 9_223_372_036_854_775_807 } else { 2_147_483_647 }
+    let off_slots = arrow.checked_add_u64(indices.len(), 1)?
+    let off_bytes = arrow.checked_mul_u64(off_slots, off_width)?
+    let offsets = std.bytes.Bytes.with_capacity(off_bytes)
+    if is_large { offsets.push_u64_le(0) } else { offsets.push_u32_le(0) }
+    let nulls = arrow.NullBuilder.with_capacity(indices.len())
+    let has_src_nulls = values.null_count() > 0
+    let total_bytes: u64 = 0
+
+    for index in indices {
+        if index == std.u64.MAX || (has_src_nulls && !values.is_valid(index)) {
+            nulls.append_null()
+        } else {
+            let seg_len = values.bytes_at(index).len()
+            if seg_len > max_off - total_bytes { fail arrow.Error.IntegerOverflow }
+            total_bytes += seg_len
+            nulls.append_valid()
+        }
+        if is_large { offsets.push_u64_le(total_bytes) } else { offsets.push_u32_le(total_bytes.to_u32()) }
+    }
+
+    let data = std.bytes.Bytes.with_capacity(total_bytes)
+    if total_bytes > 0 {
+        for index in indices {
+            if index != std.u64.MAX && (!has_src_nulls || values.is_valid(index)) {
+                data.push_bytes(values.bytes_at(index))
+            }
+        }
+    }
+
+    let kind: arrow.BinaryKind = if is_utf8 {
+        if is_large { .LargeUtf8 } else { .Utf8 }
+    } else {
+        if is_large { .LargeBinary } else { .Binary }
+    }
+    arrow.Array.Binary(arrow.BinaryArray.from_parts(
+        kind,
+        arrow.Buffer.from_bytes(move offsets),
+        arrow.Buffer.from_bytes(move data),
+        arrow.NullBuilder.finish(move nulls),
+        0,
+        indices.len(),
+    )?)
+}
+
+// Gather fixed-width binary slots, handling zero byte_width explicitly.
+priv fn take_fixed_size_binary(values: arrow.FixedSizeBinaryArray, indices: [u64]) -> arrow.Array fails { arrow.Error } {
+    let bw = values.byte_width()
+    if bw > 0 && indices.len() > std.u64.MAX / bw { fail arrow.Error.IntegerOverflow }
+    let nulls = arrow.NullBuilder.with_capacity(indices.len())
+    let has_src_nulls = values.null_count() > 0
+    if bw == 0 {
+        for index in indices {
+            if index == std.u64.MAX || (has_src_nulls && !values.is_valid(index)) {
+                nulls.append_null()
+            } else {
+                nulls.append_valid()
+            }
+        }
+        return arrow.Array.FixedSizeBinary(arrow.FixedSizeBinaryArray.from_parts(
+            0,
+            arrow.Buffer.empty(),
+            arrow.NullBuilder.finish(move nulls),
+            0,
+            indices.len(),
+        )?)
+    }
+    let src = values.raw_data()
+    let bytes = std.bytes.Bytes.with_capacity(indices.len() * bw)
+    for index in indices {
+        if index == std.u64.MAX || (has_src_nulls && !values.is_valid(index)) {
+            bytes.resize(bytes.len() + bw, 0)
+            nulls.append_null()
+        } else {
+            let start = index * bw
+            bytes.push_bytes(src[start..start + bw])
+            nulls.append_valid()
+        }
+    }
+    arrow.Array.FixedSizeBinary(arrow.FixedSizeBinaryArray.from_parts(
+        bw.to_i32(),
+        arrow.Buffer.from_bytes(move bytes),
+        arrow.NullBuilder.finish(move nulls),
+        0,
+        indices.len(),
+    )?)
+}
+
+// Preserve dictionary values while taking keys and propagating null indices.
+priv fn take_dict(values: arrow.DictionaryArray, indices: [u64]) -> arrow.Array fails { arrow.Error } {
+    let new_keys = take_primitive_array(values.keys(), indices)?
+    let dict_vals = values.values().slice(0, values.values().len())?
+    arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(
+        values.key_type(),
+        values.is_ordered(),
+        move new_keys,
+        move dict_vals,
+    )?)
+}
+
+// Two-pass gather for List and LargeList: pass 1 checks i32/i64 offset overflow
+// before collecting child indices. Null list rows emit empty offset ranges.
+priv fn take_list(values: arrow.ListArray, indices: [u64]) -> arrow.Array fails { arrow.Error } {
+    let is_large = values.is_large()
+    let off_width: u64 = if is_large { 8 } else { 4 }
+    let max_off: u64 = if is_large { 9_223_372_036_854_775_807 } else { 2_147_483_647 }
+    let off_slots = arrow.checked_add_u64(indices.len(), 1)?
+    let off_bytes = arrow.checked_mul_u64(off_slots, off_width)?
+    let offsets = std.bytes.Bytes.with_capacity(off_bytes)
+    if is_large { offsets.push_u64_le(0) } else { offsets.push_u32_le(0) }
+    let nulls = arrow.NullBuilder.with_capacity(indices.len())
+    let has_src_nulls = values.null_count() > 0
+    let total_elems: u64 = 0
+
+    for index in indices {
+        if index == std.u64.MAX || (has_src_nulls && !values.is_valid(index)) {
+            nulls.append_null()
+        } else {
+            let (start, end) = values.value_range(index)
+            let seg_len = end - start
+            if seg_len > max_off - total_elems { fail arrow.Error.IntegerOverflow }
+            total_elems += seg_len
+            nulls.append_valid()
+        }
+        if is_large { offsets.push_u64_le(total_elems) } else { offsets.push_u32_le(total_elems.to_u32()) }
+    }
+
+    let child_indices: Vec<u64> = Vec.with_capacity(total_elems)
+    if total_elems > 0 {
+        for index in indices {
+            if index != std.u64.MAX && (!has_src_nulls || values.is_valid(index)) {
+                let (start, end) = values.value_range(index)
+                for j in start..end { child_indices.push(j) }
+            }
+        }
+    }
+
+    let taken_child = take_checked(values.values(), child_indices.view_of())?
+    arrow.Array.List(arrow.ListArray.from_parts(
+        values.item_field().to_owned(),
+        is_large,
+        arrow.Buffer.from_bytes(move offsets),
+        move taken_child,
+        arrow.NullBuilder.finish(move nulls),
+        0,
+        indices.len(),
+    )?)
+}
+
+// Gather list_size child elements per row, honoring FixedSizeList offset.
+// Nullable item fields propagate parent/index nulls into child slots;
+// non-nullable item fields keep zero child nulls masked by parent validity.
+priv fn take_fixed_size_list(values: arrow.FixedSizeListArray, indices: [u64]) -> arrow.Array fails { arrow.Error } {
+    let list_size = values.list_size()
+    let total_child = arrow.checked_mul_u64(indices.len(), list_size)?
+    let nulls = arrow.NullBuilder.with_capacity(indices.len())
+    let has_src_nulls = values.null_count() > 0
+    for index in indices {
+        if index == std.u64.MAX || (has_src_nulls && !values.is_valid(index)) {
+            nulls.append_null()
+        } else {
+            nulls.append_valid()
+        }
+    }
+    let out_nulls = arrow.NullBuilder.finish(move nulls)
+    let item_field = values.item_field().to_owned()
+    let child = values.values()
+    let src_offset = values.offset()
+
+    let taken_child = if total_child == 0 {
+        arrow.Array.new_empty(child.data_type())?
+    } else if item_field.nullable {
+        let child_indices: Vec<u64> = Vec.with_capacity(total_child)
+        for index in indices {
+            if index == std.u64.MAX || (has_src_nulls && !values.is_valid(index)) {
+                for _ in 0..list_size { child_indices.push(std.u64.MAX) }
+            } else {
+                let base = (src_offset + index) * list_size
+                for j in 0..list_size { child_indices.push(base + j) }
+            }
+        }
+        take_checked(child, child_indices.view_of())?
+    } else if child.len() == 0 {
+        take_dummy_nonnull_array(item_field.data_type, total_child)?
+    } else {
+        let child_indices: Vec<u64> = Vec.with_capacity(total_child)
+        for index in indices {
+            if index == std.u64.MAX {
+                for _ in 0..list_size { child_indices.push(0) }
+            } else {
+                let base = (src_offset + index) * list_size
+                for j in 0..list_size { child_indices.push(base + j) }
+            }
+        }
+        take_checked(child, child_indices.view_of())?
+    }
+
+    arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(
+        move item_field,
+        list_size.to_i32(),
+        move taken_child,
+        move out_nulls,
+        0,
+        indices.len(),
+    )?)
+}
+
+// Combine parent struct validity with index validity. Nullable children receive
+// null indices directly; non-nullable children keep zero nulls masked by parent.
+priv fn take_struct(values: arrow.StructArray, indices: [u64]) -> arrow.Array fails { arrow.Error } {
+    let nulls = arrow.NullBuilder.with_capacity(indices.len())
+    let has_src_nulls = values.null_count() > 0
+    let has_null_index = false
+    for index in indices {
+        if index == std.u64.MAX {
+            has_null_index = true
+            nulls.append_null()
+        } else if has_src_nulls && !values.is_valid(index) {
+            nulls.append_null()
+        } else {
+            nulls.append_valid()
+        }
+    }
+    let out_nulls = arrow.NullBuilder.finish(move nulls)
+    let n_fields = values.num_fields()
+    let src_fields = values.fields()
+    let out_fields: Vec<arrow.Field> = Vec.with_capacity(n_fields)
+    for i in 0..n_fields { out_fields.push(src_fields[i].clone()) }
+
+    let nonnull_indices: Vec<u64> = []
+    let built_nonnull = false
+    let out_cols: Vec<arrow.Array> = Vec.with_capacity(n_fields)
+    for i in 0..n_fields {
+        let col = values.column(i)
+        if src_fields[i].nullable || !has_null_index {
+            out_cols.push(take_checked(col, indices)?)
+        } else if values.len() == 0 {
+            out_cols.push(take_dummy_nonnull_array(src_fields[i].data_type, indices.len())?)
+        } else {
+            if !built_nonnull {
+                nonnull_indices = Vec.with_capacity(indices.len())
+                for index in indices {
+                    nonnull_indices.push(if index == std.u64.MAX { 0 } else { index })
+                }
+                built_nonnull = true
+            }
+            out_cols.push(take_checked(col, nonnull_indices.view_of())?)
+        }
+    }
+    arrow.Array.Struct(arrow.StructArray.from_parts(move out_fields, move out_cols, move out_nulls, indices.len())?)
+}
+
+priv fn take_dummy_binary(kind: arrow.BinaryKind, is_large: bool, len: u64) -> arrow.Array fails { arrow.Error } {
+    let off_width: u64 = if is_large { 8 } else { 4 }
+    let off_slots = arrow.checked_add_u64(len, 1)?
+    let off_bytes = arrow.checked_mul_u64(off_slots, off_width)?
+    arrow.Array.Binary(arrow.BinaryArray.from_parts(
+        kind,
+        arrow.Buffer.zeroed(off_bytes),
+        arrow.Buffer.empty(),
+        arrow.NullBuffer.none(len),
+        0,
+        len,
+    )?)
+}
+
+// Build a valid non-null placeholder array for masked rows when taking all-null
+// indices from an empty Struct or FixedSizeList containing non-nullable children.
+priv fn take_dummy_nonnull_array(dt: arrow.DataType, len: u64) -> arrow.Array fails { arrow.Error } {
+    if len == 0 { return arrow.Array.new_empty(dt)? }
+    match dt {
+        .Null => fail arrow.Error.NullabilityViolation,
+        .Boolean => arrow.Array.Boolean(arrow.BooleanArray.from_parts(
+            arrow.Buffer.zeroed(arrow.bit_ceil_bytes(len)),
+            arrow.NullBuffer.none(len),
+            0,
+            len,
+        )?),
+        .Utf8 => take_dummy_binary(.Utf8, false, len)?,
+        .LargeUtf8 => take_dummy_binary(.LargeUtf8, true, len)?,
+        .Binary => take_dummy_binary(.Binary, false, len)?,
+        .LargeBinary => take_dummy_binary(.LargeBinary, true, len)?,
+        .FixedSizeBinary { byte_width } => {
+            if byte_width < 0 { fail arrow.Error.InvalidSchema }
+            let nbytes = arrow.checked_mul_u64(len, byte_width.to_u64())?
+            arrow.Array.FixedSizeBinary(arrow.FixedSizeBinaryArray.from_parts(
+                byte_width,
+                arrow.Buffer.zeroed(nbytes),
+                arrow.NullBuffer.none(len),
+                0,
+                len,
+            )?)
+        },
+        .List { item } => {
+            let f = item.view().to_owned()
+            let child = arrow.Array.new_empty(f.data_type)?
+            let off_slots = arrow.checked_add_u64(len, 1)?
+            let off_bytes = arrow.checked_mul_u64(off_slots, 4)?
+            arrow.Array.List(arrow.ListArray.from_parts(
+                move f,
+                false,
+                arrow.Buffer.zeroed(off_bytes),
+                move child,
+                arrow.NullBuffer.none(len),
+                0,
+                len,
+            )?)
+        },
+        .LargeList { item } => {
+            let f = item.view().to_owned()
+            let child = arrow.Array.new_empty(f.data_type)?
+            let off_slots = arrow.checked_add_u64(len, 1)?
+            let off_bytes = arrow.checked_mul_u64(off_slots, 8)?
+            arrow.Array.List(arrow.ListArray.from_parts(
+                move f,
+                true,
+                arrow.Buffer.zeroed(off_bytes),
+                move child,
+                arrow.NullBuffer.none(len),
+                0,
+                len,
+            )?)
+        },
+        .FixedSizeList { item, list_size } => {
+            if list_size < 0 { fail arrow.Error.InvalidSchema }
+            let f = item.view().to_owned()
+            let total_child = arrow.checked_mul_u64(len, list_size.to_u64())?
+            let child = if total_child == 0 {
+                arrow.Array.new_empty(f.data_type)?
+            } else if f.nullable && f.data_type == .Null {
+                arrow.Array.Null(arrow.NullArray.new(total_child))
+            } else {
+                take_dummy_nonnull_array(f.data_type, total_child)?
+            }
+            arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(
+                move f,
+                list_size,
+                move child,
+                arrow.NullBuffer.none(len),
+                0,
+                len,
+            )?)
+        },
+        .Struct { fields } => {
+            let out_fields: Vec<arrow.Field> = Vec.with_capacity(fields.len())
+            let cols: Vec<arrow.Array> = Vec.with_capacity(fields.len())
+            for i in 0..fields.len() {
+                let f = fields[i].clone()
+                let c = if f.nullable && f.data_type == .Null {
+                    arrow.Array.Null(arrow.NullArray.new(len))
+                } else {
+                    take_dummy_nonnull_array(f.data_type, len)?
+                }
+                out_fields.push(move f)
+                cols.push(move c)
+            }
+            arrow.Array.Struct(arrow.StructArray.from_parts(
+                move out_fields,
+                move cols,
+                arrow.NullBuffer.none(len),
+                len,
+            )?)
+        },
+        .Dictionary { key_type, value_type, ordered } => {
+            let key_bytes = arrow.checked_mul_u64(len, key_type.byte_width())?
+            let keys = arrow.PrimitiveArray.from_parts(
+                key_type.to_data_type(),
+                arrow.Buffer.zeroed(key_bytes),
+                arrow.NullBuffer.none(len),
+                0,
+                len,
+            )?
+            let vals = match value_type.view() {
+                .Null => arrow.Array.Null(arrow.NullArray.new(1)),
+                _ => take_dummy_nonnull_array(value_type.view(), 1)?,
+            }
+            arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(key_type, ordered, move keys, move vals)?)
+        },
+        _ => {
+            let .Some(bw) = dt.primitive_byte_width() else { fail arrow.Error.UnsupportedType }
+            let nbytes = arrow.checked_mul_u64(len, bw)?
+            arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(
+                dt.clone(),
+                arrow.Buffer.zeroed(nbytes),
+                arrow.NullBuffer.none(len),
+                0,
+                len,
+            )?)
+        },
+    }
 }

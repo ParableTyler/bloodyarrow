@@ -1,0 +1,98 @@
+namespace bloodyarrow
+
+// Cross-module integration tests exercising take, filter, concat, interleave,
+// BatchCoalescer, sort/lexsort, cmp, partition, Kleene boolean, aggregate,
+// arithmetic/nullif/zip, and Flight splitting together on shared Arrow batches.
+
+test "sort and lexsort materialize Utf8, Boolean and Dictionary arrays via full-type take" {
+    let sb = arrow.StringBuilder.new()
+    sb.append("cherry")?
+    sb.append_null()
+    sb.append("apple")?
+    sb.append("banana")?
+    let strs = arrow.StringBuilder.finish(move sb)
+    let sorted = sort(strs, SortOptions { descending: false, nulls_first: true })?
+    let .Binary(out) = sorted else { assert false; return }
+    assert !out.is_valid(0)
+    assert out.get_str(1)? == .Some("apple")
+    assert out.get_str(2)? == .Some("banana")
+    assert out.get_str(3)? == .Some("cherry")
+
+    let sorted_desc = sort_limit(strs, SortOptions { descending: true, nulls_first: false }, .Some(2))?
+    let .Binary(top2) = sorted_desc else { assert false; return }
+    assert top2.len() == 2
+    assert top2.get_str(0)? == .Some("cherry")
+    assert top2.get_str(1)? == .Some("banana")
+
+    let keys = arrow.Array.from_i32s([2i32, 0i32, 1i32, 0i32])
+    let .Primitive(key_prim) = move keys else { assert false; return }
+    let vb = arrow.StringBuilder.new()
+    vb.append("beta")?
+    vb.append("gamma")?
+    vb.append("alpha")?
+    let dict = arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(.Int32, false, move key_prim, arrow.StringBuilder.finish(move vb))?)
+    let nums = arrow.Array.from_i64s([10i64, 30i64, 20i64, 15i64])
+    let lex = lexsort([
+        SortColumn { values: dict, options: SortOptions { descending: false, nulls_first: false } },
+        SortColumn { values: nums, options: SortOptions { descending: true, nulls_first: false } },
+    ], .None)?
+    assert lex.len() == 2
+    let .Primitive(lex_nums) = lex[1] else { assert false; return }
+    assert lex_nums.i64_at(0) == 10 && lex_nums.i64_at(1) == 30 && lex_nums.i64_at(2) == 15 && lex_nums.i64_at(3) == 20
+}
+
+test "end-to-end columnar query pipeline: cmp, Kleene bool, filter, arith, lexsort, partition, interleave and coalesce" {
+    let sb = arrow.StringBuilder.new()
+    sb.append("east")?; sb.append("west")?; sb.append("east")?; sb.append("north")?; sb.append("west")?; sb.append("east")?
+    let regions = arrow.StringBuilder.finish(move sb)
+    let prices = arrow.Array.from_i64s([100i64, 50i64, 200i64, 10i64, 150i64, 200i64])
+    let fees = arrow.Array.from_i64s([5i64, 5i64, 10i64, 1i64, 15i64, 20i64])
+    let total = add(prices, fees)?
+
+    // WHERE total >= 100 AND (region = 'east' OR region = 'west')
+    let ge_100 = gt_eq_scalar(total, .Int64(100))?
+    let is_east = eq_scalar(regions, .Utf8("east"))?
+    let is_west = eq_scalar(regions, .Utf8("west"))?
+    let in_rw = or_kleene(is_east, is_west)?
+    let mask = and_kleene(ge_100, in_rw)?
+
+    let schema = arrow.Schema.new([
+        arrow.Field.new("region", .Utf8, true),
+        arrow.Field.new("total", .Int64, true),
+    ])
+    let batch = arrow.RecordBatch.new(schema.clone(), [move regions, move total])?
+    let filtered = filter_record_batch(batch, arrow.Array.Boolean(move mask))?
+    assert filtered.num_rows() == 4
+
+    // ORDER BY region ASC, total DESC
+    let idx = lexsort_to_indices([
+        SortColumn { values: filtered.column(0).slice(0, filtered.num_rows())?, options: SortOptions {} },
+        SortColumn { values: filtered.column(1).slice(0, filtered.num_rows())?, options: SortOptions { descending: true, nulls_first: false } },
+    ], .None)?
+    let ordered = take_record_batch(filtered, idx)?
+
+    // Partition by region: expected ["east" (3 rows: 220, 210, 105), "west" (1 row: 165)]
+    let parts = partition([ordered.column(0).slice(0, ordered.num_rows())?])?
+    assert parts.len() == 2
+    assert parts[0] == PartitionRange { start: 0, end: 3 }
+    assert parts[1] == PartitionRange { start: 3, end: 4 }
+
+    // Split into 2 halves, interleave back in reverse, coalesce with fetch=3, verify sum
+    let left = ordered.slice(0, 2)?
+    let right = ordered.slice(2, 2)?
+    let interleaved = interleave_record_batch([left, right], [(0u64, 0u64), (1u64, 0u64), (0u64, 1u64), (1u64, 1u64)])?
+
+    let coalescer = BatchCoalescer.new(schema, 2).with_fetch(.Some(3))
+    let status = coalescer.push_batch(interleaved.slice(0, 2)?)?
+    assert status == .Continue
+    let status2 = coalescer.push_batch(interleaved.slice(2, 2)?)?
+    assert status2 == .LimitReached
+    coalescer.finish_buffered_batch()?
+
+    let out_batches: Vec<arrow.RecordBatch> = []
+    while coalescer.next_completed_batch() is .Some(b) { out_batches.push(move b) }
+    let final_batch = concat_batches(schema, out_batches)?
+    assert final_batch.num_rows() == 3
+    // Interleaved totals were [220, 105, 210, 165]; fetch=3 keeps [220, 105, 210] -> sum 535.
+    assert sum_i64(final_batch.column(1))? == .Some(535i64)
+}

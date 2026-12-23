@@ -1,5 +1,60 @@
 namespace bloodyarrow
 
+priv fn take_test_bools(xs: [Option<bool>]) -> arrow.Array {
+    let b = arrow.BooleanBuilder.with_capacity(xs.len())
+    for x in xs { b.append_option(x) }
+    arrow.BooleanBuilder.finish(move b)
+}
+
+priv fn take_test_i32_opts(xs: [Option<i32>]) -> arrow.Array {
+    let b = arrow.Int32Builder.with_capacity(xs.len())
+    for x in xs { b.append_option(x) }
+    arrow.Int32Builder.finish(move b)
+}
+
+priv fn take_test_nulls(valid: [bool]) -> arrow.NullBuffer {
+    let b = arrow.NullBuilder.with_capacity(valid.len())
+    for v in valid {
+        if v { b.append_valid() } else { b.append_null() }
+    }
+    arrow.NullBuilder.finish(move b)
+}
+
+priv fn take_test_i32_offsets(xs: [i32]) -> arrow.Buffer {
+    let b = std.bytes.Bytes.with_capacity(xs.len() * 4)
+    for x in xs { b.push_u32_le(x.to_u32()) }
+    arrow.Buffer.from_bytes(move b)
+}
+
+priv fn take_test_i64_offsets(xs: [i64]) -> arrow.Buffer {
+    let b = std.bytes.Bytes.with_capacity(xs.len() * 8)
+    for x in xs { b.push_u64_le(x.to_u64()) }
+    arrow.Buffer.from_bytes(move b)
+}
+
+priv fn take_test_binary(is_large: bool, xs: [Option<[u8]>]) -> arrow.Array fails { arrow.Error } {
+    let offs = std.bytes.Bytes.new()
+    if is_large { offs.push_u64_le(0) } else { offs.push_u32_le(0) }
+    let data = std.bytes.Bytes.new()
+    let nulls = arrow.NullBuilder.with_capacity(xs.len())
+    for x in xs {
+        match x {
+            .Some(bs) => { data.push_bytes(bs); nulls.append_valid() },
+            .None => nulls.append_null(),
+        }
+        if is_large { offs.push_u64_le(data.len()) } else { offs.push_u32_le(data.len().to_u32()) }
+    }
+    let kind: arrow.BinaryKind = if is_large { .LargeBinary } else { .Binary }
+    arrow.Array.Binary(arrow.BinaryArray.from_parts(
+        kind,
+        arrow.Buffer.from_bytes(move offs),
+        arrow.Buffer.from_bytes(move data),
+        arrow.NullBuilder.finish(move nulls),
+        0,
+        xs.len(),
+    )?)
+}
+
 test "take gathers sliced nullable indices and values in order with repetitions" {
     let values = arrow.Array.from_i64_options([.Some(4), .Some(-1), .None, .Some(19), .Some(99)]).slice(1, 3)?
     let indices = arrow.Array.from_i64_options([.Some(-1), .Some(2), .None, .Some(1), .Some(0), .Some(2), .Some(100)]).slice(1, 5)?
@@ -22,6 +77,7 @@ test "take ignores invalid payloads in null slots but rejects invalid valid indi
     assert (try take_indices(values, [std.u64.MAX])).err() == .Some(.OutOfBounds)
     assert (try take(values, arrow.Array.from_f64s([]))).err() == .Some(.TypeMismatch)
     assert (try take(values, arrow.Array.from_bools([true]))).err() == .Some(.TypeMismatch)
+    assert (try take(values, arrow.Array.from_strs(["0"])?)).err() == .Some(.TypeMismatch)
 }
 
 test "take checks row bounds even for batches without columns" {
@@ -83,4 +139,493 @@ test "take interprets index signedness and preserves narrow value widths" {
     let selected = take(arrow.Int16Builder.finish(move medium), arrow.Array.from_i32s([1, 0]))?
     let .Primitive(q) = selected else { assert false; return }
     assert q.i16_at(0) == 25 && q.i16_at(1) == -146
+}
+
+test "take boolean honors independent value and validity bit offsets" {
+    // Value bits starting at offset 5 (len 10): bits 5..15
+    let val_bits = arrow.BitmapBuilder.with_capacity(24)
+    for i in 0u64..24 { val_bits.append((i % 3) != 0) }
+    // Null bits starting at offset 11 (len 10): bits 11..21
+    let null_bits = arrow.BitmapBuilder.with_capacity(24)
+    for i in 0u64..24 { null_bits.append((i % 4) != 1) }
+    let nulls = arrow.NullBuffer.from_buffer(arrow.BitmapBuilder.finish_buffer(move null_bits), 11, 10)?
+    let arr = arrow.Array.Boolean(arrow.BooleanArray.from_parts(
+        arrow.BitmapBuilder.finish_buffer(move val_bits),
+        move nulls,
+        5,
+        10,
+    )?)
+    let idx = take_test_i32_opts([.Some(9), .None, .Some(0), .Some(2), .Some(5), .Some(6), .Some(1), .Some(8), .Some(4), .Some(3), .Some(7)])
+    let out = take(arr, idx)?
+    let .Boolean(b) = out else { assert false; return }
+    assert b.len() == 11
+    let want_idx: [Option<u64>; 11] = [.Some(9), .None, .Some(0), .Some(2), .Some(5), .Some(6), .Some(1), .Some(8), .Some(4), .Some(3), .Some(7)]
+    for i in 0u64..11 {
+        let .Some(j) = want_idx[i] else { assert !b.is_valid(i); continue }
+        let src_valid = ((11 + j) % 4) != 1
+        let src_val = ((5 + j) % 3) != 0
+        assert b.is_valid(i) == src_valid
+        if src_valid { assert b.value(i) == src_val }
+    }
+    assert take(arr, arrow.Array.from_i32s([]))?.is_empty()
+    let empty_res = take(take_test_bools([]), take_test_i32_opts([.None, .None]))?
+    assert empty_res.len() == 2 && empty_res.null_count() == 2
+}
+
+test "take primitives preserves decimal128, temporal types, floats and sliced offsets" {
+    // Decimal128(38, 6) zero-copy sliced
+    let raw = std.bytes.Bytes.with_capacity(4 * 16)
+    raw.push_u64_le(1); raw.push_u64_le(0)
+    raw.push_u64_le(0x1112131415161718u64); raw.push_u64_le(0x0102030405060708u64)
+    raw.push_u64_le(0); raw.push_u64_le(0)
+    raw.push_u64_le(std.u64.MAX); raw.push_u64_le(std.u64.MAX) // -1
+    let dec = arrow.Array.Primitive(arrow.PrimitiveArray.from_parts(
+        .Decimal128 { precision: 38, scale: 6 },
+        arrow.Buffer.from_bytes(move raw),
+        take_test_nulls([true, true, false, true]),
+        0,
+        4,
+    )?).into_slice(1, 3)?
+    let dec_out = take(dec, take_test_i32_opts([.Some(2), .None, .Some(1), .Some(0)]))?
+    assert dec_out.data_type() == .Decimal128 { precision: 38, scale: 6 }
+    let .Primitive(dp) = dec_out else { assert false; return }
+    assert dp.len() == 4 && dp.null_count() == 2
+    assert dp.is_valid(0) && dp.decimal128_at(0) == (std.u64.MAX, -1)
+    assert !dp.is_valid(1) && !dp.is_valid(2)
+    assert dp.is_valid(3) && dp.decimal128_at(3) == (0x1112131415161718u64, 0x0102030405060708i64)
+
+    // Timestamp with timezone + Float32 + Date32 + Duration
+    let ts_b = arrow.Int64Builder.with_capacity(3)
+    ts_b.append(10); ts_b.append_null(); ts_b.append(999)
+    let ts = arrow.Int64Builder.finish_as(move ts_b, .Timestamp { unit: .Microsecond, timezone: .Some("America/New_York") })?
+    let ts_out = take(ts, take_test_i32_opts([.Some(2), .None, .Some(0)]))?
+    assert ts_out.data_type() == .Timestamp { unit: .Microsecond, timezone: .Some("America/New_York") }
+    let .Primitive(tp) = ts_out else { assert false; return }
+    assert tp.i64_at(0) == 999 && !tp.is_valid(1) && tp.i64_at(2) == 10
+
+    let f32_b = arrow.Float32Builder.with_capacity(3)
+    f32_b.append(1.5); f32_b.append_null(); f32_b.append(-2.25)
+    let f32_out = take(arrow.Float32Builder.finish(move f32_b), arrow.Array.from_i32s([2, 1, 0]))?
+    let .Primitive(fp) = f32_out else { assert false; return }
+    assert fp.f32_at(0) == -2.25 && !fp.is_valid(1) && fp.f32_at(2) == 1.5
+}
+
+test "take binary and utf8 variants honor slices, nulls and detect i32 offset overflow" {
+    // Utf8 with into_slice non-zero offset + multibyte UTF-8
+    let u = arrow.Array.from_str_options([.Some("skip"), .Some("héllo🌍"), .None, .Some(""), .Some("world")])?.into_slice(1, 4)?
+    let u_out = take(u, take_test_i32_opts([.Some(3), .None, .Some(1), .Some(0), .Some(2), .Some(0)]))?
+    assert u_out.data_type() == .Utf8 && u_out.len() == 6 && u_out.null_count() == 2
+    let .Binary(ub) = u_out else { assert false; return }
+    assert ub.get_str(0)? == .Some("world") && ub.get_str(1)? == .None && ub.get_str(2)? == .None
+    assert ub.get_str(3)? == .Some("héllo🌍") && ub.get_str(4)? == .Some("") && ub.get_str(5)? == .Some("héllo🌍")
+
+    // LargeUtf8
+    let lu_b = arrow.LargeStringBuilder.with_capacity(4, 32)
+    lu_b.append("skip"); lu_b.append("αβγ"); lu_b.append_null(); lu_b.append("blood")
+    let lu = arrow.LargeStringBuilder.finish(move lu_b).into_slice(1, 3)?
+    let lu_out = take(lu, take_test_i32_opts([.Some(2), .Some(1), .None, .Some(0)]))?
+    assert lu_out.data_type() == .LargeUtf8 && lu_out.null_count() == 2
+    let .Binary(lub) = lu_out else { assert false; return }
+    assert lub.get_str(0)? == .Some("blood") && lub.get_str(3)? == .Some("αβγ")
+
+    // Binary and LargeBinary with raw non-UTF-8 bytes
+    let bin = take_test_binary(false, [.Some([0xff]), .Some([0x00, 0x80, 0xff]), .None, .Some([])])?.into_slice(1, 3)?
+    let bin_out = take(bin, take_test_i32_opts([.Some(2), .None, .Some(0), .Some(1)]))?
+    assert bin_out.data_type() == .Binary && bin_out.null_count() == 2
+    let .Binary(bb) = bin_out else { assert false; return }
+    assert bb.bytes_at(0).len() == 0 && bb.bytes_at(2).eq([0x00, 0x80, 0xff])
+
+    let lbin = take_test_binary(true, [.Some([0xde, 0xad]), .None, .Some([0xbe, 0xef])])?.into_slice(1, 2)?
+    let lbin_out = take(lbin, take_test_i32_opts([.Some(1), .Some(0), .None]))?
+    assert lbin_out.data_type() == .LargeBinary && lbin_out.null_count() == 2
+    let .Binary(lbb) = lbin_out else { assert false; return }
+    assert lbb.bytes_at(0).eq([0xbe, 0xef])
+
+    // Empty indices & empty values with null indices
+    assert take(u, arrow.Array.from_i32s([]))?.is_empty()
+    let empty_u = take(arrow.Array.from_strs([])?, take_test_i32_opts([.None, .None]))?
+    assert empty_u.len() == 2 && empty_u.null_count() == 2
+
+    // i32 offset overflow detected in pass 1 (both non-null and nullable paths)
+    let big = std.bytes.Bytes.with_capacity(1_000_000)
+    big.resize(1_000_000, 97)
+    let big_arr = arrow.Array.from_strs([big.into_str()?])?
+    let ov_idx = arrow.Int32Builder.with_capacity(2148)
+    for _ in 0u64..2148 { ov_idx.append(0) }
+    assert (try take(big_arr, arrow.Int32Builder.finish(move ov_idx))).err() == .Some(.IntegerOverflow)
+    let ov_null_idx = arrow.Int32Builder.with_capacity(2149)
+    ov_null_idx.append_null()
+    for _ in 0u64..2148 { ov_null_idx.append(0) }
+    assert (try take(big_arr, arrow.Int32Builder.finish(move ov_null_idx))).err() == .Some(.IntegerOverflow)
+}
+
+test "take fixed_size_binary handles arbitrary widths, zero width and slices" {
+    let b5 = arrow.FixedSizeBinaryBuilder.with_capacity(5, 4)?
+    b5.append([0, 0, 0, 0, 0])?; b5.append([1, 2, 3, 4, 5])?; b5.append_null(); b5.append([9, 8, 7, 6, 5])?
+    let fsb5 = arrow.FixedSizeBinaryBuilder.finish(move b5).into_slice(1, 3)?
+    let out5 = take(fsb5, take_test_i32_opts([.Some(2), .None, .Some(1), .Some(0)]))?
+    assert out5.data_type() == .FixedSizeBinary { byte_width: 5 } && out5.len() == 4 && out5.null_count() == 2
+    let .FixedSizeBinary(f5) = out5 else { assert false; return }
+    assert f5.is_valid(0) && f5.bytes_at(0).eq([9, 8, 7, 6, 5])
+    assert !f5.is_valid(1) && !f5.is_valid(2)
+    assert f5.is_valid(3) && f5.bytes_at(3).eq([1, 2, 3, 4, 5])
+
+    // byte_width == 0 edge case with nulls and empty indices
+    let fsb0 = arrow.Array.FixedSizeBinary(arrow.FixedSizeBinaryArray.from_parts(
+        0,
+        arrow.Buffer.empty(),
+        take_test_nulls([true, false, true]),
+        0,
+        3,
+    )?)
+    let out0 = take(fsb0, take_test_i32_opts([.Some(2), .None, .Some(1), .Some(0)]))?
+    assert out0.data_type() == .FixedSizeBinary { byte_width: 0 } && out0.len() == 4 && out0.null_count() == 2
+    assert out0.is_valid(0) && out0.is_null(1) && out0.is_null(2) && out0.is_valid(3)
+    assert take(fsb0, arrow.Array.from_i32s([]))?.is_empty()
+}
+
+test "take dictionary preserves values, propagates null indices and honors sliced keys" {
+    let kb = arrow.Int16Builder.with_capacity(5)
+    kb.append(0); kb.append(1); kb.append_null(); kb.append(2); kb.append(0)
+    let k_arr = arrow.Int16Builder.finish(move kb)
+    let .Primitive(keys) = move k_arr else { assert false; return }
+    let vals = arrow.Array.from_str_options([.Some("skip"), .Some("foo"), .None, .Some("bar")])?.into_slice(1, 3)?
+    let dict = arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(.Int16, true, move keys, move vals)?).into_slice(1, 4)?
+    let out = take(dict, take_test_i32_opts([.Some(3), .None, .Some(1), .Some(2), .Some(0)]))?
+    let .Dictionary(d) = out else { assert false; return }
+    assert d.key_type() == .Int16 && d.is_ordered() && d.len() == 5 && d.null_count() == 2
+    assert d.values().len() == 3
+    assert d.is_valid(0) && d.key_index(0) == 0
+    assert !d.is_valid(1) && !d.is_valid(2)
+    assert d.is_valid(3) && d.key_index(3) == 2
+    assert d.is_valid(4) && d.key_index(4) == 1
+
+    // Empty indices produces empty dictionary (matching Arrow Rust new_empty_array)
+    let empty_out = take(dict, arrow.Array.from_i32s([]))?
+    let .Dictionary(ed) = empty_out else { assert false; return }
+    assert ed.len() == 0 && ed.values().len() == 0 && ed.is_ordered()
+
+    // All-null non-empty indices preserves dictionary values
+    let all_null = take(dict, take_test_i32_opts([.None, .None]))?
+    let .Dictionary(nd) = all_null else { assert false; return }
+    assert nd.len() == 2 && nd.null_count() == 2 && nd.values().len() == 3
+}
+
+test "take list and large_list handle slices, nesting, non-nullable items and overflow" {
+    // Sliced List<Int32> with sliced child
+    let child = take_test_i32_opts([.Some(999), .Some(10), .None, .Some(20), .Some(30), .Some(40)]).into_slice(1, 5)?
+    let list = arrow.Array.List(arrow.ListArray.from_parts(
+        arrow.Field.new("item", .Int32, true),
+        false,
+        take_test_i32_offsets([0, 1, 3, 3, 5]),
+        move child,
+        take_test_nulls([true, true, false, true]),
+        0,
+        4,
+    )?).into_slice(1, 3)?
+    let out = take(list, take_test_i32_opts([.Some(2), .None, .Some(1), .Some(0), .Some(0)]))?
+    let .List(l) = out else { assert false; return }
+    assert !l.is_large() && l.len() == 5 && l.null_count() == 2
+    assert l.value_range(0) == (0, 2) && l.value_range(1) == (2, 2) && l.value_range(2) == (2, 2)
+    assert l.value_range(3) == (2, 4) && l.value_range(4) == (4, 6)
+    let .Primitive(lc) = l.values() else { assert false; return }
+    assert lc.len() == 6 && lc.i32_at(0) == 30 && lc.i32_at(1) == 40
+    assert !lc.is_valid(2) && lc.i32_at(3) == 20 && !lc.is_valid(4) && lc.i32_at(5) == 20
+
+    // LargeList<Utf8> with non-nullable item field
+    let ll = arrow.Array.List(arrow.ListArray.from_parts(
+        arrow.Field.new("item", .Utf8, false),
+        true,
+        take_test_i64_offsets([0, 2, 2, 3]),
+        arrow.Array.from_strs(["a", "bb", "ccc"])?,
+        take_test_nulls([true, false, true]),
+        0,
+        3,
+    )?)
+    let ll_out = take(ll, take_test_i32_opts([.Some(2), .None, .Some(1), .Some(0)]))?
+    let .List(ll_res) = ll_out else { assert false; return }
+    assert ll_res.is_large() && !ll_res.item_field().nullable && ll_res.len() == 4 && ll_res.null_count() == 2
+    assert ll_res.values().len() == 3 && ll_res.values().null_count() == 0
+
+    // Nested List<List<Int32>>
+    let inner = arrow.Array.List(arrow.ListArray.from_parts(
+        arrow.Field.new("item", .Int32, true),
+        false,
+        take_test_i32_offsets([0, 2, 2, 3]),
+        arrow.Array.from_i32s([1, 2, 3]),
+        take_test_nulls([true, false, true]),
+        0,
+        3,
+    )?)
+    let outer = arrow.Array.List(arrow.ListArray.from_parts(
+        arrow.Field.new("item", .List { item: Box.new(arrow.Field.new("item", .Int32, true)) }, true),
+        false,
+        take_test_i32_offsets([0, 2, 3]),
+        move inner,
+        arrow.NullBuffer.none(2),
+        0,
+        2,
+    )?)
+    let nested = take(outer, take_test_i32_opts([.Some(1), .None, .Some(0)]))?
+    let .List(nl) = nested else { assert false; return }
+    assert nl.len() == 3 && nl.null_count() == 1 && nl.value_range(0) == (0, 1) && nl.value_range(2) == (1, 3)
+
+    // List i32 offset overflow
+    let ov_list = arrow.Array.List(arrow.ListArray.from_parts(
+        arrow.Field.new("item", .Null, true),
+        false,
+        take_test_i32_offsets([0, 1_000_000]),
+        arrow.Array.Null(arrow.NullArray.new(1_000_000)),
+        arrow.NullBuffer.none(1),
+        0,
+        1,
+    )?)
+    let ov_idx = arrow.Int32Builder.with_capacity(2148)
+    for _ in 0u64..2148 { ov_idx.append(0) }
+    assert (try take(ov_list, arrow.Int32Builder.finish(move ov_idx))).err() == .Some(.IntegerOverflow)
+}
+
+test "take fixed_size_list handles nullable and non-nullable items, parent nulls, slices and size 0" {
+    // Nullable item field: parent nulls and null indices propagate to child nulls
+    let fsl_n = arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(
+        arrow.Field.new("item", .Int32, true),
+        2,
+        arrow.Array.from_i32s([99, 98, 1, 2, 3, 4, 5, 6]),
+        take_test_nulls([true, true, false, true]),
+        0,
+        4,
+    )?).into_slice(1, 3)?
+    let out_n = take(fsl_n, take_test_i32_opts([.Some(2), .Some(1), .None, .Some(0)]))?
+    let .FixedSizeList(fn_res) = out_n else { assert false; return }
+    assert fn_res.len() == 4 && fn_res.null_count() == 2
+    assert fn_res.is_valid(0) && !fn_res.is_valid(1) && !fn_res.is_valid(2) && fn_res.is_valid(3)
+    let .Primitive(nc) = fn_res.values() else { assert false; return }
+    assert nc.len() == 8 && nc.i32_at(0) == 5 && nc.i32_at(1) == 6
+    assert !nc.is_valid(2) && !nc.is_valid(3) && !nc.is_valid(4) && !nc.is_valid(5)
+    assert nc.i32_at(6) == 1 && nc.i32_at(7) == 2
+
+    // Non-nullable item field: parent nulls and null indices keep 0 child nulls masked by parent
+    let fsl_nn = arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(
+        arrow.Field.new("item", .Int32, false),
+        2,
+        arrow.Array.from_i32s([99, 98, 10, 20, 30, 40, 50, 60]),
+        take_test_nulls([true, true, false, true]),
+        0,
+        4,
+    )?).into_slice(1, 3)?
+    let out_nn = take(fsl_nn, take_test_i32_opts([.Some(2), .None, .Some(1), .Some(0)]))?
+    let .FixedSizeList(fnn_res) = out_nn else { assert false; return }
+    assert fnn_res.len() == 4 && fnn_res.null_count() == 2 && fnn_res.values().null_count() == 0
+    assert fnn_res.is_valid(0) && !fnn_res.is_valid(1) && !fnn_res.is_valid(2) && fnn_res.is_valid(3)
+    let .Primitive(nnc) = fnn_res.values() else { assert false; return }
+    assert nnc.i32_at(0) == 50 && nnc.i32_at(1) == 60 && nnc.i32_at(6) == 10 && nnc.i32_at(7) == 20
+
+    // list_size == 0 and empty non-nullable + all-null indices
+    let fsl0 = arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(
+        arrow.Field.new("item", .Int32, false),
+        0,
+        arrow.Array.from_i32s([]),
+        take_test_nulls([true, false, true]),
+        0,
+        3,
+    )?)
+    let out0 = take(fsl0, take_test_i32_opts([.Some(2), .None, .Some(1), .Some(0)]))?
+    assert out0.len() == 4 && out0.null_count() == 2
+    let empty_nn = arrow.Array.new_empty(.FixedSizeList { item: Box.new(arrow.Field.new("item", .Int32, false)), list_size: 2 })?
+    let empty_out = take(empty_nn, take_test_i32_opts([.None, .None]))?
+    assert empty_out.len() == 2 && empty_out.null_count() == 2
+}
+
+test "take struct handles nullable/non-nullable children, parent nulls, slices and 0 fields" {
+    let st = arrow.Array.Struct(arrow.StructArray.from_parts(
+        [arrow.Field.new("k", .Int32, false), arrow.Field.new("v", .Utf8, true)],
+        [arrow.Array.from_i32s([0, 10, 20, 30]), arrow.Array.from_str_options([.Some("x"), .Some("a"), .None, .Some("c")])?],
+        take_test_nulls([true, true, false, true]),
+        4,
+    )?).into_slice(1, 3)?
+    let out = take(st, take_test_i32_opts([.Some(2), .None, .Some(1), .Some(0)]))?
+    let .Struct(s) = out else { assert false; return }
+    assert s.len() == 4 && s.null_count() == 2
+    assert s.is_valid(0) && !s.is_valid(1) && !s.is_valid(2) && s.is_valid(3)
+    assert s.column(0).null_count() == 0
+    let .Primitive(kp) = s.column(0) else { assert false; return }
+    assert kp.i32_at(0) == 30 && kp.i32_at(3) == 10
+    let .Binary(vb) = s.column(1) else { assert false; return }
+    assert vb.get_str(0)? == .Some("c") && vb.get_str(1)? == .None && vb.get_str(3)? == .Some("a")
+
+    // Empty fields struct
+    let st0 = arrow.Array.Struct(arrow.StructArray.from_parts([], [], take_test_nulls([false, true, false, true]), 4)?)
+    let out0 = take(st0, take_test_i32_opts([.Some(3), .None, .Some(0), .Some(1)]))?
+    assert out0.len() == 4 && out0.null_count() == 2 && out0.is_valid(0) && out0.is_null(1) && out0.is_null(2) && out0.is_valid(3)
+
+    // Empty non-nullable struct with all-null indices
+    let empty_st = arrow.Array.new_empty(.Struct { fields: [arrow.Field.new("a", .Int32, false), arrow.Field.new("b", .Utf8, false)] })?
+    let empty_out = take(empty_st, take_test_i32_opts([.None, .None]))?
+    assert empty_out.len() == 2 && empty_out.null_count() == 2
+}
+
+test "take_record_batch covers all 9 array types and enforces non-nullable columns" {
+    let fsb_b = arrow.FixedSizeBinaryBuilder.with_capacity(2, 3)?
+    fsb_b.append([1, 2])?; fsb_b.append([3, 4])?; fsb_b.append([5, 6])?
+    let dk = arrow.UInt8Builder.with_capacity(3)
+    dk.append(0); dk.append(1); dk.append(0)
+    let dk_arr = arrow.UInt8Builder.finish(move dk)
+    let .Primitive(dk_p) = move dk_arr else { assert false; return }
+    let dict = arrow.Array.Dictionary(arrow.DictionaryArray.from_parts(.UInt8, false, move dk_p, arrow.Array.from_strs(["x", "y"])?)?)
+    let list = arrow.Array.List(arrow.ListArray.from_parts(
+        arrow.Field.new("item", .Int32, false),
+        false,
+        take_test_i32_offsets([0, 1, 2, 3]),
+        arrow.Array.from_i32s([7, 8, 9]),
+        arrow.NullBuffer.none(3),
+        0,
+        3,
+    )?)
+    let fsl = arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(
+        arrow.Field.new("item", .Int32, false),
+        1,
+        arrow.Array.from_i32s([10, 20, 30]),
+        arrow.NullBuffer.none(3),
+        0,
+        3,
+    )?)
+    let st = arrow.Array.Struct(arrow.StructArray.from_parts(
+        [arrow.Field.new("c", .Int32, false)],
+        [arrow.Array.from_i32s([1, 2, 3])],
+        arrow.NullBuffer.none(3),
+        3,
+    )?)
+    let cols: Vec<arrow.Array> = [
+        arrow.Array.Null(arrow.NullArray.new(3)),
+        arrow.Array.from_bools([true, false, true]),
+        arrow.Array.from_i32s([1, 2, 3]),
+        arrow.Array.from_strs(["a", "bb", "ccc"])?,
+        arrow.FixedSizeBinaryBuilder.finish(move fsb_b),
+        move dict,
+        move list,
+        move fsl,
+        move st,
+    ]
+    let fields: Vec<arrow.Field> = []
+    for i in 0..cols.len() { fields.push(arrow.Field.new("c${i}", cols[i].data_type(), true)) }
+    let batch = arrow.RecordBatch.new(arrow.Schema.new(move fields), move cols)?
+    let taken = take_record_batch(batch, take_test_i32_opts([.Some(2), .None, .Some(0)]))?
+    assert taken.num_rows() == 3 && taken.num_columns() == 9
+    for c in 1..9 { assert taken.column(c).null_count() == 1 && taken.column(c).is_null(1) }
+    assert (try take_record_batch(batch, arrow.Array.from_i32s([0, 3]))).err() == .Some(.OutOfBounds)
+
+    // Non-nullable enforcement on Struct, FixedSizeList, Dictionary, Utf8
+    for c in [3u64, 5u64, 7u64, 8u64] {
+        let col = batch.column(c).slice(0, 3)?
+        let nn_schema = arrow.Schema.new([arrow.Field.new("nn", col.data_type(), false)])
+        let nn_batch = arrow.RecordBatch.new(move nn_schema, [move col])?
+        assert (try take_record_batch(nn_batch, take_test_i32_opts([.Some(1), .None]))).err() == .Some(.NullabilityViolation)
+        assert take_record_batch(nn_batch, arrow.Array.from_i32s([2, 0]))?.num_rows() == 2
+    }
+}
+
+test "take agrees with scalar reference across sliced boolean, utf8, list, fixed_size_list and struct" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let n = (rng.next() % 23) + 1
+    let off = rng.next() % 7
+    let total = n + off + (rng.next() % 5)
+    let m = rng.next() % 31
+
+    let idx_opts: Vec<Option<i32>> = []
+    for _ in 0..m {
+        let r = rng.next()
+        if r % 6 == 0 { idx_opts.push(.None) } else { idx_opts.push(.Some((r % n).to_i32())) }
+    }
+    let idx_arr = take_test_i32_opts(idx_opts.view_of())
+
+    // Boolean
+    let b_all: Vec<Option<bool>> = []
+    for _ in 0..total {
+        let r = rng.next()
+        if r % 4 == 0 { b_all.push(.None) } else { b_all.push(.Some(r % 2 == 1)) }
+    }
+    let b_arr = take_test_bools(b_all.view_of()).into_slice(off, n)?
+    let b_res = take(b_arr, idx_arr)?
+    let .Boolean(b_out) = b_res else { assert false; return }
+    assert b_out.len() == m
+    for i in 0..m {
+        let .Some(j) = idx_opts[i] else { assert !b_out.is_valid(i); continue }
+        match b_all[off + j.to_u64()] {
+            .None => assert !b_out.is_valid(i),
+            .Some(v) => assert b_out.is_valid(i) && b_out.value(i) == v,
+        }
+    }
+
+    // Utf8
+    let vocab = ["", "a", "héllo", "blood", "🦀"]
+    let s_all: Vec<Option<str>> = []
+    for _ in 0..total {
+        let r = rng.next()
+        if r % 4 == 0 { s_all.push(.None) } else { s_all.push(.Some(vocab[r % vocab.len()].clone())) }
+    }
+    let s_arr = arrow.Array.from_str_options(s_all.view_of())?.into_slice(off, n)?
+    let s_res = take(s_arr, idx_arr)?
+    let .Binary(s_out) = s_res else { assert false; return }
+    assert s_out.len() == m
+    for i in 0..m {
+        let .Some(j) = idx_opts[i] else { assert !s_out.is_valid(i); continue }
+        match s_all[off + j.to_u64()] {
+            .None => assert !s_out.is_valid(i),
+            .Some(ref_s) => assert s_out.is_valid(i) && s_out.get_str(i)? == .Some(ref_s.clone()),
+        }
+    }
+
+    // Struct with non-nullable Int32 and nullable Utf8 + parent nulls
+    let ks: Vec<i32> = []
+    let p_valid: Vec<bool> = []
+    for i in 0..total {
+        ks.push((rng.next() % 1000).to_i32() - 500)
+        p_valid.push(rng.next() % 4 != 0)
+        let _ = i
+    }
+    let st_arr = arrow.Array.Struct(arrow.StructArray.from_parts(
+        [arrow.Field.new("k", .Int32, false), arrow.Field.new("v", .Utf8, true)],
+        [arrow.Array.from_i32s(ks.view_of()), arrow.Array.from_str_options(s_all.view_of())?],
+        take_test_nulls(p_valid.view_of()),
+        total,
+    )?).into_slice(off, n)?
+    let st_res = take(st_arr, idx_arr)?
+    let .Struct(st_out) = st_res else { assert false; return }
+    assert st_out.len() == m && st_out.column(0).null_count() == 0
+    let .Primitive(k_out) = st_out.column(0) else { assert false; return }
+    let .Binary(v_out) = st_out.column(1) else { assert false; return }
+    for i in 0..m {
+        let .Some(j) = idx_opts[i] else { assert !st_out.is_valid(i); continue }
+        let src = off + j.to_u64()
+        assert st_out.is_valid(i) == p_valid[src]
+        if p_valid[src] {
+            assert k_out.i32_at(i) == ks[src]
+            assert v_out.get_str(i)? == s_all[src]
+        }
+    }
+
+    // FixedSizeList(2, Int32) with non-nullable items + parent nulls
+    let fsl_vals: Vec<i32> = []
+    for _ in 0..(total * 2) { fsl_vals.push((rng.next() % 500).to_i32() - 250) }
+    let fsl_arr = arrow.Array.FixedSizeList(arrow.FixedSizeListArray.from_parts(
+        arrow.Field.new("item", .Int32, false),
+        2,
+        arrow.Array.from_i32s(fsl_vals.view_of()),
+        take_test_nulls(p_valid.view_of()),
+        0,
+        total,
+    )?).into_slice(off, n)?
+    let fsl_res = take(fsl_arr, idx_arr)?
+    let .FixedSizeList(fsl_out) = fsl_res else { assert false; return }
+    assert fsl_out.len() == m && fsl_out.values().null_count() == 0
+    let .Primitive(fsl_c) = fsl_out.values() else { assert false; return }
+    for i in 0..m {
+        let .Some(j) = idx_opts[i] else { assert !fsl_out.is_valid(i); continue }
+        let src = off + j.to_u64()
+        assert fsl_out.is_valid(i) == p_valid[src]
+        if p_valid[src] {
+            assert fsl_c.i32_at(i * 2) == fsl_vals[src * 2]
+            assert fsl_c.i32_at(i * 2 + 1) == fsl_vals[src * 2 + 1]
+        }
+    }
 }

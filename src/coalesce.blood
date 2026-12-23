@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: Apache-2.0
+// Adapted from Apache Arrow Rust 60.2.0, arrow-select/src/coalesce.rs (Apache-2.0).
+// Copyright 2016-2026 The Apache Software Foundation. See NOTICE.
+namespace bloodyarrow
+
+/// Result of pushing a `RecordBatch` into a `BatchCoalescer`.
+@derive(Copy, Eq, Show)
+pub enum PushBatchStatus {
+    /// More input batches can be pushed.
+    Continue
+    /// Configured `fetch` row limit has been reached; no further input is needed.
+    LimitReached
+}
+
+/// Incrementally coalesces incoming `RecordBatch`es into output batches of
+/// `target_batch_size` rows (with an optional total `fetch` row limit).
+pub struct BatchCoalescer {
+    priv schema: arrow.Schema
+    priv target_batch_size: u64
+    priv fetch: Option<u64>
+    priv total_rows: u64
+    priv limit_reached: bool
+    priv buffered: Vec<arrow.RecordBatch>
+    priv buffered_rows: u64
+    priv completed_in: Vec<arrow.RecordBatch>
+    priv completed_out: Vec<arrow.RecordBatch>
+}
+
+/// Create a new `BatchCoalescer` targeting `target_batch_size` rows per completed batch.
+pub fn BatchCoalescer.new(schema: arrow.Schema, target_batch_size: u64) -> BatchCoalescer {
+    BatchCoalescer {
+        schema: schema.clone(),
+        target_batch_size,
+        fetch: .None,
+        total_rows: 0u64,
+        limit_reached: false,
+        buffered: [],
+        buffered_rows: 0u64,
+        completed_in: [],
+        completed_out: [],
+    }
+}
+
+/// Configure an optional total row limit (`fetch`). When `fetch == .Some(0)`,
+/// the coalescer is immediately completed and accepts zero rows.
+pub fn BatchCoalescer.with_fetch(move c: BatchCoalescer, fetch: Option<u64>) -> BatchCoalescer {
+    let reached = match fetch {
+        .Some(limit) => c.total_rows >= limit
+        .None => false
+    }
+    BatchCoalescer {
+        schema: move c.schema,
+        target_batch_size: c.target_batch_size,
+        fetch,
+        total_rows: c.total_rows,
+        limit_reached: reached,
+        buffered: move c.buffered,
+        buffered_rows: c.buffered_rows,
+        completed_in: move c.completed_in,
+        completed_out: move c.completed_out,
+    }
+}
+
+/// Output schema of coalesced batches.
+pub fn BatchCoalescer.schema(c: BatchCoalescer) -> view arrow.Schema from { c } {
+    c.schema
+}
+
+/// Configured target row count per completed batch.
+pub fn BatchCoalescer.target_batch_size(c: BatchCoalescer) -> u64 {
+    c.target_batch_size
+}
+
+/// Number of rows currently buffered (always strictly less than `target_batch_size`).
+pub fn BatchCoalescer.buffered_rows(c: BatchCoalescer) -> u64 {
+    c.buffered_rows
+}
+
+/// Returns `true` if the configured `fetch` row limit has been reached.
+pub fn BatchCoalescer.is_completed(c: BatchCoalescer) -> bool {
+    c.limit_reached
+}
+
+/// Returns `true` if at least one completed batch is ready to pop via `next_completed_batch`.
+pub fn BatchCoalescer.has_completed_batch(c: BatchCoalescer) -> bool {
+    !c.completed_in.is_empty() || !c.completed_out.is_empty()
+}
+
+/// Returns `true` if there are no buffered rows and no queued completed batches.
+pub fn BatchCoalescer.is_empty(c: BatchCoalescer) -> bool {
+    c.buffered_rows == 0u64 && c.completed_in.is_empty() && c.completed_out.is_empty()
+}
+
+priv fn coalesce_slice_with_schema(
+    schema: arrow.Schema,
+    batch: arrow.RecordBatch,
+    offset: u64,
+    len: u64,
+) -> arrow.RecordBatch fails { arrow.Error } {
+    let n_cols = schema.num_fields()
+    let cols: Vec<arrow.Array> = Vec.with_capacity(n_cols)
+    for i in 0..n_cols {
+        cols.push(batch.column(i).slice(offset, len)?)
+    }
+    arrow.RecordBatch.with_row_count(schema.clone(), move cols, len)?
+}
+
+priv fn coalesce_validate_batch(schema: arrow.Schema, batch: arrow.RecordBatch, take_rows: u64) fails { arrow.Error } {
+    let n_cols = schema.num_fields()
+    if batch.num_columns() != n_cols {
+        fail arrow.Error.ColumnCountMismatch
+    }
+    for i in 0..n_cols {
+        let col = batch.column(i)
+        if col.data_type() != schema.fields[i].data_type {
+            fail arrow.Error.TypeMismatch
+        }
+        if !schema.fields[i].nullable && col.null_count() > 0u64 {
+            if take_rows == batch.num_rows() {
+                fail arrow.Error.NullabilityViolation
+            }
+            for r in 0..take_rows {
+                if !col.is_valid(r) {
+                    fail arrow.Error.NullabilityViolation
+                }
+            }
+        }
+    }
+}
+
+/// Push rows from `batch` into the coalescer. Completed batches of exact
+/// `target_batch_size` rows are produced eagerly as soon as enough rows accumulate.
+/// Returns `PushBatchStatus.LimitReached` once the optional `fetch` limit is met.
+pub fn BatchCoalescer.push_batch(mut c: BatchCoalescer, batch: arrow.RecordBatch) -> PushBatchStatus fails { arrow.Error } {
+    if c.limit_reached {
+        return PushBatchStatus.LimitReached
+    }
+    let batch_rows = batch.num_rows()
+    if batch_rows == 0u64 {
+        return PushBatchStatus.Continue
+    }
+    if c.target_batch_size == 0u64 {
+        fail arrow.Error.SizeLimit
+    }
+
+    let allowed = match c.fetch {
+        .Some(limit) => {
+            let rem = limit - c.total_rows
+            if batch_rows < rem { batch_rows } else { rem }
+        }
+        .None => batch_rows
+    }
+    coalesce_validate_batch(c.schema, batch, allowed)?
+    let next_total = arrow.checked_add_u64(c.total_rows, allowed)?
+    let hit_limit = match c.fetch {
+        .Some(limit) => next_total >= limit
+        .None => false
+    }
+
+    let offset = 0u64
+    let remaining = allowed
+    while remaining > 0u64 {
+        let room = c.target_batch_size - c.buffered_rows
+        if remaining >= room {
+            let chunk = coalesce_slice_with_schema(c.schema, batch, offset, room)?
+            if c.buffered_rows == 0u64 {
+                c.completed_in.push(move chunk)
+            } else {
+                c.buffered.push(move chunk)
+                let merged = try {
+                    concat_batches(c.schema, c.buffered.view_of())?
+                } catch {
+                    e => {
+                        c.buffered.truncate(c.buffered.len() - 1u64)
+                        fail e
+                    }
+                }
+                c.buffered.clear()
+                c.buffered_rows = 0u64
+                c.completed_in.push(move merged)
+            }
+            offset += room
+            remaining -= room
+        } else {
+            let tail = coalesce_slice_with_schema(c.schema, batch, offset, remaining)?
+            c.buffered.push(move tail)
+            c.buffered_rows += remaining
+            offset += remaining
+            remaining = 0u64
+        }
+    }
+
+    if hit_limit {
+        c.finish_buffered_batch()?
+        c.total_rows = next_total
+        c.limit_reached = true
+        return PushBatchStatus.LimitReached
+    }
+    c.total_rows = next_total
+    PushBatchStatus.Continue
+}
+
+/// Concatenate any remaining buffered rows into a completed `RecordBatch` and clear the buffer.
+/// No-op when `buffered_rows == 0`.
+pub fn BatchCoalescer.finish_buffered_batch(mut c: BatchCoalescer) fails { arrow.Error } {
+    if c.buffered_rows == 0u64 {
+        return
+    }
+    let batch = concat_batches(c.schema, c.buffered.view_of())?
+    c.buffered.clear()
+    c.buffered_rows = 0u64
+    c.completed_in.push(move batch)
+}
+
+/// Remove and return the next completed `RecordBatch` in FIFO order, if any.
+pub fn BatchCoalescer.next_completed_batch(mut c: BatchCoalescer) -> Option<arrow.RecordBatch> {
+    if c.completed_out.is_empty() {
+        while !c.completed_in.is_empty() {
+            let b = try {
+                c.completed_in.pop()?
+            } catch {
+                std.NotFound => return .None
+            }
+            c.completed_out.push(move b)
+        }
+    }
+    if c.completed_out.is_empty() {
+        return .None
+    }
+    try {
+        .Some(c.completed_out.pop()?)
+    } catch {
+        std.NotFound => .None
+    }
+}
