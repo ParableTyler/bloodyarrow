@@ -1,0 +1,37 @@
+namespace bloodarrow
+
+// Convert selected columns to standard Arrow buffers only when callers need
+// Arrow interop. The SQL executor can consume Column directly.
+priv fn to_array(col: Column, narrow: bool) -> arrow.Array {
+    if narrow {
+        let out = arrow.Int32Builder.with_capacity(col.values.len())
+        for i in 0..col.values.len() {
+            if col.valid.is_empty() || col.valid[i] { out.append(col.values[i].to_i32()) }
+            else { out.append_null() }
+        }
+        return arrow.Int32Builder.finish(move out)
+    }
+    if col.valid.is_empty() { return arrow.Array.from_i64s(col.values) }
+    let out = arrow.Int64Builder.with_capacity(col.values.len())
+    for i in 0..col.values.len() {
+        if col.valid[i] { out.append(col.values[i]) } else { out.append_null() }
+    }
+    arrow.Int64Builder.finish(move out)
+}
+
+/// Materialize one row group as an Arrow RecordBatch, preserving requested
+/// column order, physical integer width and nullability.
+pub fn read_batch(file: [u8], meta: parquet.FileMetaData, rg: u64, projection: [u64])
+    -> arrow.RecordBatch fails { parquet.Error, arrow.Error } {
+    if rg >= meta.row_groups.len() { fail parquet.Error.InvalidPage }
+    let fields: Vec<arrow.Field> = []
+    let arrays: Vec<arrow.Array> = []
+    for i in projection {
+        let col = read_column(file, meta, rg, i)?
+        let narrow = meta.leaves[i].phys_type == .Int32
+        let dt: arrow.DataType = if narrow { .Int32 } else { .Int64 }
+        fields.push(arrow.Field.new(meta.leaves[i].name, dt, meta.leaves[i].repetition == .Optional))
+        arrays.push(to_array(col, narrow))
+    }
+    arrow.RecordBatch.with_row_count(arrow.Schema.new(move fields), move arrays, meta.row_groups[rg].num_rows.to_u64())?
+}

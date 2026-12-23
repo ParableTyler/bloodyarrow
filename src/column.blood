@@ -1,0 +1,328 @@
+// Portions ported from Apache Arrow Rust 59.3.2, parquet/src (Apache-2.0).
+// Copyright 2016-2026 The Apache Software Foundation. See NOTICE.
+// Modified for Blood's borrowed byte slices and flat, signed integer vectors.
+namespace bloodarrow
+
+/// A flat signed integer column for one row group. A missing validity vector
+/// means all rows are present. Nulls occupy a zero slot in values.
+pub struct Column {
+    pub values: Vec<i64>,
+    pub valid: Vec<bool>,
+}
+
+pub fn check_integer_annotation(meta: parquet.FileMetaData, col: u64) fails { parquet.Error } {
+    if col >= meta.leaves.len() || col + 1 >= meta.schema.len() { fail .InvalidThrift }
+    if meta.schema[col + 1].converted_type is .Some(kind) {
+        if kind < 15 || kind > 18 {
+            fail .UnsupportedSchema { msg: "expected signed integer annotations" }
+        }
+    }
+}
+
+pub fn read_column(file: [u8], meta: parquet.FileMetaData, rg: u64, col: u64) -> Column fails { parquet.Error } {
+    if rg >= meta.row_groups.len() || col >= meta.leaves.len() || col >= meta.row_groups[rg].columns.len() {
+        fail .InvalidQuery { msg: "row group or column out of bounds" }
+    }
+    let .Some(chunk) = meta.row_groups[rg].columns[col].meta_data else { fail .InvalidPage }
+    let rows = meta.row_groups[rg].num_rows
+    if rows < 0 || chunk.num_values != rows || chunk.phys_type != meta.leaves[col].phys_type {
+        fail .InvalidPage
+    }
+    if rows.to_u64() > parquet.MAX_RG_ROWS { fail .SizeLimit }
+    let repetition = meta.leaves[col].repetition
+    if repetition == .Repeated || meta.leaves[col].is_unsigned || meta.row_groups[rg].columns[col].file_path.is_some() {
+        fail .UnsupportedSchema { msg: "expected a flat signed integer column in this file" }
+    }
+    check_integer_annotation(meta, col)?
+    if chunk.codec != .Uncompressed && chunk.codec != .Snappy {
+        fail .UnsupportedSchema { msg: "column materialization requires uncompressed or Snappy Parquet" }
+    }
+    let width: u64 = match chunk.phys_type {
+        .Int32 => 4,
+        .Int64 => 8,
+        _ => fail .UnsupportedSchema { msg: "expected INT32 or INT64" },
+    }
+    let first = chunk.dictionary_page_offset ?? chunk.data_page_offset
+    if first < 4 || first > chunk.data_page_offset || chunk.total_compressed_size < 0 {
+        fail .InvalidPage
+    }
+    let start = first.to_u64()
+    let size = chunk.total_compressed_size.to_u64()
+    if start > file.len() || size > file.len() - start { fail .Truncated }
+    if chunk.data_page_offset.to_u64() > start + size { fail .InvalidPage }
+    decode_chunk(file[start..start + size], rows.to_u64(), width, repetition == .Optional, chunk.codec)?
+}
+
+priv fn page_varint(mut src: std.bytes.Reader) -> u64 fails { parquet.Error } {
+    let n: u64 = 0
+    for i in 0..10 {
+        let .Some(b) = src.u8() else { fail .Truncated }
+        if i == 9 && b > 1 { fail .Overflow }
+        n |= (b.to_u64() & 127) << (7 * i)
+        if b < 128 { return n }
+    }
+    fail .Overflow
+}
+
+// Compact Thrift PageHeader fields 5, 7 and 8 carry V1 data, dictionary
+// and V2 data headers respectively. V2 stores level lengths in the header.
+@derive(Copy)
+priv struct ColumnPage {
+    priv kind: i32 = -1,
+    priv size: i32 = -1,
+    priv compressed: i32 = -1,
+    priv header: u64 = 0,
+    priv count: i32 = -1,
+    priv encoding: i32 = -1,
+    priv levels: i32 = -1,
+    priv repetition: i32 = -1,
+    priv nulls: i32 = -1,
+    priv rows: i32 = -1,
+    priv encoded: bool = true,
+}
+
+priv fn page_fields(mut src: std.bytes.Reader, section: u64, mut h: ColumnPage) fails { parquet.Error } {
+    let id: u64 = 0
+    while true {
+        let .Some(tag) = src.u8() else { fail .Truncated }
+        if tag == 0 { return }
+        let delta = tag.to_u64() >> 4
+        if delta == 0 {
+            let key = page_varint(mut src)?
+            if key == 0 || key > 65534 || (key & 1) != 0 { fail .InvalidThrift }
+            id = key >> 1
+        } else {
+            id += delta
+        }
+        let typ = tag & 15
+        if section == 0 && typ == 12 && (id == 5 || id == 6 || id == 7 || id == 8) {
+            if h.header != 0 { fail .InvalidPage }
+            h.header = id
+            page_fields(mut src, id, mut h)?
+        } else if (section == 5 || section == 8) && id == section && typ == 12 {
+            page_fields(mut src, 10, mut h)?
+        } else if section == 10 {
+            // Statistics contain inline booleans, integer counts and binaries.
+            if typ == 8 {
+                let n = page_varint(mut src)?
+                if src.skip(n).is_none() { fail .Truncated }
+            } else if typ == 6 {
+                let _ = page_varint(mut src)?
+            } else if typ != 1 && typ != 2 { fail .InvalidThrift }
+        } else if section == 7 && id == 3 && (typ == 1 || typ == 2) {
+            // is_sorted, encoded in the compact field tag.
+        } else if section == 8 && id == 7 && (typ == 1 || typ == 2) {
+            h.encoded = typ == 1
+        } else if typ == 5 {
+            let zig = page_varint(mut src)?
+            if section == 0 && id == 4 { continue } // optional CRC
+            if zig > 0xffffffff || (zig & 1) != 0 { fail .InvalidPage }
+            let v = (zig >> 1).to_i32()
+            if section == 0 {
+                if id == 1 { h.kind = v }
+                else if id == 2 { h.size = v }
+                else if id == 3 { h.compressed = v }
+                else { fail .InvalidThrift }
+            } else if section == 8 {
+                if id == 1 { h.count = v }
+                else if id == 2 { h.nulls = v }
+                else if id == 3 { h.rows = v }
+                else if id == 4 { h.encoding = v }
+                else if id == 5 { h.levels = v }
+                else if id == 6 { h.repetition = v }
+                else { fail .InvalidThrift }
+            } else {
+                if id == 1 { h.count = v }
+                else if id == 2 { h.encoding = v }
+                else if id == 3 && section == 5 { h.levels = v }
+                else if id == 4 && section == 5 { h.repetition = v }
+                else { fail .InvalidThrift }
+            }
+        } else {
+            fail .InvalidPage
+        }
+    }
+}
+
+// RLE/bit-packed hybrid streams encode both definition levels and dictionary
+// indexes. A final packed group may be padded to eight values.
+priv fn hybrid(bytes: [u8], width: u64, count: u64) -> Vec<u32> fails { parquet.Error } {
+    if width > 32 { fail .InvalidBitWidth { width: width } }
+    let src = std.bytes.Reader.new(bytes)
+    let result: Vec<u32> = Vec.with_capacity(count)
+    let mask = (1u64 << width) - 1
+    while result.len() < count {
+        let tag = page_varint(mut src)?
+        let n = tag >> 1
+        if n == 0 || n > parquet.MAX_PAGE_VALUES { fail .InvalidRle }
+        if (tag & 1) == 0 {
+            if n > count - result.len() { fail .InvalidRle }
+            let value: u64 = 0
+            for j in 0..(width + 7) / 8 {
+                let .Some(b) = src.u8() else { fail .Truncated }
+                value |= b.to_u64() << (8 * j)
+            }
+            if value > mask { fail .InvalidRle }
+            for _ in 0..n { result.push(value.to_u32()) }
+        } else {
+            let remain = count - result.len()
+            // DuckDB pads its last packed run to 32 groups (256 values).
+            if n != 32 && n * 8 > remain + 7 { fail .InvalidRle }
+            let bits: u64 = 0
+            let available: u64 = 0
+            for i in 0..n * 8 {
+                while available < width {
+                    let .Some(b) = src.u8() else { fail .Truncated }
+                    bits |= b.to_u64() << available
+                    available += 8
+                }
+                if i < remain { result.push((bits & mask).to_u32()) }
+                bits >>= width
+                available -= width
+            }
+        }
+    }
+    if !src.is_empty() { fail .InvalidRle }
+    result
+}
+
+priv fn plain_value(data: [u8], at: u64, width: u64) -> i64 {
+    if width == 4 { std.bytes.load_i32_le(data, at).to_i64() }
+    else { std.bytes.load_i64_le(data, at) }
+}
+
+// file/serialized_reader.rs::decode_page. V2 levels are uncompressed,
+// including on pages whose value stream is compressed. Reuse the output
+// buffer across pages and return false when we can borrow the input directly.
+priv fn decode_page(h: ColumnPage, raw: [u8], codec: parquet.CompressionCodec, mut scratch: Vec<u8>) -> bool fails { parquet.Error } {
+    let offset: u64 = 0
+    if h.header == 8 {
+        if h.levels < 0 || h.repetition != 0 || h.rows != h.count || h.nulls < 0 || h.nulls > h.count {
+            fail .InvalidPage
+        }
+        offset = h.levels.to_u64()
+    }
+    let size = h.size.to_u64()
+    if offset > raw.len() || offset > size { fail .InvalidPage }
+    if codec == .Uncompressed || !h.encoded {
+        if raw.len() != size { fail .InvalidPage }
+        return false
+    }
+    scratch.clear()
+    scratch.push_bytes(raw[..offset])
+    if size != offset {
+        let _ = snappy.decompress_into(raw[offset..], size - offset, mut scratch) catch {
+            _ => fail .InvalidSnappy
+        }
+    }
+    if scratch.len() != size { fail .InvalidPage }
+    true
+}
+
+// arrow/record_reader/buffer.rs::ValuesBuffer::pad_nulls. Expand the
+// dense physical values backwards so each write preserves unread values.
+// Blood also zeroes the slots corresponding to nulls.
+priv fn pad_nulls(mut out: Column, base: u64, count: u64) {
+    let src = out.values.len()
+    let dst = base + count
+    for _ in src..dst { out.values.push(0) }
+    while dst > src {
+        dst -= 1
+        if out.valid[dst] {
+            src -= 1
+            out.values[dst] = out.values[src]
+        } else {
+            out.values[dst] = 0
+        }
+    }
+}
+
+// column/reader.rs::read_new_page + read_records_with_reservation and
+// arrow/record_reader/mod.rs::read_one_batch, specialized to one flat page.
+// Decode exactly one definition level per row, then only physical values.
+priv fn read_records(h: ColumnPage, body: [u8], width: u64, nullable: bool, dict: Vec<i64>, has_dictionary: bool, mut out: Column) fails { parquet.Error } {
+    let count = h.count.to_u64()
+    let page = std.bytes.Reader.new(body)
+    let present = count
+    let base = out.values.len()
+    if nullable {
+        let level_bytes = if h.header == 8 {
+            h.levels.to_u64()
+        } else {
+            if h.levels != 3 { fail .UnsupportedEncoding { code: h.levels } }
+            let .Some(size) = page.u32_le() else { fail .Truncated }
+            size.to_u64()
+        }
+        let .Some(levels) = page.take(level_bytes) else { fail .Truncated }
+        // Nullable columns with no nulls often use a single repeated 1.
+        let run = std.bytes.Reader.new(levels)
+        let all_present = page_varint(mut run)? == count * 2 && run.remaining() == 1 && run.u8() == .Some(1)
+        if !all_present || !out.valid.is_empty() {
+            let defs = hybrid(levels, 1, count)?
+            for level in defs {
+                if level == 0 { present -= 1 }
+            }
+            if present != count || !out.valid.is_empty() {
+                if out.valid.is_empty() { out.valid = Vec.filled(base, true) }
+                for level in defs { out.valid.push(level == 1) }
+            }
+        }
+    } else if h.header == 8 && h.levels != 0 {
+        fail .InvalidPage
+    }
+    if h.header == 8 && h.nulls.to_u64() != count - present { fail .InvalidPage }
+    if h.encoding == 2 || h.encoding == 8 {
+        if !has_dictionary || (present > 0 && dict.is_empty()) { fail .InvalidDictionary }
+        if present > 0 || !page.is_empty() {
+            let .Some(bits) = page.u8() else { fail .Truncated }
+            let codes = hybrid(body[page.pos()..], bits.to_u64(), present)?
+            for code in codes {
+                let key = code.to_u64()
+                if key >= dict.len() { fail .InvalidDictionary }
+                out.values.push(dict[key])
+            }
+        }
+    } else if h.encoding == 0 {
+        if page.remaining() != present * width { fail .InvalidPage }
+        for i in 0..present { out.values.push(plain_value(body, page.pos() + i * width, width)) }
+    } else { fail .UnsupportedEncoding { code: h.encoding } }
+    if out.values.len() != base + present { fail .InvalidPage }
+    if present < count { pad_nulls(mut out, base, count) }
+}
+
+// file/serialized_reader.rs::SerializedPageReader::get_next_page (Values
+// branch) and verify_page_size, with a bounded cursor instead of ChunkReader.
+// column/reader/decoder.rs::ColumnValueDecoderImpl::set_dict normalizes
+// PLAIN and PLAIN_DICTIONARY dictionary headers to RLE_DICTIONARY.
+priv fn decode_chunk(data: [u8], rows: u64, width: u64, nullable: bool, codec: parquet.CompressionCodec) -> Column fails { parquet.Error } {
+    let src = std.bytes.Reader.new(data)
+    let out = Column { values: Vec.with_capacity(rows), valid: [] }
+    let dict: Vec<i64> = []
+    let scratch: Vec<u8> = []
+    let has_dictionary = false
+    while !src.is_empty() {
+        let h = ColumnPage {}
+        page_fields(mut src, 0, mut h)?
+        if h.size < 0 || h.compressed < 0 { fail .InvalidPage }
+        if h.size.to_u64() > parquet.MAX_PAGE_BYTES || h.compressed.to_u64() > parquet.MAX_PAGE_BYTES { fail .SizeLimit }
+        let .Some(raw) = src.take(h.compressed.to_u64()) else { fail .Truncated }
+        if h.kind == 1 && h.header == 6 { continue }
+        if h.count < 0 || h.encoding < 0 { fail .InvalidPage }
+        let count = h.count.to_u64()
+        if count > parquet.MAX_PAGE_VALUES { fail .SizeLimit }
+        let decoded = decode_page(h, raw, codec, mut scratch)?
+        let body: [u8] = if decoded { scratch.view_of() } else { raw }
+        if h.kind == 2 && h.header == 7 {
+            if has_dictionary || !out.values.is_empty() || body.len() != count * width { fail .InvalidDictionary }
+            if h.encoding != 0 && h.encoding != 2 && h.encoding != 8 { fail .UnsupportedEncoding { code: h.encoding } }
+            has_dictionary = true
+            for i in 0..count { dict.push(plain_value(body, i * width, width)) }
+            continue
+        }
+        if !(h.kind == 0 && h.header == 5 || h.kind == 3 && h.header == 8) { fail .InvalidPage }
+        if count == 0 || h.repetition < 0 || h.levels < 0 || count > rows - out.values.len() { fail .InvalidPage }
+        read_records(h, body, width, nullable, dict, has_dictionary, mut out)?
+    }
+    if out.values.len() != rows { fail .InvalidPage }
+    out
+}
