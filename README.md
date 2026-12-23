@@ -1,4 +1,4 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+![BloodyArrow — From Parquet pages to Arrow record batches. Written in Blood.](assets/bloodyarrow.png)
 
 # BloodyArrow
 
